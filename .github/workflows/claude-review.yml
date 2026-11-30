@@ -29,7 +29,7 @@ jobs:
         id: claude_review
         if: ${{ env.ANTHROPIC_API_KEY != '' }}
         continue-on-error: true
-        uses: anthropics/claude-code-action@ea5a04005c9fd4deed2ed803c15a64d0e6eb65d0 # v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         with:
           anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
           allowed_bots: 'trunk-io,dependabot[bot],github-actions[bot]'
@@ -109,7 +109,7 @@ jobs:
 
       - name: Claude Code Assist
         if: ${{ env.ANTHROPIC_API_KEY != '' }}
-        uses: anthropics/claude-code-action@ea5a04005c9fd4deed2ed803c15a64d0e6eb65d0 # v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         with:
           anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
