@@ -240,13 +240,21 @@ final class AnalyticsService { // swiftlint:disable:this type_body_length
     func reloadPaywallExperimentFlagsIfNeeded() async {
 #if canImport(PostHog)
         guard initialized else { return }
+        await Self.reloadPostHogFeatureFlags()
+#endif
+    }
+
+#if canImport(PostHog)
+    /// Nonisolated on purpose: PostHog invokes this callback off the main thread. A closure created in
+    /// this @MainActor class would inherit main-actor isolation and trap in Swift 6 mode.
+    private nonisolated static func reloadPostHogFeatureFlags() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             PostHogSDK.shared.reloadFeatureFlags {
                 continuation.resume()
             }
         }
-#endif
     }
+#endif
 
     func paywallDefaultAnnualExperimentEnabled() -> Bool {
 #if canImport(PostHog)
