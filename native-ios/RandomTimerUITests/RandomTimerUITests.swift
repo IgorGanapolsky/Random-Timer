@@ -292,6 +292,7 @@ final class RandomTimerUITests: XCTestCase {
     }
 }
 
+@MainActor
 private func saveScreenshot(_ screenshot: XCUIScreenshot, named name: String, outputDir: String) {
     let path = "\(outputDir)/\(name)"
     FileManager.default.createFile(atPath: path, contents: screenshot.pngRepresentation)
