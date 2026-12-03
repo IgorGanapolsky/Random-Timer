@@ -1,13 +1,12 @@
 name: iOS E2E Regression
 
-# Manual only for now. Ships DISABLED-BY-DESIGN: no pull_request trigger, no secrets,
-# no signing, no upload. To make it a merge gate, add the pull_request block below
-# (public repo, so macOS runners are free) and mark the job a required check.
+# Merge gate for iOS changes. No secrets, no signing, no upload, no release steps.
+# Public repo, so macOS runners are free.
 on:
   workflow_dispatch:
-  # pull_request:
-  #   branches: [develop, main, 'release/**', 'hotfix/**']
-  #   paths: ['native-ios/**', '.maestro/**', '.github/workflows/ios-e2e-regression.yml']
+  pull_request:
+    branches: [develop, main, 'release/**', 'hotfix/**']
+    paths: ['native-ios/**', '.maestro/**', '.github/workflows/ios-e2e-regression.yml']
 
 concurrency:
   group: ios-e2e-${{ github.event.pull_request.number || github.ref }}
