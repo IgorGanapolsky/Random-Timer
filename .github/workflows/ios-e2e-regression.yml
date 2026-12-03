@@ -48,6 +48,8 @@ jobs:
           xcrun simctl boot "$SIM_ID" || true
           xcrun simctl bootstatus "$SIM_ID" -b
 
+      # Non-empty dummy key makes AnalyticsService init PostHog, so the PostHog feature-flag
+      # callback path (the 1.3.60 paywall crash) actually runs. The key is not valid; no data is stored.
       - name: Build app for simulator
         working-directory: native-ios
         env:
@@ -56,6 +58,7 @@ jobs:
           xcodebuild build -project RandomTimer.xcodeproj -scheme RandomTimer \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -derivedDataPath build/e2e -quiet CODE_SIGNING_ALLOWED=NO \
+            POSTHOG_API_KEY=phc_ci_dummy_key_not_real \
             'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
 
       - name: Unit tests
