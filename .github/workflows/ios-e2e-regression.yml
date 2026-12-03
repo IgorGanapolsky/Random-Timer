@@ -1,0 +1,118 @@
+name: iOS E2E Regression
+
+# Manual only for now. Ships DISABLED-BY-DESIGN: no pull_request trigger, no secrets,
+# no signing, no upload. To make it a merge gate, add the pull_request block below
+# (public repo, so macOS runners are free) and mark the job a required check.
+on:
+  workflow_dispatch:
+  # pull_request:
+  #   branches: [develop, main, 'release/**', 'hotfix/**']
+  #   paths: ['native-ios/**', '.maestro/**', '.github/workflows/ios-e2e-regression.yml']
+
+concurrency:
+  group: ios-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios-e2e:
+    name: iOS launch + paywall + StoreKit regression
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dummy GoogleService-Info.plist (no real Firebase in CI)
+        working-directory: native-ios
+        run: |
+          cat > RandomTimer/GoogleService-Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>API_KEY</key><string>ci-dummy</string>
+          <key>GCM_SENDER_ID</key><string>000000000000</string>
+          <key>BUNDLE_ID</key><string>com.igorganapolsky.randomtimer</string>
+          <key>PROJECT_ID</key><string>ci-dummy</string>
+          <key>GOOGLE_APP_ID</key><string>1:000000000000:ios:0000000000000000000000</string>
+          </dict></plist>
+          PLIST
+
+      - name: Pick simulator
+        id: sim
+        working-directory: native-ios
+        run: |
+          SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null \
+            | grep 'platform:iOS Simulator' | grep -v 'placeholder' | grep -o 'id:[0-9A-F-]*' | head -1 | cut -d: -f2)
+          test -n "$SIM_ID"
+          echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID" -b
+
+      - name: Build app for simulator
+        working-directory: native-ios
+        env:
+          SIM_ID: ${{ steps.sim.outputs.sim_id }}
+        run: |
+          xcodebuild build -project RandomTimer.xcodeproj -scheme RandomTimer \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -derivedDataPath build/e2e -quiet CODE_SIGNING_ALLOWED=NO \
+            'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+
+      - name: Unit tests
+        working-directory: native-ios
+        env:
+          SIM_ID: ${{ steps.sim.outputs.sim_id }}
+        run: |
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -skip-testing:RandomTimerUITests -resultBundlePath build/Unit.xcresult -quiet \
+            CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+
+      - name: Install app and grant notifications
+        env:
+          SIM_ID: ${{ steps.sim.outputs.sim_id }}
+        run: |
+          APP=native-ios/build/e2e/Build/Products/Debug-iphonesimulator/RandomTimer.app
+          xcrun simctl install "$SIM_ID" "$APP"
+          xcrun simctl privacy "$SIM_ID" grant notifications com.igorganapolsky.randomtimer || true
+
+      - name: Install Maestro
+        run: |
+          curl -Ls https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Launch smoke + paywall regression flows
+        env:
+          SIM_ID: ${{ steps.sim.outputs.sim_id }}
+          MAESTRO_DISABLE_ANALYTICS: "true"
+        run: |
+          set -e
+          for flow in ios-smoke-test regression-pro-paywall-opens-ios regression-paywall-sticky-cta-ios \
+                      regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios; do
+            echo "== $flow"
+            maestro test -p ios --device "$SIM_ID" ".maestro/$flow.yaml" --format junit --output "native-ios/build/maestro-$flow.xml"
+            xcrun simctl terminate "$SIM_ID" com.igorganapolsky.randomtimer || true
+          done
+
+      - name: Crash-log guard
+        if: always()
+        run: |
+          # Any app crash report on the runner during the flows fails the job.
+          if ls ~/Library/Logs/DiagnosticReports/RandomTimer* 2>/dev/null | grep -q .; then
+            echo "::error::RandomTimer crash report found"; ls ~/Library/Logs/DiagnosticReports/RandomTimer*; exit 1
+          fi
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-e2e-evidence
+          path: |
+            native-ios/build/*.xcresult
+            native-ios/build/maestro-*.xml
+            ~/.maestro/tests
+            ~/Library/Logs/DiagnosticReports/RandomTimer*
+          if-no-files-found: warn
+          retention-days: 7
