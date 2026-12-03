@@ -1,0 +1,23 @@
+appId: com.igorganapolsky.randomtimer
+---
+# Regression guard for the Dec 2026 crash: tapping Pro must open the paywall, never crash.
+# Fails if the app dies after the tap (assertVisible needs the app alive and showing the paywall).
+- launchApp:
+    clearState: true
+- assertVisible: "Start First Drill"
+- tapOn:
+    text: ".*PRO: 1H.*"
+- extendedWaitUntil:
+    visible: "Restore purchase"
+    timeout: 15000
+- assertVisible: "CHOOSE A PLAN"
+- takeScreenshot: evidence/ios-pro-paywall-opens
+# Restore with no purchases must not crash and must leave the paywall usable.
+- tapOn: "Restore purchase"
+- extendedWaitUntil:
+    visible: "Not now"
+    timeout: 15000
+- takeScreenshot: evidence/ios-pro-paywall-after-restore
+- tapOn: "Not now"
+- assertVisible: "Start First Drill"
+- stopApp

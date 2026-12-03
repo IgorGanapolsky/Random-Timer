@@ -1,0 +1,62 @@
+{
+  "identifier" : "A1B2C3D4",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "6700000001",
+      "localizations" : [
+        { "description" : "One-time Pro upgrade (test config)", "displayName" : "Pro Upgrade", "locale" : "en_US" }
+      ],
+      "productID" : "com.iganapolsky.randomtimer.pro",
+      "referenceName" : "Pro Upgrade",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {},
+  "subscriptionGroups" : [
+    {
+      "id" : "21000001",
+      "localizations" : [],
+      "name" : "Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "3.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6700000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "Pro monthly (test config)", "displayName" : "Pro Monthly", "locale" : "en_US" }
+          ],
+          "productID" : "com.iganapolsky.randomtimer.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro Monthly",
+          "subscriptionGroupID" : "21000001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "29.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6700000003",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "Pro annual (test config)", "displayName" : "Pro Annual", "locale" : "en_US" }
+          ],
+          "productID" : "com.iganapolsky.randomtimer.elite",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro Annual",
+          "subscriptionGroupID" : "21000001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}
