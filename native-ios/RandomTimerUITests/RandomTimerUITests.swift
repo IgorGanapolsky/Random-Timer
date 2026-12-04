@@ -47,6 +47,13 @@ final class RandomTimerUITests: XCTestCase {
         XCTAssertNotNil(waitForPrimaryStartButton(in: app, timeout: timeout))
     }
 
+    /// Opens the Settings sheet that holds range, sound, loop and arsenal controls (1.3.62+).
+    private func openSettingsSheet(_ app: XCUIApplication) {
+        let settingsButton = app.buttons["Settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 3.0))
+        settingsButton.tap()
+    }
+
     private func primaryStartButton(in app: XCUIApplication) -> XCUIElement {
         let firstDrillButton = app.buttons["Start First Drill"]
         if firstDrillButton.exists {
@@ -99,21 +106,22 @@ final class RandomTimerUITests: XCTestCase {
     func testPreviewVoiceCueDoesNotCrashSetupScreen() {
         let app = launchApp()
         ensureSetupScreen(app)
+        openSettingsSheet(app)
 
         let previewButton = app.buttons["PREVIEW"]
         XCTAssertTrue(previewButton.waitForExistence(timeout: 3.0))
         previewButton.tap()
 
-        let startButton = primaryStartButton(in: app)
         XCTAssertTrue(
-            startButton.waitForExistence(timeout: 3.0),
-            "Preview must not crash the app or navigate away from setup."
+            previewButton.exists,
+            "Preview must not crash the app or dismiss the settings sheet."
         )
     }
 
     func testFreeSetupShowsPreviewWithoutExtendedRangeToggle() {
         let app = launchApp()
         ensureSetupScreen(app)
+        openSettingsSheet(app)
 
         XCTAssertTrue(app.buttons["PREVIEW"].waitForExistence(timeout: 3.0))
         XCTAssertFalse(app.buttons["5m"].exists)
@@ -122,6 +130,7 @@ final class RandomTimerUITests: XCTestCase {
     func testProSetupShowsExtendedRangeToggleAndHidesPreview() {
         let app = launchProApp()
         ensureSetupScreen(app)
+        openSettingsSheet(app)
 
         let rangeToggle = app.buttons["5m"]
         XCTAssertTrue(rangeToggle.waitForExistence(timeout: 3.0))
@@ -135,6 +144,7 @@ final class RandomTimerUITests: XCTestCase {
     func testFreeRepeatLoopDetailsMatchAndroidCopy() {
         let app = launchApp()
         ensureSetupScreen(app)
+        openSettingsSheet(app)
 
         let loopToggle = app.switches["Loop Enabled"]
         scrollUntilVisible(loopToggle, in: app)
@@ -144,9 +154,9 @@ final class RandomTimerUITests: XCTestCase {
             loopToggle.tap()
         }
 
-        XCTAssertTrue(app.staticTexts["Loop Mode"].waitForExistence(timeout: 2.0))
+        XCTAssertTrue(app.staticTexts["Round Selection"].waitForExistence(timeout: 2.0))
         XCTAssertTrue(
-            app.staticTexts["Infinite Loop - Pro unlocks round limits"].waitForExistence(timeout: 2.0)
+            app.staticTexts["Infinite Loop (Pro: set 1–100 rounds)"].waitForExistence(timeout: 2.0)
         )
     }
 
@@ -155,6 +165,7 @@ final class RandomTimerUITests: XCTestCase {
         app.launchArguments += ["-ui-test-pro", "true"]
         app.launch()
         ensureSetupScreen(app)
+        openSettingsSheet(app)
 
         let loopToggle = app.switches["Loop Enabled"]
         scrollUntilVisible(loopToggle, in: app)
@@ -176,6 +187,7 @@ final class RandomTimerUITests: XCTestCase {
     func testProSetupShowsVoiceCalloutsOffByDefault() {
         let app = launchProApp()
         ensureSetupScreen(app)
+        openSettingsSheet(app)
 
         let voiceToggle = app.switches["Voice Enabled"]
         scrollUntilVisible(voiceToggle, in: app)
@@ -300,9 +312,17 @@ private func saveScreenshot(_ screenshot: XCUIScreenshot, named name: String, ou
 
 @MainActor
 private func captureSetupStorefront(_ app: XCUIApplication, isPadCapture: Bool, outputDir: String) {
+    let settingsButton = app.buttons["Settings"]
+    if settingsButton.waitForExistence(timeout: 3.0) {
+        settingsButton.tap()
+    }
     let loopToggle = app.switches["Loop Enabled"]
     if loopToggle.waitForExistence(timeout: 3.0) && loopToggle.value as? String == "0" {
         loopToggle.tap()
+    }
+    let doneButton = app.buttons["Done"]
+    if doneButton.waitForExistence(timeout: 2.0) {
+        doneButton.tap()
     }
     sleep(2)
     saveScreenshot(
@@ -316,6 +336,11 @@ private func captureSetupStorefront(_ app: XCUIApplication, isPadCapture: Bool, 
 private func captureSoundStorefrontIfNeeded(_ app: XCUIApplication, isPadCapture: Bool, outputDir: String) {
     guard !isPadCapture else { return }
 
+    let settingsButton = app.buttons["Settings"]
+    if settingsButton.waitForExistence(timeout: 3.0) {
+        settingsButton.tap()
+    }
+    sleep(1)
     app.swipeUp()
     sleep(1)
     saveScreenshot(
@@ -323,7 +348,10 @@ private func captureSoundStorefrontIfNeeded(_ app: XCUIApplication, isPadCapture
         named: "3_alarm.png",
         outputDir: outputDir
     )
-    app.swipeDown()
+    let doneButton = app.buttons["Done"]
+    if doneButton.waitForExistence(timeout: 2.0) {
+        doneButton.tap()
+    }
     sleep(1)
 }
 
