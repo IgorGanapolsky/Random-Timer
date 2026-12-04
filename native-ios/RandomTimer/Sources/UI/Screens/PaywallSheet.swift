@@ -263,13 +263,6 @@ struct PaywallSheet: View {
     private var paywallScrollContent: some View {
         VStack(spacing: 24) {
             HStack {
-                Button("Not now") {
-                    trackDismiss(method: "header_not_now")
-                    dismiss()
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundColor(.textSecondary)
-
                 Spacer()
 
                 Button("Restore purchase") {
@@ -301,7 +294,7 @@ struct PaywallSheet: View {
                     Text(displaySubheadline)
                     Text(Self.dailyPriceHook)
                         .fontWeight(.semibold)
-                        .foregroundColor(.accentPrimary)
+                        .foregroundColor(.accentText)
                     Text(Self.subscriptionFooter)
                 }
                 .font(.caption)
@@ -321,7 +314,7 @@ struct PaywallSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(featureContext.eyebrow)
                     .font(.caption.bold())
-                    .foregroundColor(.accentPrimary)
+                    .foregroundColor(.accentText)
                 Text(featureContext.valueCopy)
                     .font(.caption)
                     .foregroundColor(.textPrimary)
@@ -341,7 +334,7 @@ struct PaywallSheet: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(Self.featureTitle)
                         .font(.caption.bold())
-                        .foregroundColor(.accentPrimary)
+                        .foregroundColor(.accentText)
                     ForEach(Self.featureRows, id: \.self) { feature in
                         ProFeatureRow(text: feature)
                     }
@@ -352,7 +345,7 @@ struct PaywallSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("CHOOSE A PLAN")
                     .font(.caption.bold())
-                    .foregroundColor(.accentPrimary)
+                    .foregroundColor(.accentText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
 
@@ -742,7 +735,7 @@ private struct PlanOptionRow: View {
                 if let badge {
                     Text(badge)
                         .font(.caption.bold())
-                        .foregroundColor(.accentPrimary)
+                        .foregroundColor(.accentText)
                         .padding(.trailing, 4)
                 }
             }
@@ -769,7 +762,7 @@ private struct ProFeatureRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark")
-                .foregroundColor(.accentPrimary)
+                .foregroundColor(.accentText)
                 .font(.body)
             Text(text)
                 .font(.body)
