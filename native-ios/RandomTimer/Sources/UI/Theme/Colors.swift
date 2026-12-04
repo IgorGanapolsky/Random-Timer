@@ -25,12 +25,17 @@ extension Color {
 
     static let textPrimary = Color(hex: "F8FAFC")      // Near white
     static let textSecondary = Color(hex: "A1A1AA")    // Muted gray
-    static let textMuted = Color(hex: "71717A")        // Dim gray
+    static let textMuted = Color(hex: "8E8E96")        // Dim gray - 6.1:1 on backgroundDark (WCAG AA)
 
     // MARK: - Accent Colors
 
     static let accentPrimary = Color(hex: "DC2626")    // Crimson red (matches Android)
     static let accentSecondary = Color(hex: "EF4444")  // Bright red
+    /// Red for text/icons on dark backgrounds - 7.2:1 on backgroundDark (WCAG AA).
+    /// Use accentPrimary only for fills/strokes behind white text (4.8:1).
+    static let accentText = Color(hex: "F87171")        // Light red - text on dark
+    /// Destructive button fill - white text on it measures 6.5:1 (WCAG AA).
+    static let timerDestructive = Color(hex: "B91C1C")  // Deep red - destructive fill
 
     // MARK: - Helper
 

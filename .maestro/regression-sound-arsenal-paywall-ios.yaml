@@ -4,6 +4,11 @@ appId: com.igorganapolsky.randomtimer
 # even before the user has completed their first drill.
 - launchApp:
     clearState: true
+# Sound Arsenal lives in the Settings sheet since 1.3.62
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Timer Range"
+    timeout: 10000
 - scrollUntilVisible:
     element: "Unlock Sound Arsenal"
     direction: DOWN
