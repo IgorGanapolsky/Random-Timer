@@ -590,7 +590,13 @@ final class AIVoiceCalloutService {
         nextCommandCueAt = initialFollowupCommandCueSecond(totalDurationSeconds: totalDurationSeconds)
     }
 
+    /// True while a voice cue or preview is audibly playing.
+    var isPlayingVoice: Bool { audioPlayer?.isPlaying == true }
+
     private func playVoiceFile(named filename: String, cueText: String) {
+        // Always (re)claim the .playback session right before playing. The sound
+        // preview deactivates the shared session when it stops, which silenced voice previews.
+        activateAudioSession()
         guard let url = packStore.voiceAudioURL(for: filename, bundle: bundle) else {
             Self.log.error("Voice asset missing for cue: \(cueText, privacy: .public)")
             return
@@ -599,7 +605,10 @@ final class AIVoiceCalloutService {
         do {
             audioPlayer = try AVAudioPlayer(contentsOf: url)
             audioPlayer?.volume = 1.0
-            audioPlayer?.play()
+            audioPlayer?.prepareToPlay()
+            if audioPlayer?.play() != true {
+                Self.log.error("Voice playback did not start for cue: \(cueText, privacy: .public)")
+            }
         } catch {
             Self.log.error("Audio playback failed: \(error.localizedDescription)")
         }
