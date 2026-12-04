@@ -218,7 +218,9 @@ struct TimerSetupScreen: View {
     }
 
     private func applyPreset(_ preset: TimerPreset) {
-        updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds)
+        // Presets live in the free 5-minute range: switch to the free profile so a
+        // Pro user's saved 1H extended window is preserved instead of overwritten.
+        updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds, useExtendedRange: false)
     }
 
     private var rangeSummaryCard: some View {
