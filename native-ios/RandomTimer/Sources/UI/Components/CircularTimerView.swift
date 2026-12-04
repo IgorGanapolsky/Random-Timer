@@ -81,7 +81,7 @@ struct CircularTimerView: View {
                 if isComplete {
                     Text("Complete!")
                         .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
-                        .foregroundColor(.timerComplete)
+                        .foregroundColor(.accentText)
                         .minimumScaleFactor(0.7)
                 } else if !rangeText.isEmpty {
                     VStack(spacing: 4) {
