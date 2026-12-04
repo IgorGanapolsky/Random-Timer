@@ -6,7 +6,5 @@
     <array>
         <string>group.com.iganapolsky.randomtimer</string>
     </array>
-    <key>com.apple.developer.private-cloud-compute</key>
-    <true/>
 </dict>
 </plist>
