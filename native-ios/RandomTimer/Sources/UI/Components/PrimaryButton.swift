@@ -1,31 +1,35 @@
 import SwiftUI
 
-/// Primary action button with customizable colors and press-state feedback
+/// Primary action button with customizable colors and press-state feedback.
+/// Heights are minimums, not fixed frames, so Dynamic Type grows the button
+/// instead of clipping the label.
 struct PrimaryButton: View {
     let title: String
     let action: () -> Void
     var backgroundColor: Color = .accentPrimary
     /// Always a light tone: fills use crimson/red accents; label must stay readable in sheets and under system tint.
     var foregroundColor: Color = Color.white
+    /// Large default hit area (white on accentPrimary measures 4.8:1, WCAG AA).
+    var minHeight: CGFloat = 64
+    var labelFont: Font = .headline.weight(.bold)
 
     var body: some View {
         Button(action: action) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(backgroundColor)
-                Text(title)
-                    .font(.headline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.65)
-                    .lineLimit(3)
-                    .padding(.horizontal, 10)
-                    .foregroundStyle(foregroundColor)
-                    .foregroundColor(foregroundColor)
-            }
-            .compositingGroup()
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            Text(title)
+                .font(labelFont)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.65)
+                .lineLimit(3)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .foregroundStyle(foregroundColor)
+                .foregroundColor(foregroundColor)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
+                .background(
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(backgroundColor)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(PressableButtonStyle())
         .tint(foregroundColor)
@@ -37,14 +41,16 @@ struct PrimaryButton: View {
 struct SecondaryButton: View {
     let title: String
     let action: () -> Void
+    var minHeight: CGFloat = 56
 
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
                 .foregroundColor(.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 56)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
                 .background(Color.glassBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(
@@ -66,7 +72,7 @@ struct DangerButton: View {
         PrimaryButton(
             title: title,
             action: action,
-            backgroundColor: .timerDanger
+            backgroundColor: .timerDestructive
         )
         .accessibilityLabel(title)
         .accessibilityAddTraits(.isButton)
