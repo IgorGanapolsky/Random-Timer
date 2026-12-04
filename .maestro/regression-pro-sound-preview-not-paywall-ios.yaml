@@ -4,6 +4,11 @@ appId: com.igorganapolsky.randomtimer
 # Bug: PR #1103 added presentPaywall on tap, hijacking the preview.
 - launchApp:
     clearState: true
+# Sound Arsenal lives in the Settings sheet since 1.3.62
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Timer Range"
+    timeout: 10000
 - scrollUntilVisible:
     element: "Unlock Sound Arsenal"
     direction: DOWN
@@ -21,7 +26,7 @@ appId: com.igorganapolsky.randomtimer
     timeout: 10000
 # Tap a locked Pro sound
 - tapOn: "Klaxon"
-# Paywall should NOT appear — assert it's NOT visible
+# Paywall should NOT appear - assert it's NOT visible
 - assertNotVisible: "Unlock Everything"
 - assertNotVisible: "Subscribe"
 - assertNotVisible: "Restore Purchases"
