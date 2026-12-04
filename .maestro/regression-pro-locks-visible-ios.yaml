@@ -1,12 +1,17 @@
 appId: com.igorganapolsky.randomtimer
 ---
 # Regression test: ALL Pro affordances must remain visible to free users on iOS
-# (Never hide upgrade paths — revenue depends on discoverable Pro entry points.)
+# (Never hide upgrade paths - revenue depends on discoverable Pro entry points.)
 - launchApp:
     clearState: true
-# Timer Range - PRO: 1H lock must be visible
+# Home: the Timer Range summary keeps the PRO: 1H lock on the first screen
 - assertVisible:
     text: ".*PRO: 1H.*"
+# Advanced configuration lives in the Settings sheet since 1.3.62
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Timer Range"
+    timeout: 10000
 # Voice Callouts - PRO lock must be visible
 - scrollUntilVisible:
     element: "Voice Callouts"
