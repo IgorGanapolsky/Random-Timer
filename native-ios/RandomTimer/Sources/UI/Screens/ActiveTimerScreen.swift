@@ -124,7 +124,7 @@ struct ActiveTimerScreen: View {
                                     if showResetFeedback {
                                         Text("Timer restarted")
                                             .font(.subheadline)
-                                            .foregroundColor(.accentPrimary)
+                                            .foregroundColor(.accentText)
                                     } else if isComplete {
                                         Text("Went off after \(state.targetDuration.formattedDuration)")
                                             .font(.subheadline)
@@ -192,7 +192,7 @@ struct ActiveTimerScreen: View {
                                 if showResetFeedback {
                                     Text("Timer restarted")
                                         .font(.subheadline)
-                                        .foregroundColor(.accentPrimary)
+                                        .foregroundColor(.accentText)
                                 } else if isComplete {
                                     Text("Went off after \(state.targetDuration.formattedDuration)")
                                         .font(.subheadline)
@@ -311,7 +311,7 @@ struct ActiveTimerScreen: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(enabled ? .accentPrimary : Color.glassBorder, lineWidth: 1)
+                        .stroke(enabled ? .accentText : Color.glassBorder, lineWidth: 1)
                 )
         }
         .accessibilityLabel(accessibility.label)
@@ -363,13 +363,15 @@ struct ActiveTimerScreen: View {
                 EmptyView()
             } else if isPaused {
                 Text("Paused")
-                    .font(.title3)
-                    .foregroundColor(.textSecondary)
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(.textPrimary)
+                    .minimumScaleFactor(0.7)
                     .transition(.opacity)
             } else {
                 Text(statusMessage(for: state.status))
-                    .font(.title3)
-                    .foregroundColor(.textSecondary)
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(.textPrimary)
+                    .minimumScaleFactor(0.7)
                     .transition(.opacity)
             }
         }
@@ -413,7 +415,7 @@ struct ActiveTimerScreen: View {
                     }
                 }
             } else {
-                // Pause / Resume
+                // Pause / Resume - one huge thumb target
                 PrimaryButton(
                     title: isPaused ? "Resume" : "Pause",
                     action: {
@@ -422,24 +424,28 @@ struct ActiveTimerScreen: View {
                         } else {
                             timerManager.pauseTimer()
                         }
-                    }
+                    },
+                    minHeight: 72,
+                    labelFont: .title3.weight(.bold)
                 )
                 .animation(nil, value: isPaused)
 
-                // Reset (restart with same duration)
-                SecondaryButton(title: "Reset") {
-                    Task {
-                        await timerManager.resetTimer()
-                        await MainActor.run {
-                            triggerResetFeedback()
+                HStack(spacing: 12) {
+                    // Reset (restart with same duration)
+                    SecondaryButton(title: "Reset") {
+                        Task {
+                            await timerManager.resetTimer()
+                            await MainActor.run {
+                                triggerResetFeedback()
+                            }
                         }
                     }
-                }
 
-                // Stop (go back to home screen)
-                SecondaryButton(title: "Stop") {
-                    Task {
-                        await timerManager.cancelTimer()
+                    // Stop (go back to home screen)
+                    DangerButton(title: "Stop") {
+                        Task {
+                            await timerManager.cancelTimer()
+                        }
                     }
                 }
             }
