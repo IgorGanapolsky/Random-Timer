@@ -81,7 +81,8 @@ jobs:
         run: |
           set -e
           for flow in ios-smoke-test regression-pro-paywall-opens-ios regression-paywall-sticky-cta-ios \
-                      regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios; do
+                      regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios \
+                      regression-custom-vs-settings-ios; do
             echo "== $flow"
             maestro test -p ios --device "$SIM_ID" ".maestro/$flow.yaml" --format junit --output "native-ios/build/maestro-$flow.xml"
             xcrun simctl terminate "$SIM_ID" com.igorganapolsky.randomtimer || true
