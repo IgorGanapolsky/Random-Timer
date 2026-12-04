@@ -899,7 +899,11 @@ struct TimerSetupScreen: View {
                 showPaywall = true
             }
         } else {
-            showPaywall = true
+            // Present on the next run loop so the sheet is built with the entry point set above
+            // (paywall_viewed was logging entry_point "unknown" when both changed in one update).
+            DispatchQueue.main.async {
+                showPaywall = true
+            }
         }
         Task { @MainActor in
             await AnalyticsService.shared.reloadPaywallExperimentFlagsIfNeeded()
