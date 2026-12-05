@@ -8,6 +8,7 @@ appId: com.igorganapolsky.randomtimer
 - assertVisible:
     text: '.*Timer Range.*'
 - assertVisible: 'Start First Drill'
+- takeScreenshot: evidence/ios-home
 
 # Start the timer
 - tapOn: 'Start First Drill'

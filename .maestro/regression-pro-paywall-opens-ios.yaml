@@ -14,6 +14,11 @@ appId: com.igorganapolsky.randomtimer
 - takeScreenshot: evidence/ios-pro-paywall-opens
 # Restore with no purchases must not crash and must leave the paywall usable.
 - tapOn: "Restore purchase"
+# Nothing to restore on a clean simulator: the app must say so (1.3.62 restore feedback fix).
+- extendedWaitUntil:
+    visible: "No previous purchase was found.*"
+    timeout: 15000
+- tapOn: "OK"
 - extendedWaitUntil:
     visible: "Not now"
     timeout: 15000
