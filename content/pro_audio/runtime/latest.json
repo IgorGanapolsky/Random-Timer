@@ -214,264 +214,264 @@
       "filename": "cmd_breathe_recover_press",
       "relativePath": "packs/2026-07_range_day/voice/cmd_breathe_recover_press.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_breathe_recover_press.mp3",
-      "sha256": "701860c293f6e0effb12056ebf52b09d23f2c64d93a4e7ea688af2425a1006a8",
-      "bytes": 36824
+      "sha256": "213a1749decf6220e0f37cf9d2970b2565172a92a66e3ab5f2954123eac7afc4",
+      "bytes": 11997
     },
     {
       "kind": "voice",
       "filename": "cmd_do_not_coast",
       "relativePath": "packs/2026-07_range_day/voice/cmd_do_not_coast.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_do_not_coast.mp3",
-      "sha256": "33317411766e19628a7d57990ffb4758ea194ad0b3a16ba33064dc15467796c7",
-      "bytes": 36824
+      "sha256": "7a73e8116bd06e963b8af982849c5be0d13dc84304a91b18bf8b190b0974aac1",
+      "bytes": 8157
     },
     {
       "kind": "voice",
       "filename": "cmd_drive_through_it",
       "relativePath": "packs/2026-07_range_day/voice/cmd_drive_through_it.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_drive_through_it.mp3",
-      "sha256": "74069445093eaebc0a092b27decc04f00d13394ea5f9e982aca39fcc6faf18aa",
-      "bytes": 28047
+      "sha256": "866791b5b64d19b0fb9e434431c0f14c63495b716cc9f63c335d2769ba762088",
+      "bytes": 8637
     },
     {
       "kind": "voice",
       "filename": "cmd_eyes_up_keep_moving",
       "relativePath": "packs/2026-07_range_day/voice/cmd_eyes_up_keep_moving.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_eyes_up_keep_moving.mp3",
-      "sha256": "b0fb0212a378282461f42a4e412543ceacf4195b4c86df11deae66cfb44e1908",
-      "bytes": 34316
+      "sha256": "0f202cf39e0dec0a8de5fbdb64177f9ace7c95fff52e62be47afe62667b1430f",
+      "bytes": 8997
     },
     {
       "kind": "voice",
       "filename": "cmd_finish_rep_keep_pushing",
       "relativePath": "packs/2026-07_range_day/voice/cmd_finish_rep_keep_pushing.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_finish_rep_keep_pushing.mp3",
-      "sha256": "423f3bc14346a39321c8fd57c6d0e6b7b760a1a652291d93d266a386858551e7",
-      "bytes": 29301
+      "sha256": "b52032dd041d235718f3776d2c625ff6aab86cd7814ba221fd8638586e68f238",
+      "bytes": 11157
     },
     {
       "kind": "voice",
       "filename": "cmd_instant_response_go",
       "relativePath": "packs/2026-07_range_day/voice/cmd_instant_response_go.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_instant_response_go.mp3",
-      "sha256": "3b9a790209a429e6b13eddd594647de7f50144b977bd206c61e85593464e5e8a",
-      "bytes": 38078
+      "sha256": "702a0d8758531f289057482b6ae0eb413a45dce464593fffba0f19b6f2ef03bb",
+      "bytes": 12117
     },
     {
       "kind": "voice",
       "filename": "cmd_keep_pressure_on",
       "relativePath": "packs/2026-07_range_day/voice/cmd_keep_pressure_on.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_keep_pressure_on.mp3",
-      "sha256": "1c45210f669e34a16acd23937d62a08724cecf8d599b0d84a8123494ec2f076e",
-      "bytes": 21359
+      "sha256": "d52cab6689bb6ec1ddf1220ef81f7e6364909b6dc53e3a98401690ef4ec9c378",
+      "bytes": 6957
     },
     {
       "kind": "voice",
       "filename": "cmd_keep_tempo_high",
       "relativePath": "packs/2026-07_range_day/voice/cmd_keep_tempo_high.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_keep_tempo_high.mp3",
-      "sha256": "357909c4f495041e6d1b388aac35acdfea94ce78885041fe0e2424aef06a7053",
-      "bytes": 46019
+      "sha256": "49518eb4e47565415875ddb0f6937b6eb88cbfe27c18ec9fe2aaad2cb605560f",
+      "bytes": 11517
     },
     {
       "kind": "voice",
       "filename": "cmd_keep_your_bearing",
       "relativePath": "packs/2026-07_range_day/voice/cmd_keep_your_bearing.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_keep_your_bearing.mp3",
-      "sha256": "c7c75b9c18026dd54e458616d30e1d05aa2b63e0299ce4500fea8c600f2dfe01",
-      "bytes": 36824
+      "sha256": "7df325a96c00f3341217d11a8d325f9b89c7e65cb0092cc6e4ff003e531b5c68",
+      "bytes": 11277
     },
     {
       "kind": "voice",
       "filename": "cmd_maintain_your_interval",
       "relativePath": "packs/2026-07_range_day/voice/cmd_maintain_your_interval.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_maintain_your_interval.mp3",
-      "sha256": "7abd3edb91ba98202cf03880cdb3311b63ee3e20209af879a139b36bc9c6ca1e",
-      "bytes": 54796
+      "sha256": "d6abc903cbe174e13e7f39c4222917897777d34b727ce9493c876c65f91f6f90",
+      "bytes": 11397
     },
     {
       "kind": "voice",
       "filename": "cmd_most_ricky_tick",
       "relativePath": "packs/2026-07_range_day/voice/cmd_most_ricky_tick.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_most_ricky_tick.mp3",
-      "sha256": "85302257858525a5e00758aa58dc133d243a66fca7286b4831cc61fac50c0bb9",
-      "bytes": 41839
+      "sha256": "be8c67962b6aecb9fbbe5526458dcd9a462b38a0069d9f60e959727d16cfd066",
+      "bytes": 8997
     },
     {
       "kind": "voice",
       "filename": "cmd_move_fast_stay_precise",
       "relativePath": "packs/2026-07_range_day/voice/cmd_move_fast_stay_precise.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_move_fast_stay_precise.mp3",
-      "sha256": "472c29d24f0d92e2a09f66006560400bc9551e18dffc4b011f5c523d31a536a2",
-      "bytes": 40586
+      "sha256": "45b517a5c26cf1da18e892fc85052e7de4dcfb8eb3017e74632282f124558b0e",
+      "bytes": 11037
     },
     {
       "kind": "voice",
       "filename": "cmd_move_with_a_purpose",
       "relativePath": "packs/2026-07_range_day/voice/cmd_move_with_a_purpose.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_move_with_a_purpose.mp3",
-      "sha256": "ac66aaa9d1574ebe0d278a1d2420fa22ebf51b810983ca2d7d92c0ead6e9a3d5",
-      "bytes": 28047
+      "sha256": "bdd26a5526d2943e0f6d7558afd382e1f5c088e3ad762b9d054a0eefd2a98cb3",
+      "bytes": 10077
     },
     {
       "kind": "voice",
       "filename": "cmd_no_hesitation_move",
       "relativePath": "packs/2026-07_range_day/voice/cmd_no_hesitation_move.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_no_hesitation_move.mp3",
-      "sha256": "b7ffe49f4a69d8829922025308fd0b1de810785006bb76d608664f5b8f10084c",
-      "bytes": 39332
+      "sha256": "3ba5bcc04774d73bb288cc9b3507563f1390eaa48e2af8c36234304193c0b62f",
+      "bytes": 11397
     },
     {
       "kind": "voice",
       "filename": "cmd_own_this_rep",
       "relativePath": "packs/2026-07_range_day/voice/cmd_own_this_rep.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_own_this_rep.mp3",
-      "sha256": "7839884405f0a1d3099206e28ba0cc1ece0c966532400e7dc3be71454ff56eba",
-      "bytes": 23031
+      "sha256": "d79e4eeb256222d8a849c47292aae8d4d9f5ed66f3861ed4bfcd17827cd8901f",
+      "bytes": 6957
     },
     {
       "kind": "voice",
       "filename": "cmd_pick_it_up",
       "relativePath": "packs/2026-07_range_day/voice/cmd_pick_it_up.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_pick_it_up.mp3",
-      "sha256": "e30aac606a1dac1da6e25ab0d03d32e1aec92775e4c474a820537723e4f21526",
-      "bytes": 34316
+      "sha256": "ef9425945959c067d33ce90b666b4ae2a012513c3095bc860717854178a3843d",
+      "bytes": 9477
     },
     {
       "kind": "voice",
       "filename": "cmd_reset_and_attack",
       "relativePath": "packs/2026-07_range_day/voice/cmd_reset_and_attack.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_reset_and_attack.mp3",
-      "sha256": "4ed139e30a3466d785b4da72947040c299eaa4d951a32a4af5b75e6a1fc43d39",
-      "bytes": 39332
+      "sha256": "11d1feb8014abd79585cca91140c2755dd57f5a5fdc5a3857a8fed71b6d5e248",
+      "bytes": 8877
     },
     {
       "kind": "voice",
       "filename": "cmd_sharp_movement_sharp_focus",
       "relativePath": "packs/2026-07_range_day/voice/cmd_sharp_movement_sharp_focus.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_sharp_movement_sharp_focus.mp3",
-      "sha256": "0ec505bbe98c30183cc6f5644baa659ac3d7533f6a85c6cc965356aa1d1e6c7b",
-      "bytes": 38078
+      "sha256": "0b581056755c6921c8f8608f99545fcd4a3d535c52dc8cf68936e6723fc3ad03",
+      "bytes": 11157
     },
     {
       "kind": "voice",
       "filename": "cmd_snap_back_and_drive",
       "relativePath": "packs/2026-07_range_day/voice/cmd_snap_back_and_drive.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_snap_back_and_drive.mp3",
-      "sha256": "9e8f957877f07d61248af8fee8ae7915452a83b70815e126b86323ffe534eb84",
-      "bytes": 46019
+      "sha256": "69bbcafe5c8cd3a6d9ceff6a97cc90b3ce90ead1cf028a65ddb98d70033eca7d",
+      "bytes": 12837
     },
     {
       "kind": "voice",
       "filename": "cmd_sound_off_and_drive",
       "relativePath": "packs/2026-07_range_day/voice/cmd_sound_off_and_drive.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_sound_off_and_drive.mp3",
-      "sha256": "2f707924029c8e30c891f4853f8af590ddcc9c2c3406a29623858d3db70f1d52",
-      "bytes": 41839
+      "sha256": "6672ec5878309598bebbaf66e60269a95d07f29340c98c9e567453b2930b65bc",
+      "bytes": 9837
     },
     {
       "kind": "voice",
       "filename": "cmd_stay_disciplined",
       "relativePath": "packs/2026-07_range_day/voice/cmd_stay_disciplined.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_stay_disciplined.mp3",
-      "sha256": "072f6c69b2f9f80d0ca263c905b25784a9b0d7a9d0d4a8905eed7369d148a1a2",
-      "bytes": 51035
+      "sha256": "50fb14bd550bb77b023b8eec00415ac5cc522d6d8951832a9fa9e61056743cf7",
+      "bytes": 11157
     },
     {
       "kind": "voice",
       "filename": "cmd_stay_in_the_fight",
       "relativePath": "packs/2026-07_range_day/voice/cmd_stay_in_the_fight.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_stay_in_the_fight.mp3",
-      "sha256": "b3f622a331d4e277e5838d3e39757fcca10e66d56623246ec9b23c539b957adb",
-      "bytes": 33062
+      "sha256": "22604f11fc08df15f5b494c0c3f80b062915ab9ada4682735f5bd0ae1fd4fadb",
+      "bytes": 8277
     },
     {
       "kind": "voice",
       "filename": "cmd_stay_locked_in",
       "relativePath": "packs/2026-07_range_day/voice/cmd_stay_locked_in.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_stay_locked_in.mp3",
-      "sha256": "7f6a40614c6fc1a4c45407bc328679ca33f8f45e49871b30c336a750dde1c7b8",
-      "bytes": 40586
+      "sha256": "fa7654069899f65167c26dd9c219f9fe814c98d16da9accf1ee2202d2774221f",
+      "bytes": 9717
     },
     {
       "kind": "voice",
       "filename": "cmd_strong_feet_strong_pace",
       "relativePath": "packs/2026-07_range_day/voice/cmd_strong_feet_strong_pace.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/cmd_strong_feet_strong_pace.mp3",
-      "sha256": "2ff0d3e464737f5e7dad368ac47ff65c4ce0d7b2ea38cdccc6da1562b0466ffe",
-      "bytes": 34316
+      "sha256": "840c884e59fe8927a0acf9fca7f49a921b8c70aa94064d3542a09e215e9be5c0",
+      "bytes": 10557
     },
     {
       "kind": "voice",
       "filename": "elapsed_120s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_120s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_120s.mp3",
-      "sha256": "549c70b56933c797cc2b4ff0fc4a293f1f54c7dc73f678440f930ace14f577dc",
-      "bytes": 52288
+      "sha256": "f4243e0fa69877cf10c07f3cf7db2b5ffeffe5f2622ab41c1bb90b09d84b6436",
+      "bytes": 12477
     },
     {
       "kind": "voice",
       "filename": "elapsed_180s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_180s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_180s.mp3",
-      "sha256": "06a314a052c851fdb327a76b50383949bb6c9dc4cdce15e893dd3d7b271740ca",
-      "bytes": 59812
+      "sha256": "81a8709978cf69c562fad99d24feecc557b7ab6961f12ef1c3b953c57e0e294e",
+      "bytes": 15717
     },
     {
       "kind": "voice",
       "filename": "elapsed_240s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_240s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_240s.mp3",
-      "sha256": "075e6c7e27c44337b0e8560e4956de8ac4f12a7b1eb2f0975014777d71bd0620",
-      "bytes": 66499
+      "sha256": "c31c9651ce2b718917e5f9d255d9cff84fdaf7b2db7d430cbdd9a08eed15e323",
+      "bytes": 14277
     },
     {
       "kind": "voice",
       "filename": "elapsed_300s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_300s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_300s.mp3",
-      "sha256": "ca8ca184cb744685164bc2016b1dc1b559049cf99ce665d71f46960f9974c915",
-      "bytes": 52288
+      "sha256": "aa6514677ef4bf41d94f9367baa65a49c224c5431d8fcba63db51c90203f2ffb",
+      "bytes": 13317
     },
     {
       "kind": "voice",
       "filename": "elapsed_420s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_420s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_420s.mp3",
-      "sha256": "196ce07ab41d5fce275b6cb401368180e2e0beaffa718ef9c9913dbd686199cd",
-      "bytes": 80292
+      "sha256": "1d1566f2af60156041c10c838c297ffb8915fce50190b35185ca61d0a6236d1f",
+      "bytes": 20997
     },
     {
       "kind": "voice",
       "filename": "elapsed_540s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_540s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_540s.mp3",
-      "sha256": "c57ebc1ca7fc32e89d0521977cad0263388573d01b79884e482dd131a695eb74",
-      "bytes": 59812
+      "sha256": "d3845facb743a995a57432e84d759d3d16f7bc2d4506b20a072efa92bc099d68",
+      "bytes": 12957
     },
     {
       "kind": "voice",
       "filename": "elapsed_600s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_600s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_600s.mp3",
-      "sha256": "b3d68d8570d592b1fd807e2679193a408af9837e70563ab33b56aac879be43ef",
-      "bytes": 71515
+      "sha256": "217b097ac07d044b431ce78ed4938f4593a6122a9cb0946014fcb4e511f80ad3",
+      "bytes": 17157
     },
     {
       "kind": "voice",
       "filename": "elapsed_60s",
       "relativePath": "packs/2026-07_range_day/voice/elapsed_60s.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/elapsed_60s.mp3",
-      "sha256": "05444d59436d66b3759a8b6ad4233a642aba5153bc5411aa38838a356cd674f7",
-      "bytes": 66499
+      "sha256": "7e30ddc237b21a31215aafa3e27a4f52fc3c9124d2b74d1e418a1d8fd4929f0d",
+      "bytes": 14157
     },
     {
       "kind": "voice",
       "filename": "preview_elapsed",
       "relativePath": "packs/2026-07_range_day/voice/preview_elapsed.mp3",
       "url": "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/packs/2026-07_range_day/voice/preview_elapsed.mp3",
-      "sha256": "c72e14b448ed2214cc530fb4fa06dd78de010e949da1577b33a8beb371990af2",
-      "bytes": 66499
+      "sha256": "95fcd634a93ade91dd4af7e88dda66df4a117c1e38f07ae4d60bdcea30b547ea",
+      "bytes": 18957
     }
   ]
 }
