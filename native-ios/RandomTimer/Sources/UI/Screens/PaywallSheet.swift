@@ -151,6 +151,9 @@ struct PaywallSheet: View {
     static let subscriptionFooter =
         "Plans from about $3.99/mo or save with annual (store price on checkout). Cancel anytime; "
         + "subscription auto-renews until cancelled."
+    /// Shown under the plan list. Prices come from StoreKit, so no price is hardcoded here.
+    static let plansFooter =
+        "Prices are shown at checkout. Cancel anytime. Subscriptions auto-renew until cancelled."
     static let featureTitle = "PRO FEATURES"
     static let featureRows = [
         "Full-length 60-minute random windows",
@@ -261,17 +264,9 @@ struct PaywallSheet: View {
     /// Headline, value props, and plan picker — scrolls so the purchase strip can stay pinned.
     @ViewBuilder
     private var paywallScrollContent: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 28) {
             HStack {
                 Spacer()
-
-                Button("Restore purchase") {
-                    Task {
-                        await restorePurchaseFromPaywall()
-                    }
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundColor(.textSecondary)
 
                 Button {
                     trackDismiss(method: "close_button")
@@ -284,22 +279,20 @@ struct PaywallSheet: View {
                 }
             }
 
-            VStack(spacing: 4) {
+            VStack(spacing: 12) {
                 Text(displayHeadline)
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundColor(.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                VStack(spacing: 4) {
-                    Text(displaySubheadline)
-                    Text(Self.dailyPriceHook)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.accentText)
-                    Text(Self.subscriptionFooter)
-                }
-                .font(.caption)
-                .foregroundColor(.textSecondary)
-                .multilineTextAlignment(.center)
+                Text(displaySubheadline)
+                    .font(.subheadline)
+                    .foregroundColor(.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -311,16 +304,18 @@ struct PaywallSheet: View {
                     }
             )
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(featureContext.eyebrow)
-                    .font(.caption.bold())
+                    .font(.footnote.bold())
                     .foregroundColor(.accentText)
                 Text(featureContext.valueCopy)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundColor(.textPrimary)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
+            .padding(16)
             .background(
                 RoundedRectangle(cornerRadius: 14)
                     .fill(Color.accentPrimary.opacity(0.08))
@@ -330,24 +325,23 @@ struct PaywallSheet: View {
                     .stroke(Color.accentPrimary.opacity(0.25), lineWidth: 1)
             )
 
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(Self.featureTitle)
-                        .font(.caption.bold())
-                        .foregroundColor(.accentText)
-                    ForEach(Self.featureRows, id: \.self) { feature in
-                        ProFeatureRow(text: feature)
-                    }
+            VStack(alignment: .leading, spacing: 14) {
+                Text(Self.featureTitle)
+                    .font(.footnote.bold())
+                    .foregroundColor(.accentText)
+                ForEach(Self.featureRows, id: \.self) { feature in
+                    ProFeatureRow(text: feature)
                 }
             }
-            .padding(.horizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("CHOOSE A PLAN")
-                    .font(.caption.bold())
+                    .font(.footnote.bold())
                     .foregroundColor(.accentText)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 4)
 
                 if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
@@ -409,6 +403,15 @@ struct PaywallSheet: View {
                     selectedPlan = .monthly
                 }
             }
+
+            Text(Self.plansFooter)
+                .font(.caption)
+                .foregroundColor(.textSecondary)
+                .multilineTextAlignment(.center)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 8)
         }
     }
 
@@ -445,20 +448,21 @@ struct PaywallSheet: View {
                     .stroke(Color.white.opacity(0.95), lineWidth: 2.5)
             )
 
-            Button("Restore purchase") {
-                Task {
-                    await restorePurchaseFromPaywall()
+            HStack(spacing: 28) {
+                Button("Restore purchase") {
+                    Task {
+                        await restorePurchaseFromPaywall()
+                    }
+                }
+
+                Button("Not now") {
+                    trackDismiss(method: "footer_not_now")
+                    dismiss()
                 }
             }
             .font(.footnote)
             .foregroundColor(.textSecondary)
-
-            Button("Not now") {
-                trackDismiss(method: "footer_not_now")
-                dismiss()
-            }
-            .font(.footnote)
-            .foregroundColor(.textSecondary)
+            .padding(.top, 2)
 
             // Required by App Store Guideline 3.1.2(c)
             // swiftlint:disable force_unwrapping
@@ -484,7 +488,7 @@ struct PaywallSheet: View {
                 paywallScrollContent
                     .padding(.horizontal, 24)
                     .padding(.top, 8)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
 
@@ -762,13 +766,15 @@ private struct ProFeatureRow: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: "checkmark")
                 .foregroundColor(.accentText)
-                .font(.body)
+                .font(.subheadline.weight(.semibold))
             Text(text)
-                .font(.body)
+                .font(.subheadline)
                 .foregroundColor(.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
     }
 }

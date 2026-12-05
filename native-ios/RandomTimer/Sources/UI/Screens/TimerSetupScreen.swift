@@ -4,8 +4,18 @@ func primaryStartButtonTitle(hasFirstCompleted: Bool) -> String {
     hasFirstCompleted ? "Start Timer" : "Start First Drill"
 }
 
-func primaryStartButtonCaption(hasFirstCompleted: Bool) -> String? {
-    hasFirstCompleted ? nil : "Quick start: the default drill fires in 5-30 seconds."
+/// First-run caption. It always describes the range that is actually selected, so the
+/// headline range, the highlighted drill and this line cannot disagree.
+func primaryStartButtonCaption(
+    hasFirstCompleted: Bool,
+    drillName: String? = TimerPreset.defaults.first?.name,
+    minSeconds: Int = TimerConfig.minimumFloorSeconds,
+    maxSeconds: Int = 30
+) -> String? {
+    guard !hasFirstCompleted else { return nil }
+    let range = "\(TimeInterval(minSeconds).formattedDuration) to \(TimeInterval(maxSeconds).formattedDuration)"
+    let drill = drillName.map { "\($0) drill" } ?? "Custom range"
+    return "\(drill): a random cue fires \(range) after you start."
 }
 
 /// A one-tap drill preset for the home screen. Ranges stay inside the free
@@ -17,10 +27,14 @@ struct TimerPreset: Identifiable, Equatable {
     let maxSeconds: Int
 
     static let defaults: [TimerPreset] = [
+        // Shadow: a cue every few seconds, like a coach calling combos on pads.
         TimerPreset(id: "shadow", name: "Shadow", minSeconds: 5, maxSeconds: 30),
+        // Sparring: cue lands anywhere inside the first minute of a short exchange.
         TimerPreset(id: "sparring", name: "Sparring", minSeconds: 15, maxSeconds: 60),
-        TimerPreset(id: "rounds", name: "Rounds", minSeconds: 30, maxSeconds: 120),
-        TimerPreset(id: "circuit", name: "Circuit", minSeconds: 60, maxSeconds: 180),
+        // Rounds: one cue somewhere inside a standard 3-minute boxing round.
+        TimerPreset(id: "rounds", name: "Rounds", minSeconds: 60, maxSeconds: 180),
+        // Circuit: stations up to the free 5-minute cap.
+        TimerPreset(id: "circuit", name: "Circuit", minSeconds: 120, maxSeconds: 300),
     ]
 }
 
@@ -91,10 +105,16 @@ struct TimerSetupScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if let caption = primaryStartButtonCaption(hasFirstCompleted: hasFirstCompleted) {
+                if let caption = primaryStartButtonCaption(
+                    hasFirstCompleted: hasFirstCompleted,
+                    drillName: TimerPreset.defaults.first(where: { isPresetSelected($0) })?.name,
+                    minSeconds: config.minSeconds,
+                    maxSeconds: config.maxSeconds
+                ) {
                     Text(caption)
                         .font(.caption)
                         .foregroundColor(.textMuted)
+                        .multilineTextAlignment(.center)
                 }
                 PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
                     Task {
@@ -239,7 +259,9 @@ struct TimerSetupScreen: View {
                             .foregroundColor(.textPrimary)
 
                         Text(
-                            "Each timer picks a random duration in your range \u{2014} stay ready for anything."
+                            (TimerPreset.defaults.first(where: { isPresetSelected($0) })
+                                .map { "\($0.name) drill. " } ?? "Custom range. ")
+                                + "The cue fires at a random moment inside this window."
                         )
                             .font(.caption)
                             .foregroundStyle(.secondary)

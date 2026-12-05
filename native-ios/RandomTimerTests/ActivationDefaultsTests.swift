@@ -66,7 +66,7 @@ final class ActivationDefaultsTests: XCTestCase {
         XCTAssertEqual(primaryStartButtonTitle(hasFirstCompleted: false), "Start First Drill")
         XCTAssertEqual(
             primaryStartButtonCaption(hasFirstCompleted: false),
-            "Quick start: the default drill fires in 5-30 seconds."
+            "Shadow drill: a random cue fires 5s to 30s after you start."
         )
     }
 
