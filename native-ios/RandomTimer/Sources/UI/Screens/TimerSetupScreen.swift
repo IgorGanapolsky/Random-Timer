@@ -52,6 +52,7 @@ struct TimerSetupScreen: View {
     @State private var paywallValueFramingVariant = PaywallValueFraming.control
     @State private var paywallEntryPoint: PaywallEntryPoint = .unknown
     @State private var showArsenal = true
+    @State private var showDebugOverrideToast = false
     @State private var screenAppearedAt: Date?
     @AppStorage("has_first_completed") private var hasFirstCompleted = false
     @AppStorage("timer_range_free_min") private var storedFreeMinSeconds = TimerConfig.minimumFloorSeconds
@@ -117,6 +118,19 @@ struct TimerSetupScreen: View {
             .background(Color.backgroundDark)
         }
         .background(Color.backgroundDark.ignoresSafeArea())
+        .overlay(alignment: .top) {
+            if showDebugOverrideToast {
+                Text("Debug Pro override enabled (TestFlight only)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.accentText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.glassBackground)
+                    .cornerRadius(10)
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            }
+        }
         .navigationTitle("Random Tactical Timer")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSettings) {
@@ -299,6 +313,19 @@ struct TimerSetupScreen: View {
         updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds, useExtendedRange: false)
     }
 
+    /// Hidden 8-second hold on the PRO lock: grants a local Pro override in DEBUG and
+    /// TestFlight builds only. It is a silent no-op in App Store production builds.
+    private func handleDebugProOverride() {
+        guard proManager.isDebugOverrideAllowed else { return }
+        let generator = UIImpactFeedbackGenerator(style: .heavy)
+        generator.impactOccurred()
+        guard proManager.unlockProForDebug() else { return }
+        withAnimation { showDebugOverrideToast = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            withAnimation { showDebugOverrideToast = false }
+        }
+    }
+
     private var rangeSummaryCard: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
@@ -327,8 +354,8 @@ struct TimerSetupScreen: View {
                             .onTapGesture {
                                 presentPaywall(entryPoint: .rangeGate)
                             }
-                            .onLongPressGesture {
-                                proManager.unlockProForDebug()
+                            .onLongPressGesture(minimumDuration: 8) {
+                                handleDebugProOverride()
                             }
                     }
                 }
@@ -493,8 +520,8 @@ struct TimerSetupScreen: View {
                                     .onTapGesture {
                                         presentPaywall(entryPoint: .rangeGate)
                                     }
-                                    .onLongPressGesture {
-                                        proManager.unlockProForDebug()
+                                    .onLongPressGesture(minimumDuration: 8) {
+                                        handleDebugProOverride()
                                     }
                             } else {
                                 Button {

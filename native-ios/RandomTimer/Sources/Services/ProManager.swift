@@ -276,22 +276,62 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         isPro ? SoundType.allCases : SoundType.freeSounds
     }
 
-    func unlockProForDebug() {
+    // MARK: - Debug Pro Override (debug / TestFlight builds only)
+
+    /// The hidden Pro override is allowed only in DEBUG builds and TestFlight builds
+    /// (sandbox receipt or a `beta-reports-active` provision). It is a no-op in App Store
+    /// production builds so it can never ship as a free-Pro backdoor.
+    nonisolated static func isDebugOverrideAllowed(
+        isDebugBuild: Bool,
+        receiptName: String?,
+        mobileProvisionText: String?
+    ) -> Bool {
+        if isDebugBuild { return true }
+        if receiptName == "sandboxReceipt" { return true }
+        guard let text = mobileProvisionText else { return false }
+        return text.contains("beta-reports-active")
+    }
+
+    var isDebugOverrideAllowed: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Self.isDebugOverrideAllowed(
+            isDebugBuild: false,
+            receiptName: Bundle.main.appStoreReceiptURL?.lastPathComponent,
+            mobileProvisionText: DistributionChannelResolver.embeddedMobileProvisionText()
+        )
+        #endif
+    }
+
+    @discardableResult
+    func unlockProForDebug() -> Bool {
+        guard isDebugOverrideAllowed else {
+            Self.log.notice("Developer override ignored: App Store production build")
+            return false
+        }
         entitlementLevel = .elite
         Self.log.notice("Developer override enabled: Pro unlocked via hidden hold gesture")
         AnalyticsService.shared.markAsInternalUser()
         Task {
             await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
         }
+        return true
     }
 
-    func unlockEliteForDebug() {
+    @discardableResult
+    func unlockEliteForDebug() -> Bool {
+        guard isDebugOverrideAllowed else {
+            Self.log.notice("Developer override ignored: App Store production build")
+            return false
+        }
         entitlementLevel = .elite
         Self.log.notice("Developer override enabled: Elite unlocked via hidden hold gesture")
         AnalyticsService.shared.markAsInternalUser()
         Task {
             await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
         }
+        return true
     }
 }
 

@@ -710,9 +710,10 @@ struct PaywallSheet: View {
     }
 
     private func triggerDebugUnlock() {
+        guard proManager.isDebugOverrideAllowed else { return }
         let generator = UIImpactFeedbackGenerator(style: .heavy)
         generator.impactOccurred()
-        proManager.unlockProForDebug()
+        guard proManager.unlockProForDebug() else { return }
         hasTrackedDismiss = true
         dismiss()
     }
