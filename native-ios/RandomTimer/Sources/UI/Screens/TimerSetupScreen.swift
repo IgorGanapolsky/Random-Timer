@@ -312,7 +312,7 @@ struct TimerSetupScreen: View {
                         Text(
                             (TimerPreset.defaults.first(where: { isPresetSelected($0) })
                                 .map { "\($0.name) drill. " } ?? "Custom range. ")
-                                + "The cue fires at a random moment inside this window."
+                                + "The cue fires at a random moment within this range."
                         )
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -354,7 +354,7 @@ struct TimerSetupScreen: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    "Random window from \(TimeInterval(config.minSeconds).formattedDuration)"
+                    "Timer range from \(TimeInterval(config.minSeconds).formattedDuration)"
                         + " to \(TimeInterval(config.maxSeconds).formattedDuration)"
                 )
 
@@ -379,8 +379,8 @@ struct TimerSetupScreen: View {
                     .foregroundColor(.textPrimary)
 
                 Text(
-                    "60-minute random windows, combat voice callouts, round caps, "
-                        + "and the full sound arsenal."
+                    "Timer ranges up to 60 minutes, voice callouts, round limits, "
+                        + "and the full sound library."
                 )
                     .font(.caption)
                     .foregroundColor(.textSecondary)

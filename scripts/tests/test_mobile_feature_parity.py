@@ -80,8 +80,8 @@ def test_paywall_single_offer_parity():
     assert "Elite Tactical" not in android_paywall
     assert "React Faster. Train Harder. Stay Unpredictable." in android_paywall
     assert "React Faster. Train Harder. Stay Unpredictable." in ios_paywall
-    assert "Full-length 60-minute random windows" in android_paywall
-    assert "Full-length 60-minute random windows" in ios_paywall
+    assert "Timer ranges up to 60 minutes" in android_paywall
+    assert "Timer ranges up to 60 minutes" in ios_paywall
     assert "All for under $0.15 a day with Pro." in android_paywall
     assert "All for under $0.15 a day with Pro." in ios_paywall
     assert "Start Monthly" in android_paywall
@@ -241,11 +241,11 @@ def test_sound_arsenal_copy_and_purchase_path_are_normalized_for_pro():
     assert '.accessibilityLabel("Unlock Sound Arsenal")' in ios_setup
     android_paywall_norm = _android_paywall_em_dash_normalized(android_paywall)
     for expected in (
-        "Full-length 60-minute random windows",
-        "Combat + MMA callouts with live time checks",
-        "Round-capped loops for pads, sparring, circuits",
-        "Member-only sound arsenal — bells, horns, sirens",
-        "Effortless setup — train, don't tinker",
+        "Timer ranges up to 60 minutes",
+        "Combat and MMA voice callouts with time checks",
+        "Set 1 to 100 rounds for pads, sparring, circuits",
+        "Full sound library: bells, horns, sirens",
+        "One-tap drill setup",
     ):
         assert expected in android_paywall_norm
         assert expected in ios_paywall

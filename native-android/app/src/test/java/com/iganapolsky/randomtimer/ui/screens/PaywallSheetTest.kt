@@ -14,7 +14,7 @@ class PaywallSheetTest {
     fun `paywall copy focuses on training outcomes`() {
         assertEquals("React Faster. Train Harder. Stay Unpredictable.", PAYWALL_HEADLINE)
         assertEquals(
-            "Pro turns every session into live pressure — longer random windows, combat callouts, and member-only sounds.",
+            "Pro turns every session into live pressure. Set timer ranges up to 60 minutes, hear voice callouts, and use exclusive sounds.",
             PAYWALL_SUBHEADLINE,
         )
         assertEquals("All for under $0.15 a day with Pro.", PAYWALL_DAILY_PRICE_HOOK)
@@ -24,12 +24,12 @@ class PaywallSheetTest {
         )
         assertEquals(
             listOf(
-                "Full-length 60-minute random windows",
-                "Combat + MMA callouts with live time checks",
-                "Member-only sound arsenal — bells, horns, sirens",
-                "Round-capped loops for pads, sparring, circuits",
-                "Ad-free Elite training — no rewarded-ad breaks",
-                "Effortless setup — train, don't tinker",
+                "Timer ranges up to 60 minutes",
+                "Combat and MMA voice callouts with time checks",
+                "Full sound library: bells, horns, sirens",
+                "Set 1 to 100 rounds for pads, sparring, circuits",
+                "No ads and no rewarded-ad breaks",
+                "One-tap drill setup",
             ),
             PAYWALL_FEATURE_ROWS,
         )
@@ -38,20 +38,20 @@ class PaywallSheetTest {
     @Test
     fun `paywall feature context explains selected gate value`() {
         val setupContext = paywallFeatureContext("setup_upgrade_cta")
-        assertEquals("You tapped Unlock Pro", setupContext.eyebrow)
+        assertEquals("Pro unlocks more", setupContext.eyebrow)
 
         val rangeContext = paywallFeatureContext("range_gate")
-        assertEquals("You tapped 60-minute random windows", rangeContext.eyebrow)
+        assertEquals("Rounds over 5 minutes are a Pro feature", rangeContext.eyebrow)
         assertEquals(
             "Pro removes the 5-minute cap so long rounds, circuits, and stress drills can run on your timing.",
             rangeContext.valueCopy,
         )
 
         val qualifiedContext = paywallFeatureContext("qualified_training_gate")
-        assertEquals("Three sessions logged", qualifiedContext.eyebrow)
+        assertEquals("Nice work: 3 sessions done", qualifiedContext.eyebrow)
 
         val unknownContext = paywallFeatureContext("unknown")
-        assertEquals("Pro Tactical", unknownContext.eyebrow)
+        assertEquals("Random Tactical Timer Pro", unknownContext.eyebrow)
     }
 
     @Test

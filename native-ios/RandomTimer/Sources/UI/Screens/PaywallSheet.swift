@@ -32,42 +32,42 @@ func paywallFeatureContext(for entryPoint: PaywallEntryPoint) -> PaywallFeatureC
     switch entryPoint {
     case .setupUpgradeCTA:
         return PaywallFeatureContext(
-            eyebrow: "You tapped Unlock Pro",
-            valueCopy: "Pro turns the setup screen into a full training console: longer random windows, "
-                + "live callouts, round caps, and the full sound arsenal."
+            eyebrow: "Pro unlocks more",
+            valueCopy: "Timer ranges up to 60 minutes, voice callouts, round limits, "
+                + "and the full sound library."
         )
     case .rangeGate:
         return PaywallFeatureContext(
-            eyebrow: "You tapped 60-minute random windows",
-            valueCopy: "Pro removes the 5-minute cap so long rounds, circuits, "
-                + "and stress drills can run on your timing."
+            eyebrow: "Rounds over 5 minutes are a Pro feature",
+            valueCopy: "Unlock timer ranges up to 60 minutes for long rounds, circuits, "
+                + "and endurance drills."
         )
     case .voiceGate:
         return PaywallFeatureContext(
-            eyebrow: "You tapped voice callouts",
-            valueCopy: "Pro adds time checks plus combat, MMA, and conditioning cues "
-                + "without revealing the random timer."
+            eyebrow: "Voice callouts are a Pro feature",
+            valueCopy: "Hear time checks and combat, MMA, and conditioning cues. "
+                + "Callouts never reveal how much time is left."
         )
     case .repeatGate:
         return PaywallFeatureContext(
-            eyebrow: "You tapped round control",
-            valueCopy: "Pro lets you cap loops from 1-100 rounds instead of guessing when a training block should end."
+            eyebrow: "Round limits are a Pro feature",
+            valueCopy: "Choose how many rounds to run, from 1 to 100. The timer stops when they are done."
         )
     case .soundArsenalGate:
         return PaywallFeatureContext(
-            eyebrow: "You tapped the sound arsenal",
-            valueCopy: "Pro lets you equip the full alarm arsenal instead of only previewing locked sounds."
+            eyebrow: "Extra sounds are a Pro feature",
+            valueCopy: "Pro unlocks the whole sound library. Without it you can only preview the locked sounds."
         )
     case .qualifiedTrainingGate:
         return PaywallFeatureContext(
-            eyebrow: "Three sessions logged",
-            valueCopy: "You are training like a serious athlete. Pro unlocks longer random windows, combat callouts, "
-                + "round caps, and the full sound arsenal for your next block."
+            eyebrow: "Nice work: 3 sessions done",
+            valueCopy: "Pro unlocks timer ranges up to 60 minutes, voice callouts, "
+                + "round limits, and the full sound library."
         )
     case .unknown:
         return PaywallFeatureContext(
-            eyebrow: "Pro Tactical",
-            valueCopy: "Unlock longer random windows, combat callouts, round caps, and the full sound arsenal."
+            eyebrow: "Random Tactical Timer Pro",
+            valueCopy: "Unlock timer ranges up to 60 minutes, voice callouts, round limits, and the full sound library."
         )
     }
 }
@@ -142,10 +142,10 @@ struct PaywallSheet: View {
     static let headline = "React Faster. Train Harder. Stay Unpredictable."
     static let headlineOutcomesFirst = "Stress Less About Timing. Focus On The Fight."
     static let subheadline =
-        "Pro turns every session into live pressure — longer random windows, combat callouts, "
-        + "and member-only sounds."
+        "Pro turns every session into live pressure. Set timer ranges up to 60 minutes, "
+        + "hear voice callouts, and use exclusive sounds."
     static let subheadlineOutcomesFirst =
-        "Longer random windows, combat callouts, and full-spectrum sounds — "
+        "Timer ranges up to 60 minutes, voice callouts, and the full sound library, "
         + "built so every rep feels closer to live pressure."
     static let dailyPriceHook = "All for under $0.15 a day with Pro."
     static let subscriptionFooter =
@@ -156,12 +156,12 @@ struct PaywallSheet: View {
         "Prices are shown at checkout. Cancel anytime. Subscriptions auto-renew until cancelled."
     static let featureTitle = "PRO FEATURES"
     static let featureRows = [
-        "Full-length 60-minute random windows",
-        "Combat + MMA callouts with live time checks",
-        "Member-only sound arsenal — bells, horns, sirens",
-        "Round-capped loops for pads, sparring, circuits",
-        "Ad-free Elite training — no rewarded-ad breaks",
-        "Effortless setup — train, don't tinker",
+        "Timer ranges up to 60 minutes",
+        "Combat and MMA voice callouts with time checks",
+        "Full sound library: bells, horns, sirens",
+        "Set 1 to 100 rounds for pads, sparring, circuits",
+        "No ads and no rewarded-ad breaks",
+        "One-tap drill setup",
     ]
 
     @EnvironmentObject var proManager: ProManager
