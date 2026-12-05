@@ -21,7 +21,7 @@ jobs:
         id: sim
         working-directory: native-ios
         run: |
-          SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null | grep 'platform:iOS Simulator' | grep -v 'placeholder' | grep -o 'id:[0-9A-F-]*' | head -1 | cut -d: -f2)
+          SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null | grep 'platform:iOS Simulator' | grep -i iphone | grep -v 'placeholder' | grep -o 'id:[0-9A-F-]*' | head -1 | cut -d: -f2)
           test -n "$SIM_ID"
           echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$SIM_ID" || true
@@ -30,12 +30,15 @@ jobs:
         working-directory: native-ios
         run: |
           set +e
-          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -only-testing:RandomTimerUITests/OverrideRangeShotUITests -resultBundlePath build/Shot.xcresult -quiet CODE_SIGNING_ALLOWED=NO POSTHOG_API_KEY=phc_ci_dummy_key_not_real > /tmp/xcb.log 2>&1
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -only-testing:RandomTimerUITests/OverrideRangeShotUITests -resultBundlePath build/Shot.xcresult CODE_SIGNING_ALLOWED=NO POSTHOG_API_KEY=phc_ci_dummy_key_not_real > /tmp/xcb.log 2>&1
           echo "xcodebuild exit $?"
           grep -E "Test Case|RANGE_LABEL|error:|failed|passed|Executed|TEST " /tmp/xcb.log | head -40
           mkdir -p /tmp/out
           xcrun xcresulttool export attachments --path build/Shot.xcresult --output-path /tmp/out || true
-          cp /tmp/xcb.log /tmp/out/xcb.log
+          tail -150 /tmp/xcb.log > /tmp/out/xcb.log
+          xcrun xcresulttool get test-results summary --path build/Shot.xcresult > /tmp/out/summary.json 2>&1 || true
+          xcrun xcresulttool get test-results tests --path build/Shot.xcresult > /tmp/out/tests.json 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/RandomTimer* /tmp/out/ 2>/dev/null || true
           ls -la /tmp/out
       - name: Push screenshots branch
         if: always()
