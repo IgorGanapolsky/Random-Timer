@@ -11,42 +11,183 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply maestro patch and push branch
+      - name: Apply audio patch and push branch
         run: |
           git config user.name "instinct-bot"
           git config user.email "igor@igorganapolsky.com"
           git checkout -q -b fix/home-paywall-polish origin/fix/home-paywall-polish
-          cat > /tmp/m.patch <<'PATCHEOF'
-          diff --git a/.maestro/ios-smoke-test.yaml b/.maestro/ios-smoke-test.yaml
-          index 88f117cd..ac692e10 100644
-          --- a/.maestro/ios-smoke-test.yaml
-          +++ b/.maestro/ios-smoke-test.yaml
-          @@ -8,6 +8,7 @@ appId: com.igorganapolsky.randomtimer
-           - assertVisible:
-               text: '.*Timer Range.*'
-           - assertVisible: 'Start First Drill'
-          +- takeScreenshot: evidence/ios-home
+          cat > /tmp/a.patch <<'PATCHEOF'
+          diff --git a/native-ios/RandomTimer/Sources/Services/AIVoiceCalloutService.swift b/native-ios/RandomTimer/Sources/Services/AIVoiceCalloutService.swift
+          index 0b683c88..6e71ce96 100644
+          --- a/native-ios/RandomTimer/Sources/Services/AIVoiceCalloutService.swift
+          +++ b/native-ios/RandomTimer/Sources/Services/AIVoiceCalloutService.swift
+          @@ -461,6 +461,7 @@ final class AIVoiceCalloutService {
+               }
 
-           # Start the timer
-           - tapOn: 'Start First Drill'
-          diff --git a/.maestro/regression-pro-paywall-opens-ios.yaml b/.maestro/regression-pro-paywall-opens-ios.yaml
-          index b79dd916..fe4b1c10 100644
-          --- a/.maestro/regression-pro-paywall-opens-ios.yaml
-          +++ b/.maestro/regression-pro-paywall-opens-ios.yaml
-          @@ -14,6 +14,11 @@ appId: com.igorganapolsky.randomtimer
-           - takeScreenshot: evidence/ios-pro-paywall-opens
-           # Restore with no purchases must not crash and must leave the paywall usable.
-           - tapOn: "Restore purchase"
-          +# Nothing to restore on a clean simulator: the app must say so (1.3.62 restore feedback fix).
-          +- extendedWaitUntil:
-          +    visible: "No previous purchase was found.*"
-          +    timeout: 15000
-          +- tapOn: "OK"
-           - extendedWaitUntil:
-               visible: "Not now"
-               timeout: 15000
+               typealias AudioSessionActivator = @MainActor () -> Void
+          +    typealias VoiceSessionReleaser = @MainActor () -> Bool
+
+               static let shared = AIVoiceCalloutService()
+
+          @@ -469,18 +470,55 @@ final class AIVoiceCalloutService {
+               var currentGender: VoiceGender = .male
+
+               private static let log = Logger(subsystem: "com.iganapolsky.randomtimer", category: "voice")
+          +    /// Navigation-app behavior: lower other audio (music) only while a callout plays.
+          +    /// `.voicePrompt` + `.duckOthers` ducks music; `.interruptSpokenAudioAndMixWithOthers`
+          +    /// pauses podcasts/audiobooks for the callout instead of talking over them.
+               private static func activateVoiceAudioSession() {
+                   do {
+          -            try AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
+          +            try AVAudioSession.sharedInstance().setCategory(
+          +                .playback,
+          +                mode: .voicePrompt,
+          +                options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
+          +            )
+                       try AVAudioSession.sharedInstance().setActive(true)
+                   } catch {
+                       log.error("Audio session setup failed: \(error.localizedDescription)")
+                   }
+               }
+
+          +    /// Releases the session so other apps' audio returns to full volume.
+          +    /// Returns false when the session is still busy (another player is active).
+          +    private static func deactivateVoiceAudioSession() -> Bool {
+          +        do {
+          +            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+          +            return true
+          +        } catch {
+          +            log.error("Audio session release failed: \(error.localizedDescription)")
+          +            return false
+          +        }
+          +    }
+          +
+          +    /// AVAudioPlayer calls this when a cue finishes. Hops to the main actor to restore other audio.
+          +    private final class PlaybackDelegate: NSObject, AVAudioPlayerDelegate {
+          +        weak var owner: AIVoiceCalloutService?
+          +
+          +        func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+          +            let id = ObjectIdentifier(player)
+          +            Task { @MainActor [weak owner] in owner?.voicePlaybackFinished(playerID: id) }
+          +        }
+          +
+          +        func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+          +            let id = ObjectIdentifier(player)
+          +            Task { @MainActor [weak owner] in owner?.voicePlaybackFinished(playerID: id) }
+          +        }
+          +    }
+          +
+          +    private let playbackDelegate = PlaybackDelegate()
+          +
+               private let bundle: Bundle
+               private let packStore: ProAudioPackStore
+               private let activateAudioSession: AudioSessionActivator
+          +    private let releaseAudioSession: VoiceSessionReleaser
+               private var audioPlayer: AVAudioPlayer?
+               private var lastElapsedMilestone = 0
+               private var nextCommandCueAt = 0
+          @@ -495,12 +533,34 @@ final class AIVoiceCalloutService {
+               init(
+                   bundle: Bundle = .main,
+                   packStore: ProAudioPackStore = .shared,
+          -        activateAudioSession: @escaping AudioSessionActivator = AIVoiceCalloutService.activateVoiceAudioSession
+          +        activateAudioSession: @escaping AudioSessionActivator = AIVoiceCalloutService.activateVoiceAudioSession,
+          +        releaseAudioSession: @escaping VoiceSessionReleaser = AIVoiceCalloutService.deactivateVoiceAudioSession
+               ) {
+                   self.bundle = bundle
+                   self.packStore = packStore
+                   self.activateAudioSession = activateAudioSession
+          -        self.activateAudioSession()
+          +        self.releaseAudioSession = releaseAudioSession
+          +        playbackDelegate.owner = self
+          +        // Do not activate here: activating (with ducking) at launch lowered the user's music
+          +        // before any callout played, and nothing ever released it.
+          +    }
+          +
+          +    /// Called when a cue finishes: give other audio its volume back.
+          +    fileprivate func voicePlaybackFinished(playerID: ObjectIdentifier) {
+          +        guard let current = audioPlayer, ObjectIdentifier(current) == playerID else { return }
+          +        releaseOtherAudio(retries: 3)
+          +    }
+          +
+          +    /// Ends the ducking session with `.notifyOthersOnDeactivation`. If another player in this app
+          +    /// (alarm or sound preview) still holds the session it fails, so retry shortly.
+          +    private func releaseOtherAudio(retries: Int) {
+          +        if audioPlayer?.isPlaying == true { return }
+          +        if releaseAudioSession() { return }
+          +        guard retries > 0 else { return }
+          +        Task { @MainActor [weak self] in
+          +            try? await Task.sleep(nanoseconds: 400_000_000)
+          +            self?.releaseOtherAudio(retries: retries - 1)
+          +        }
+               }
+
+               func speak(_ text: String) {
+          @@ -530,8 +590,10 @@ final class AIVoiceCalloutService {
+               }
+
+               func resetSession() {
+          +        let wasPlaying = audioPlayer != nil
+                   audioPlayer?.stop()
+                   audioPlayer = nil
+          +        if wasPlaying { releaseOtherAudio(retries: 3) }
+                   lastElapsedMilestone = 0
+                   nextCommandCueAt = 0
+                   // Preserve the final command cue across sessions so a restarted timer
+          @@ -599,18 +661,22 @@ final class AIVoiceCalloutService {
+                   activateAudioSession()
+                   guard let url = packStore.voiceAudioURL(for: filename, bundle: bundle) else {
+                       Self.log.error("Voice asset missing for cue: \(cueText, privacy: .public)")
+          +            releaseOtherAudio(retries: 3)
+                       return
+                   }
+
+                   do {
+                       audioPlayer = try AVAudioPlayer(contentsOf: url)
+          +            audioPlayer?.delegate = playbackDelegate
+                       audioPlayer?.volume = 1.0
+                       audioPlayer?.prepareToPlay()
+                       if audioPlayer?.play() != true {
+                           Self.log.error("Voice playback did not start for cue: \(cueText, privacy: .public)")
+          +                releaseOtherAudio(retries: 3)
+                       }
+                   } catch {
+                       Self.log.error("Audio playback failed: \(error.localizedDescription)")
+          +            releaseOtherAudio(retries: 3)
+                   }
+               }
+
+          diff --git a/native-ios/RandomTimerTests/AIVoiceCalloutServiceTests.swift b/native-ios/RandomTimerTests/AIVoiceCalloutServiceTests.swift
+          index bdb39519..c77cdd31 100644
+          --- a/native-ios/RandomTimerTests/AIVoiceCalloutServiceTests.swift
+          +++ b/native-ios/RandomTimerTests/AIVoiceCalloutServiceTests.swift
+          @@ -427,6 +427,24 @@ final class AIVoiceCalloutServiceTests: XCTestCase {
+                   )
+               }
+
+          +    func testVoiceSessionDoesNotDuckOtherAudioAtInit() {
+          +        let activations = CounterBox()
+          +        _ = AIVoiceCalloutService(bundle: .main, activateAudioSession: { activations.value += 1 })
+          +        XCTAssertEqual(activations.value, 0, "Creating the service must not duck the user's music.")
+          +    }
+          +
+          +    func testVoiceSessionReleasesOtherAudioAfterCalloutCannotPlay() {
+          +        let releases = CounterBox()
+          +        let sut = AIVoiceCalloutService(
+          +            bundle: Bundle(for: CounterBox.self),
+          +            activateAudioSession: {},
+          +            releaseAudioSession: { releases.value += 1; return true }
+          +        )
+          +        sut.previewCountdownCue()
+          +        sut.resetSession()
+          +        XCTAssertGreaterThanOrEqual(releases.value, 1, "Ducked audio must be released after a callout.")
+          +    }
+          +
+               func testTimerCalloutsAlternateBetweenRandomCommandsAndConfiguredElapsedMarks() {
+                   let sut = makeVoiceCalloutService()
+
           PATCHEOF
-          git apply --whitespace=nowarn /tmp/m.patch
-          git add -f .maestro
-          git commit -q -m "test(ios): maestro restore-feedback alert + home evidence screenshot"
+          git apply --whitespace=nowarn /tmp/a.patch
+          git add -f native-ios
+          git commit -q -m "fix(ios): duck music only during voice callouts and restore it after each cue"
           git push origin fix/home-paywall-polish
