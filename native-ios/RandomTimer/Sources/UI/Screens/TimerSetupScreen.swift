@@ -173,6 +173,9 @@ struct TimerSetupScreen: View {
             screenAppearedAt = nil
         }
         .onChange(of: proManager.isPro) { _, isPro in
+            if isPro && proManager.isDebugOverrideAllowed {
+                enableExtendedRangeForDebugOverride()
+            }
             if isPro {
                 withAnimation(.spring()) {
                     showArsenal = true
@@ -313,6 +316,15 @@ struct TimerSetupScreen: View {
         updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds, useExtendedRange: false)
     }
 
+    /// The admin override must unlock the full Pro range (up to 60 minutes), not just Pro status.
+    /// Pro users otherwise start on the free 5m window until they flip the 5m/1H chip.
+    private func enableExtendedRangeForDebugOverride() {
+        guard !config.useExtendedRange else { return }
+        let result = toggleExtendedRange(current: config, profiles: currentRangeProfiles)
+        applyRangeProfiles(result.profiles)
+        timerManager.updateConfig(result.config.clamped(isPro: true))
+    }
+
     /// Hidden 8-second hold on the PRO lock: grants a local Pro override in DEBUG and
     /// TestFlight builds only. It is a silent no-op in App Store production builds.
     private func handleDebugProOverride() {
@@ -320,6 +332,7 @@ struct TimerSetupScreen: View {
         let generator = UIImpactFeedbackGenerator(style: .heavy)
         generator.impactOccurred()
         guard proManager.unlockProForDebug() else { return }
+        enableExtendedRangeForDebugOverride()
         withAnimation { showDebugOverrideToast = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             withAnimation { showDebugOverrideToast = false }
