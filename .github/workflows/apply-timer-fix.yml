@@ -11,253 +11,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply fix and push branch
+      - name: Patch restore feedback and push branch
         run: |
-          cat > /tmp/apply_fix.py <<'PYEOF'
-          import pathlib, re, subprocess, hashlib, json, sys
-          R = pathlib.Path('.')
-          def sub(path, old, new, count=1):
-              p = R / path
-              s = p.read_text()
-              if old not in s:
-                  sys.exit(f'ANCHOR MISSING in {path}: {old[:60]!r}')
-              p.write_text(s.replace(old, new, count))
-
-          SETUP = 'native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift'
-          # 1. Custom = range-only sheet, Settings = sound/voice/loop/arsenal
-          sub(SETUP, '    @State private var showSettings = false\n',
-              '    @State private var showSettings = false\n    @State private var showCustomRange = false\n')
-          sub(SETUP, '''                    Button {
-                                  showSettings = true
-                              } label: {
-                                  VStack(spacing: 2) {
-                                      Text("Custom")''', '''                    Button {
-                                  showCustomRange = true
-                              } label: {
-                                  VStack(spacing: 2) {
-                                      Text("Custom")''')
-          # identifier for Custom chip: add after the label closure of that button is hard; use accessibilityIdentifier on the Button via marker
-          sub(SETUP, '''                Button {
-                              showSettings = true
-                          } label: {
-                              Label("Adjust range", systemImage: "slider.horizontal.3")''', '''                Button {
-                              showCustomRange = true
-                          } label: {
-                              Label("Adjust range", systemImage: "slider.horizontal.3")''')
-          sub(SETUP, '''        .sheet(isPresented: $showSettings) {
-                      settingsSheet
-                  }
-          ''', '''        .sheet(isPresented: $showSettings) {
-                      settingsSheet
-                  }
-                  .sheet(isPresented: $showCustomRange) {
-                      customRangeSheet
-                  }
-          ''')
-          sub(SETUP, '''                    timerRangeCard
-                              alarmSoundCard
-                              repeatLoopCard''', '''                    alarmSoundCard
-                              repeatLoopCard''')
-          sub(SETUP, '''    // MARK: - Settings sections (moved from the old scrolling home)
-          ''', '''    // MARK: - Custom range sheet (range only; everything else is in Settings)
-
-              private var customRangeSheet: some View {
-                  NavigationStack {
-                      ScrollView {
-                          VStack(alignment: .leading, spacing: 20) {
-                              timerRangeCard
-
-                              Spacer(minLength: 24)
-                          }
-                          .padding(.horizontal, 24)
-                          .padding(.top, 8)
-                          .padding(.bottom, 24)
-                      }
-                      .background(Color.backgroundDark.ignoresSafeArea())
-                      .navigationTitle("Custom Range")
-                      .navigationBarTitleDisplayMode(.inline)
-                      .toolbar {
-                          ToolbarItem(placement: .confirmationAction) {
-                              Button("Done") { showCustomRange = false }
-                          }
-                      }
-                  }
-                  .presentationDetents([.large])
-                  .presentationDragIndicator(.visible)
-              }
-
-              // MARK: - Settings sections (moved from the old scrolling home)
-          ''')
-          sub(SETUP, '''        if showSettings {
-                      // The paywall sheet is attached to the home view; close Settings
-                      // first or SwiftUI silently drops the second sheet presentation.
-                      showSettings = false
-          ''', '''        if showSettings || showCustomRange {
-                      // The paywall sheet is attached to the home view; close Settings
-                      // first or SwiftUI silently drops the second sheet presentation.
-                      showSettings = false
-                      showCustomRange = false
-          ''')
-          # accessibility ids so tests can tell the two screens apart
-          sub(SETUP, '''                        .frame(minWidth: 96, minHeight: 64)''', '''                        .accessibilityIdentifier("open_custom_range")
-                                  .frame(minWidth: 96, minHeight: 64)''')
-
-          # 2. Voice preview: own the audio session, stop sound preview first, do not let it deactivate us
-          VS = 'native-ios/RandomTimer/Sources/Services/AIVoiceCalloutService.swift'
-          sub(VS, '''    private func playVoiceFile(named filename: String, cueText: String) {
-                  guard let url''', '''    /// True while a voice cue or preview is audibly playing.
-              var isPlayingVoice: Bool { audioPlayer?.isPlaying == true }
-
-              private func playVoiceFile(named filename: String, cueText: String) {
-                  // Always (re)claim the .playback session right before playing. The sound
-                  // preview deactivates the shared session when it stops, which silenced voice previews.
-                  activateAudioSession()
-                  guard let url''')
-          sub(VS, '''            audioPlayer?.volume = 1.0
-                      audioPlayer?.play()
-          ''', '''            audioPlayer?.volume = 1.0
-                      audioPlayer?.prepareToPlay()
-                      if audioPlayer?.play() != true {
-                          Self.log.error("Voice playback did not start for cue: \\(cueText, privacy: .public)")
-                      }
-          ''')
-          NS = 'native-ios/RandomTimer/Sources/Services/NotificationService.swift'
-          sub(NS, '''    private func deactivateAudioSession() {
-                  do {''', '''    private func deactivateAudioSession() {
-                  // Never tear down the shared session while a voice cue/preview is playing.
-                  if AIVoiceCalloutService.shared.isPlayingVoice { return }
-                  do {''')
-          TM = 'native-ios/RandomTimer/Sources/Services/TimerManager.swift'
-          sub(TM, '''    func previewCommandCue(gender: VoiceGender) {
-                  AIVoiceCalloutService.shared.previewCommandCue(gender: gender)''', '''    func previewCommandCue(gender: VoiceGender) {
-                  // Stop any sound-arsenal preview first so it cannot deactivate the session mid-voice.
-                  notificationService.stopPreview()
-                  AIVoiceCalloutService.shared.previewCommandCue(gender: gender)''')
-
-          # 3. UI tests + Maestro flows follow the new screens
-          UT = 'native-ios/RandomTimerUITests/RandomTimerUITests.swift'
-          sub(UT, '''    private func primaryStartButton(in app: XCUIApplication) -> XCUIElement {''', '''    /// Opens the Custom range sheet (range only, 1.3.62+).
-              private func openCustomRangeSheet(_ app: XCUIApplication) {
-                  let customButton = app.buttons["open_custom_range"]
-                  XCTAssertTrue(customButton.waitForExistence(timeout: 3.0))
-                  customButton.tap()
-              }
-
-              func testCustomAndSettingsAreDifferentScreens() {
-                  let app = launchApp()
-                  ensureSetupScreen(app)
-
-                  openCustomRangeSheet(app)
-                  XCTAssertTrue(app.staticTexts["Timer Range"].waitForExistence(timeout: 3.0))
-                  XCTAssertFalse(app.staticTexts["Alarm Sound"].exists, "Custom must not show the Settings content")
-                  app.buttons["Done"].tap()
-
-                  openSettingsSheet(app)
-                  XCTAssertTrue(app.staticTexts["Alarm Sound"].waitForExistence(timeout: 3.0))
-                  XCTAssertFalse(app.staticTexts["Timer Range"].exists, "Settings must not be the Custom range screen")
-              }
-
-              private func primaryStartButton(in app: XCUIApplication) -> XCUIElement {''')
-          sub(UT, '''        let app = launchProApp()
-                  ensureSetupScreen(app)
-                  openSettingsSheet(app)
-
-                  let rangeToggle = app.buttons["5m"]''', '''        let app = launchProApp()
-                  ensureSetupScreen(app)
-                  openCustomRangeSheet(app)
-
-                  let rangeToggle = app.buttons["5m"]''')
-          for f in ['free-sound-preview','pro-locks-visible','pro-sound-preview-not-paywall','sound-arsenal-paywall','voice-focus']:
-              p = f'.maestro/regression-{f}-ios.yaml'
-              s = (R/p).read_text()
-              assert 'visible: "Timer Range"' in s, p
-              (R/p).write_text(s.replace('visible: "Timer Range"', 'visible: "Alarm Sound"'))
-
-          # 4. Restore last known good (pre-June) sound files on iOS, Android and the runtime pack
-          GOOD = '27b60524~1'
-          core = {'alarm.mp3':'alarm.mp3','gentle-chime.mp3':'gentle_chime.mp3','klaxon.mp3':'klaxon.mp3','whistle.mp3':'whistle.mp3','buzzer.mp3':'buzzer.mp3','gong.mp3':'gong.mp3','airhorn.mp3':'airhorn.mp3','drum_roll.mp3':'drum_roll.mp3','siren.mp3':'siren.mp3','bell.mp3':'bell.mp3'}
-          def show(path):
-              return subprocess.run(['git','show',f'{GOOD}:{path}'],check=True,capture_output=True).stdout
-          IOS = R/'native-ios/RandomTimer/Resources/Sounds'
-          AND = R/'native-android/app/src/main/res/raw'
-          latest = json.loads((R/'content/pro_audio/runtime/latest.json').read_text())
-          RUN = R/'content/pro_audio/runtime/packs'/latest['packId']/'sounds'
-          approved = {}
-          for ios_name, and_name in core.items():
-              data = show('native-ios/RandomTimer/Resources/Sounds/'+ios_name)
-              (IOS/ios_name).write_bytes(data)
-              (AND/and_name).write_bytes(data)
-              if (RUN/ios_name).exists():
-                  (RUN/ios_name).write_bytes(data)
-              approved[ios_name] = hashlib.sha256(data).hexdigest()
-          # 5. CI guard: pin approved hashes, require distinct files, sane durations
-          (R/'scripts/tests/approved_core_sounds.json').write_text(json.dumps(approved, indent=2, sort_keys=True)+'\n')
-          (R/'scripts/tests/test_core_sounds_distinct.py').write_text('''"""Guard: the 10 core alarm sounds must each be a distinct, approved recording.
-
-          The monthly Pro content job once replaced them with placeholder clips, so
-          "Gong", "Siren" and "Bell" did not sound like their names. Existence and
-          cross-platform hash checks did not catch it. To change a sound on purpose,
-          update approved_core_sounds.json in the same PR.
-          """
-          from __future__ import annotations
-
-          import hashlib
-          import json
-          from pathlib import Path
-
-          ROOT = Path(__file__).resolve().parents[2]
-          IOS = ROOT / "native-ios/RandomTimer/Resources/Sounds"
-          ANDROID = ROOT / "native-android/app/src/main/res/raw"
-          APPROVED = json.loads((Path(__file__).parent / "approved_core_sounds.json").read_text())
-          ANDROID_NAME = {"gentle-chime.mp3": "gentle_chime.mp3"}
-          BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
-
-
-          def _sha(path: Path) -> str:
-              return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-          def _duration_seconds(path: Path) -> float:
-              data = path.read_bytes()
-              if data[:3] == b"ID3":
-                  size = ((data[6] & 0x7F) << 21) | ((data[7] & 0x7F) << 14) | ((data[8] & 0x7F) << 7) | (data[9] & 0x7F)
-                  data = data[10 + size:]
-              for i in range(len(data) - 4):
-                  if data[i] == 0xFF and (data[i + 1] & 0xE0) == 0xE0:
-                      idx = (data[i + 2] >> 4) & 0xF
-                      if 0 < idx < 15:
-                          return len(data) * 8 / (BITRATES[idx] * 1000)
-              raise AssertionError(f"{path.name}: no MP3 frame found")
-
-
-          def test_core_sounds_are_distinct_recordings() -> None:
-              hashes = {name: _sha(IOS / name) for name in APPROVED}
-              assert len(set(hashes.values())) == len(hashes), f"Two core sounds share identical audio: {hashes}"
-
-
-          def test_core_sounds_match_approved_recordings_on_both_platforms() -> None:
-              for name, expected in APPROVED.items():
-                  assert _sha(IOS / name) == expected, f"iOS {name} changed from the approved recording"
-                  android = ANDROID / ANDROID_NAME.get(name, name)
-                  assert _sha(android) == expected, f"Android {android.name} changed from the approved recording"
-
-
-          def test_core_sounds_have_plausible_duration() -> None:
-              for name in APPROVED:
-                  seconds = _duration_seconds(IOS / name)
-                  assert 1.0 <= seconds <= 30.0, f"{name} duration {seconds:.2f}s outside 1-30s"
-          ''')
-          print('applied; approved:', len(approved))
-
-          PYEOF
-          python3 /tmp/apply_fix.py
-          pip install -q pytest
-          python3 -m pytest -q scripts/tests/test_core_sounds_distinct.py scripts/tests/test_audio_asset_regressions.py scripts/tests/test_pro_lock_parity.py scripts/tests/test_voice_regression_contracts.py
           git config user.name "instinct-bot"
           git config user.email "igor@igorganapolsky.com"
-          git checkout -q -b fix/timer-1362-settings-sounds-voice
-          git reset -q --soft origin/ci/ios-signing-1.3.62
-          git add -A
-          git reset -q -- .github/workflows/apply-timer-fix.yml
-          git commit -q -m "fix(ios): separate Custom from Settings, restore approved alarm sounds, fix voice preview audio session, add sound guard tests"
-          git push origin fix/timer-1362-settings-sounds-voice
+          git checkout -q -b fix/paywall-restore-feedback origin/fix/timer-1362-settings-sounds-voice
+          cat > /tmp/p.py <<'PYEOF'
+          import sys, pathlib
+          p = pathlib.Path('native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift')
+          s = p.read_text()
+          old = '''        if result == .restored || result == .alreadyUnlocked {
+                      hasTrackedDismiss = true
+                      dismiss()
+                  }'''
+          new = '''        if result == .restored || result == .alreadyUnlocked {
+                      hasTrackedDismiss = true
+                      dismiss()
+                  } else {
+                      purchaseError = "No previous purchase was found for this Apple ID. If you bought Pro with a different Apple ID, sign in with it and try again."
+                  }'''
+          if old not in s:
+              sys.exit('ANCHOR MISSING')
+          p.write_text(s.replace(old, new, 1))
+          PYEOF
+          python3 /tmp/p.py
+          git add native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
+          git commit -q -m "fix(ios): tell the user when Restore Purchase finds nothing"
+          git push origin fix/paywall-restore-feedback
