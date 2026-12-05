@@ -11,161 +11,271 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply coach patch and push branch
+      - name: Apply override patch and push branch
         run: |
           git config user.name "instinct-bot"
           git config user.email "igor@igorganapolsky.com"
           git checkout -q -b fix/home-paywall-polish origin/fix/home-paywall-polish
           cat > /tmp/a.patch <<'PATCHEOF'
-          diff --git a/content/pro_audio/voice_personas.json b/content/pro_audio/voice_personas.json
-          index 2204cce8..4ed55036 100644
-          --- a/content/pro_audio/voice_personas.json
-          +++ b/content/pro_audio/voice_personas.json
-          @@ -3,10 +3,10 @@
-             "provider": "elevenlabs",
-             "male": {
-               "persona": "Marine Drill Instructor",
-          -    "modelId": "eleven_multilingual_v2",
-          -    "voiceId": "2EiwWnXFnvU5JabPnv8n",
-          -    "voiceName": "Clyde",
-          -    "voiceNamePattern": "marine|drill|instructor|sergeant|clyde",
-          +    "modelId": "kokoro-82m",
-          +    "voiceId": "am_onyx",
-          +    "voiceName": "Onyx",
-          +    "voiceNamePattern": "marine|drill|instructor|sergeant|clyde|onyx",
-               "probeText": "Stay sharp.",
-               "runtimePackSource": "content/pro_audio/runtime/latest.json",
-               "previewSamples": {
-          @@ -36,7 +36,8 @@
-                   "cmd_stay_in_the_fight"
-                 ],
-                 "iosElapsedFilename": "preview_elapsed"
-          -    }
-          +    },
-          +    "provider": "kokoro (Apache-2.0, local, processed for drill-sergeant delivery)"
-             },
-             "female": {
-               "persona": "Warrior Drill Instructor",
-          diff --git a/native-android/app/src/main/res/values/strings.xml b/native-android/app/src/main/res/values/strings.xml
-          index e7b614bf..9474a2c6 100644
-          --- a/native-android/app/src/main/res/values/strings.xml
-          +++ b/native-android/app/src/main/res/values/strings.xml
-          @@ -1,7 +1,7 @@
-           <?xml version="1.0" encoding="utf-8"?>
-           <resources>
-               <string name="app_name">Random Tactical Timer</string>
-          -    <string name="launcher_label">Rand Timer</string>
-          +    <string name="launcher_label">Random Timer</string>
-               <string name="timer_running">Timer Running</string>
-               <string name="times_up">Time\'s Up!</string>
-               <string name="dismiss">Stop</string>
-          diff --git a/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoach.swift b/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoach.swift
-          index 9dca77d8..6b329b8f 100644
-          --- a/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoach.swift
-          +++ b/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoach.swift
-          @@ -23,7 +23,8 @@ enum AppleIntelligenceCoach {
-               static let instructions = """
-                   You are a concise tactical training coach for Random Tactical Timer.
-                   Reply with ONE short coaching tip (max 18 words). No quotes, no emoji, no preamble.
-          -        Push the athlete toward another focused rep today — qualified training over vanity volume.
-          +        The tip must name one drill (Shadow, Sparring, Rounds or Circuit) or a time range in seconds or minutes,
-          +        and tell the athlete exactly what to do next. Never reveal remaining time. No slogans.
-                   """
-           
-               static func prompt(for context: SessionContext) -> String {
-          @@ -39,18 +40,18 @@ enum AppleIntelligenceCoach {
-               static func fallbackTip(for context: SessionContext) -> Tip {
-                   if context.currentStreak <= 0 {
-                       return Tip(
-          -                text: "Start a short focused rep now — three completions this week unlocks real training.",
-          +                text: "Start with Shadow: a cue fires 5 to 30 seconds after you press Start. Finish three reps this week.",
-                           backend: .staticFallback
-                       )
-                   }
-                   if context.currentStreak < 3 {
-                       return Tip(
-          -                text: "Protect the streak: one more disciplined timer today keeps tomorrow easy.",
-          +                text: "Try Sparring today: the cue lands anywhere in 15 seconds to 1 minute, so stay loose and ready.",
-                           backend: .staticFallback
-                       )
-                   }
-                   return Tip(
-          -            text: "Streak strong — stack another clean rep before the day ends.",
-          +            text: "Move up to Rounds: one cue inside a 1 to 3 minute window, like a boxing round. Stay relaxed until it fires.",
-                       backend: .staticFallback
-                   )
+          diff --git a/native-ios/RandomTimer/Sources/Services/ProManager.swift b/native-ios/RandomTimer/Sources/Services/ProManager.swift
+          --- a/native-ios/RandomTimer/Sources/Services/ProManager.swift
+          +++ b/native-ios/RandomTimer/Sources/Services/ProManager.swift
+          @@ -276,22 +276,62 @@
+                   isPro ? SoundType.allCases : SoundType.freeSounds
                }
-          @@ -69,6 +70,13 @@ enum AppleIntelligenceCoach {
-                   return .staticFallback
-               }
-           
-          +    /// A model tip is shown only if it names a drill or a time range. Generic slogans fall back to a concrete tip.
-          +    static func isActionable(_ text: String) -> Bool {
-          +        let lower = text.lowercased()
-          +        let markers = ["shadow", "sparring", "rounds", "circuit", "drill", "second", "minute", "range"]
-          +        return markers.contains { lower.contains($0) } || lower.contains(where: { $0.isNumber })
+
+          -    func unlockProForDebug() {
+          +    // MARK: - Debug Pro Override (debug / TestFlight builds only)
+          +
+          +    /// The hidden Pro override is allowed only in DEBUG builds and TestFlight builds
+          +    /// (sandbox receipt or a `beta-reports-active` provision). It is a no-op in App Store
+          +    /// production builds so it can never ship as a free-Pro backdoor.
+          +    nonisolated static func isDebugOverrideAllowed(
+          +        isDebugBuild: Bool,
+          +        receiptName: String?,
+          +        mobileProvisionText: String?
+          +    ) -> Bool {
+          +        if isDebugBuild { return true }
+          +        if receiptName == "sandboxReceipt" { return true }
+          +        guard let text = mobileProvisionText else { return false }
+          +        return text.contains("beta-reports-active")
           +    }
           +
-               static func sanitizeModelOutput(_ raw: String) -> String {
-                   let trimmed = raw
-                       .replacingOccurrences(of: "\"", with: "")
-          diff --git a/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoachService.swift b/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoachService.swift
-          index 2c4e4d57..6fd7593c 100644
-          --- a/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoachService.swift
-          +++ b/native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoachService.swift
-          @@ -58,7 +58,8 @@ final class AppleIntelligenceCoachService {
-           
-                   switch backend {
-                   case .privateCloudCompute, .onDevice:
-          -            if let generated = await generateWithFoundationModels(context: context) {
-          +            if let generated = await generateWithFoundationModels(context: context),
-          +               AppleIntelligenceCoach.isActionable(generated) {
-                           return AppleIntelligenceCoach.Tip(text: generated, backend: .onDevice)
-                       }
-                       return AppleIntelligenceCoach.fallbackTip(for: context)
-          diff --git a/native-ios/RandomTimerTests/AppleIntelligenceCoachTests.swift b/native-ios/RandomTimerTests/AppleIntelligenceCoachTests.swift
-          index 14af169b..b3d88ac7 100644
-          --- a/native-ios/RandomTimerTests/AppleIntelligenceCoachTests.swift
-          +++ b/native-ios/RandomTimerTests/AppleIntelligenceCoachTests.swift
-          @@ -49,4 +49,10 @@ final class AppleIntelligenceCoachTests: XCTestCase {
-                   XCTAssertEqual(tip.backend, .staticFallback)
-                   XCTAssertTrue(tip.text.lowercased().contains("three") || tip.text.lowercased().contains("rep"))
-               }
-          +
-          +    func testGenericSloganIsNotActionable() {
-          +        XCTAssertFalse(AppleIntelligenceCoach.isActionable("Lock in the next rep, precision over pace."))
-          +        XCTAssertTrue(AppleIntelligenceCoach.isActionable("Try Sparring today and stay loose."))
-          +        XCTAssertTrue(AppleIntelligenceCoach.isActionable("Run one 3 minute round."))
+          +    var isDebugOverrideAllowed: Bool {
+          +        #if DEBUG
+          +        return true
+          +        #else
+          +        return Self.isDebugOverrideAllowed(
+          +            isDebugBuild: false,
+          +            receiptName: Bundle.main.appStoreReceiptURL?.lastPathComponent,
+          +            mobileProvisionText: DistributionChannelResolver.embeddedMobileProvisionText()
+          +        )
+          +        #endif
           +    }
+          +
+          +    @discardableResult
+          +    func unlockProForDebug() -> Bool {
+          +        guard isDebugOverrideAllowed else {
+          +            Self.log.notice("Developer override ignored: App Store production build")
+          +            return false
+          +        }
+                   entitlementLevel = .elite
+                   Self.log.notice("Developer override enabled: Pro unlocked via hidden hold gesture")
+                   AnalyticsService.shared.markAsInternalUser()
+                   Task {
+                       await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
+                   }
+          +        return true
+               }
+
+          -    func unlockEliteForDebug() {
+          +    @discardableResult
+          +    func unlockEliteForDebug() -> Bool {
+          +        guard isDebugOverrideAllowed else {
+          +            Self.log.notice("Developer override ignored: App Store production build")
+          +            return false
+          +        }
+                   entitlementLevel = .elite
+                   Self.log.notice("Developer override enabled: Elite unlocked via hidden hold gesture")
+                   AnalyticsService.shared.markAsInternalUser()
+                   Task {
+                       await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
+                   }
+          +        return true
+               }
            }
-          diff --git a/scripts/tests/test_voice_regression_contracts.py b/scripts/tests/test_voice_regression_contracts.py
-          index c3fbbfcd..2d262f7e 100644
-          --- a/scripts/tests/test_voice_regression_contracts.py
-          +++ b/scripts/tests/test_voice_regression_contracts.py
-          @@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
-           
-           VOICE_CONTRACT = ROOT / "content/pro_audio/voice_personas.json"
-           FORBIDDEN_MALE_VOICE_ID = "DGzg6RaUqxGRTHSBjfgF"  # ElevenLabs "Angst" (San Francisco), not drill sergeant
-          -APPROVED_MALE_VOICE_ID = "2EiwWnXFnvU5JabPnv8n"  # ElevenLabs "Clyde"
-          +APPROVED_MALE_VOICE_ID = "am_onyx"  # Kokoro-82M (Apache-2.0), processed for drill-sergeant delivery
-           IOS_AUDIO_DIR = ROOT / "native-ios/RandomTimer/Resources/Audio"
-           ANDROID_RAW_DIR = ROOT / "native-android/app/src/main/res/raw"
-           IOS_SETUP = ROOT / "native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift"
-          @@ -55,10 +55,10 @@ def test_voice_contract_tracks_real_elevenlabs_personas() -> None:
-           
-               assert contract["schemaVersion"] == 1
-               assert contract["provider"] == "elevenlabs"
-          -    assert contract["male"]["modelId"] == "eleven_multilingual_v2"
-          +    assert contract["male"]["modelId"] == "kokoro-82m"
-               assert contract["male"]["voiceId"] == APPROVED_MALE_VOICE_ID
-               assert contract["male"]["voiceId"] != FORBIDDEN_MALE_VOICE_ID
-          -    assert contract["male"]["voiceName"] == "Clyde"
-          +    assert contract["male"]["voiceName"] == "Onyx"
-               assert contract["male"]["probeText"] == "Stay sharp."
-               assert contract["female"]["modelId"] == "eleven_turbo_v2"
-               assert contract["female"]["primaryVoice"]["voiceName"] == "Sarah"
+
+          diff --git a/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift b/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
+          --- a/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
+          +++ b/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
+          @@ -710,9 +710,10 @@
+               }
+
+               private func triggerDebugUnlock() {
+          +        guard proManager.isDebugOverrideAllowed else { return }
+                   let generator = UIImpactFeedbackGenerator(style: .heavy)
+                   generator.impactOccurred()
+          -        proManager.unlockProForDebug()
+          +        guard proManager.unlockProForDebug() else { return }
+                   hasTrackedDismiss = true
+                   dismiss()
+               }
+          diff --git a/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift b/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
+          --- a/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
+          +++ b/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
+          @@ -52,6 +52,7 @@
+               @State private var paywallValueFramingVariant = PaywallValueFraming.control
+               @State private var paywallEntryPoint: PaywallEntryPoint = .unknown
+               @State private var showArsenal = true
+          +    @State private var showDebugOverrideToast = false
+               @State private var screenAppearedAt: Date?
+               @AppStorage("has_first_completed") private var hasFirstCompleted = false
+               @AppStorage("timer_range_free_min") private var storedFreeMinSeconds = TimerConfig.minimumFloorSeconds
+          @@ -117,6 +118,19 @@
+                       .background(Color.backgroundDark)
+                   }
+                   .background(Color.backgroundDark.ignoresSafeArea())
+          +        .overlay(alignment: .top) {
+          +            if showDebugOverrideToast {
+          +                Text("Debug Pro override enabled (TestFlight only)")
+          +                    .font(.caption.weight(.semibold))
+          +                    .foregroundColor(.accentText)
+          +                    .padding(.horizontal, 14)
+          +                    .padding(.vertical, 8)
+          +                    .background(Color.glassBackground)
+          +                    .cornerRadius(10)
+          +                    .padding(.top, 8)
+          +                    .transition(.opacity)
+          +            }
+          +        }
+                   .navigationTitle("Random Tactical Timer")
+                   .navigationBarTitleDisplayMode(.inline)
+                   .sheet(isPresented: $showSettings) {
+          @@ -299,6 +313,19 @@
+                   updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds, useExtendedRange: false)
+               }
+
+          +    /// Hidden 8-second hold on the PRO lock: grants a local Pro override in DEBUG and
+          +    /// TestFlight builds only. It is a silent no-op in App Store production builds.
+          +    private func handleDebugProOverride() {
+          +        guard proManager.isDebugOverrideAllowed else { return }
+          +        let generator = UIImpactFeedbackGenerator(style: .heavy)
+          +        generator.impactOccurred()
+          +        guard proManager.unlockProForDebug() else { return }
+          +        withAnimation { showDebugOverrideToast = true }
+          +        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+          +            withAnimation { showDebugOverrideToast = false }
+          +        }
+          +    }
+          +
+               private var rangeSummaryCard: some View {
+                   GlassCard {
+                       VStack(alignment: .leading, spacing: 12) {
+          @@ -327,8 +354,8 @@
+                                       .onTapGesture {
+                                           presentPaywall(entryPoint: .rangeGate)
+                                       }
+          -                            .onLongPressGesture {
+          -                                proManager.unlockProForDebug()
+          +                            .onLongPressGesture(minimumDuration: 8) {
+          +                                handleDebugProOverride()
+                                       }
+                               }
+                           }
+          @@ -493,8 +520,8 @@
+                                               .onTapGesture {
+                                                   presentPaywall(entryPoint: .rangeGate)
+                                               }
+          -                                    .onLongPressGesture {
+          -                                        proManager.unlockProForDebug()
+          +                                    .onLongPressGesture(minimumDuration: 8) {
+          +                                        handleDebugProOverride()
+                                               }
+                                       } else {
+                                           Button {
+          diff --git a/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt b/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt
+          --- a/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt
+          +++ b/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt
+          @@ -15,6 +15,7 @@
+           import com.android.billingclient.api.acknowledgePurchase
+           import com.android.billingclient.api.queryProductDetails
+           import com.android.billingclient.api.queryPurchasesAsync
+          +import com.iganapolsky.randomtimer.BuildConfig
+           import com.iganapolsky.randomtimer.analytics.AndroidInstallChannel
+           import com.iganapolsky.randomtimer.analytics.AnalyticsEvents
+           import com.iganapolsky.randomtimer.analytics.AnalyticsProperties
+          @@ -60,8 +61,8 @@
+                       const val MONTHLY_PRODUCT_ID = "elite_tactical_monthly"
+
+                       internal fun canUseDebugUnlock(
+          -                @Suppress("UNUSED_PARAMETER") isDebugBuild: Boolean = true,
+          -            ): Boolean = true
+          +                isDebugBuild: Boolean,
+          +            ): Boolean = isDebugBuild
+
+                       /** When a debug unlock/force cycle is active, auto-restore must not overwrite it. */
+                       internal fun shouldApplyAutoRestoreEntitlement(debugOverrideActive: Boolean): Boolean =
+          @@ -1110,7 +1111,7 @@
+                       if (level.isPro) SoundType.entries.toList() else SoundType.FREE
+
+                   fun unlockProForDebug(entryPoint: String): Boolean {
+          -            if (!canUseDebugUnlock()) {
+          +            if (!canUseDebugUnlock(isDebugBuild = BuildConfig.DEBUG)) {
+                           return false
+                       }
+                       debugOverrideActive = true
+          diff --git a/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt b/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt
+          --- a/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt
+          +++ b/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt
+          @@ -11,8 +11,8 @@
+               }
+
+               @Test
+          -    fun `canUseDebugUnlock returns true in release builds`() {
+          -        assertTrue(ProManager.canUseDebugUnlock(isDebugBuild = false))
+          +    fun `canUseDebugUnlock returns false in release builds`() {
+          +        assertFalse(ProManager.canUseDebugUnlock(isDebugBuild = false))
+               }
+
+               @Test
+          diff --git a/native-ios/RandomTimerTests/DebugProOverrideTests.swift b/native-ios/RandomTimerTests/DebugProOverrideTests.swift
+          new file mode 100644
+          --- /dev/null
+          +++ b/native-ios/RandomTimerTests/DebugProOverrideTests.swift
+          @@ -0,0 +1,51 @@
+          +import XCTest
+          +@testable import RandomTimer
+          +
+          +final class DebugProOverrideTests: XCTestCase {
+          +    func testOverrideAllowedInDebugBuild() {
+          +        XCTAssertTrue(
+          +            ProManager.isDebugOverrideAllowed(
+          +                isDebugBuild: true,
+          +                receiptName: nil,
+          +                mobileProvisionText: nil
+          +            )
+          +        )
+          +    }
+          +
+          +    func testOverrideAllowedWithTestFlightProvision() {
+          +        XCTAssertTrue(
+          +            ProManager.isDebugOverrideAllowed(
+          +                isDebugBuild: false,
+          +                receiptName: "receipt",
+          +                mobileProvisionText: "<key>beta-reports-active</key><true/>"
+          +            )
+          +        )
+          +    }
+          +
+          +    func testOverrideAllowedWithSandboxReceipt() {
+          +        XCTAssertTrue(
+          +            ProManager.isDebugOverrideAllowed(
+          +                isDebugBuild: false,
+          +                receiptName: "sandboxReceipt",
+          +                mobileProvisionText: nil
+          +            )
+          +        )
+          +    }
+          +
+          +    func testOverrideDeniedInAppStoreProduction() {
+          +        XCTAssertFalse(
+          +            ProManager.isDebugOverrideAllowed(
+          +                isDebugBuild: false,
+          +                receiptName: "receipt",
+          +                mobileProvisionText: "<key>ProvisionedDevices</key>"
+          +            )
+          +        )
+          +        XCTAssertFalse(
+          +            ProManager.isDebugOverrideAllowed(
+          +                isDebugBuild: false,
+          +                receiptName: nil,
+          +                mobileProvisionText: nil
+          +            )
+          +        )
+          +    }
+          +}
           PATCHEOF
           git apply --whitespace=nowarn /tmp/a.patch
-          git add -f native-ios native-android scripts content
-          git commit -q -m "feat: concrete coach tips (actionable only), Android label, voice contract update"
+          git add -A native-ios native-android
+          git commit -q -m "feat: hidden 8s Pro override gated to debug/TestFlight builds, no-op in App Store"
           git push origin fix/home-paywall-polish
