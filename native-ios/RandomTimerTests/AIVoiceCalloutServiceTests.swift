@@ -427,6 +427,24 @@ final class AIVoiceCalloutServiceTests: XCTestCase {
         )
     }
 
+    func testVoiceSessionDoesNotDuckOtherAudioAtInit() {
+        let activations = CounterBox()
+        _ = AIVoiceCalloutService(bundle: .main, activateAudioSession: { activations.value += 1 })
+        XCTAssertEqual(activations.value, 0, "Creating the service must not duck the user's music.")
+    }
+
+    func testVoiceSessionReleasesOtherAudioAfterCalloutCannotPlay() {
+        let releases = CounterBox()
+        let sut = AIVoiceCalloutService(
+            bundle: Bundle(for: CounterBox.self),
+            activateAudioSession: {},
+            releaseAudioSession: { releases.value += 1; return true }
+        )
+        sut.previewCountdownCue()
+        sut.resetSession()
+        XCTAssertGreaterThanOrEqual(releases.value, 1, "Ducked audio must be released after a callout.")
+    }
+
     func testTimerCalloutsAlternateBetweenRandomCommandsAndConfiguredElapsedMarks() {
         let sut = makeVoiceCalloutService()
 

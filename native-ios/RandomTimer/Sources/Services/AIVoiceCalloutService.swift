@@ -461,6 +461,7 @@ final class AIVoiceCalloutService {
     }
 
     typealias AudioSessionActivator = @MainActor () -> Void
+    typealias VoiceSessionReleaser = @MainActor () -> Bool
 
     static let shared = AIVoiceCalloutService()
 
@@ -469,18 +470,55 @@ final class AIVoiceCalloutService {
     var currentGender: VoiceGender = .male
 
     private static let log = Logger(subsystem: "com.iganapolsky.randomtimer", category: "voice")
+    /// Navigation-app behavior: lower other audio (music) only while a callout plays.
+    /// `.voicePrompt` + `.duckOthers` ducks music; `.interruptSpokenAudioAndMixWithOthers`
+    /// pauses podcasts/audiobooks for the callout instead of talking over them.
     private static func activateVoiceAudioSession() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
+            try AVAudioSession.sharedInstance().setCategory(
+                .playback,
+                mode: .voicePrompt,
+                options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers]
+            )
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
             log.error("Audio session setup failed: \(error.localizedDescription)")
         }
     }
 
+    /// Releases the session so other apps' audio returns to full volume.
+    /// Returns false when the session is still busy (another player is active).
+    private static func deactivateVoiceAudioSession() -> Bool {
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            return true
+        } catch {
+            log.error("Audio session release failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// AVAudioPlayer calls this when a cue finishes. Hops to the main actor to restore other audio.
+    private final class PlaybackDelegate: NSObject, AVAudioPlayerDelegate {
+        weak var owner: AIVoiceCalloutService?
+
+        func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+            let id = ObjectIdentifier(player)
+            Task { @MainActor [weak owner] in owner?.voicePlaybackFinished(playerID: id) }
+        }
+
+        func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+            let id = ObjectIdentifier(player)
+            Task { @MainActor [weak owner] in owner?.voicePlaybackFinished(playerID: id) }
+        }
+    }
+
+    private let playbackDelegate = PlaybackDelegate()
+
     private let bundle: Bundle
     private let packStore: ProAudioPackStore
     private let activateAudioSession: AudioSessionActivator
+    private let releaseAudioSession: VoiceSessionReleaser
     private var audioPlayer: AVAudioPlayer?
     private var lastElapsedMilestone = 0
     private var nextCommandCueAt = 0
@@ -495,12 +533,34 @@ final class AIVoiceCalloutService {
     init(
         bundle: Bundle = .main,
         packStore: ProAudioPackStore = .shared,
-        activateAudioSession: @escaping AudioSessionActivator = AIVoiceCalloutService.activateVoiceAudioSession
+        activateAudioSession: @escaping AudioSessionActivator = AIVoiceCalloutService.activateVoiceAudioSession,
+        releaseAudioSession: @escaping VoiceSessionReleaser = AIVoiceCalloutService.deactivateVoiceAudioSession
     ) {
         self.bundle = bundle
         self.packStore = packStore
         self.activateAudioSession = activateAudioSession
-        self.activateAudioSession()
+        self.releaseAudioSession = releaseAudioSession
+        playbackDelegate.owner = self
+        // Do not activate here: activating (with ducking) at launch lowered the user's music
+        // before any callout played, and nothing ever released it.
+    }
+
+    /// Called when a cue finishes: give other audio its volume back.
+    fileprivate func voicePlaybackFinished(playerID: ObjectIdentifier) {
+        guard let current = audioPlayer, ObjectIdentifier(current) == playerID else { return }
+        releaseOtherAudio(retries: 3)
+    }
+
+    /// Ends the ducking session with `.notifyOthersOnDeactivation`. If another player in this app
+    /// (alarm or sound preview) still holds the session it fails, so retry shortly.
+    private func releaseOtherAudio(retries: Int) {
+        if audioPlayer?.isPlaying == true { return }
+        if releaseAudioSession() { return }
+        guard retries > 0 else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            self?.releaseOtherAudio(retries: retries - 1)
+        }
     }
 
     func speak(_ text: String) {
@@ -530,8 +590,10 @@ final class AIVoiceCalloutService {
     }
 
     func resetSession() {
+        let wasPlaying = audioPlayer != nil
         audioPlayer?.stop()
         audioPlayer = nil
+        if wasPlaying { releaseOtherAudio(retries: 3) }
         lastElapsedMilestone = 0
         nextCommandCueAt = 0
         // Preserve the final command cue across sessions so a restarted timer
@@ -599,18 +661,22 @@ final class AIVoiceCalloutService {
         activateAudioSession()
         guard let url = packStore.voiceAudioURL(for: filename, bundle: bundle) else {
             Self.log.error("Voice asset missing for cue: \(cueText, privacy: .public)")
+            releaseOtherAudio(retries: 3)
             return
         }
 
         do {
             audioPlayer = try AVAudioPlayer(contentsOf: url)
+            audioPlayer?.delegate = playbackDelegate
             audioPlayer?.volume = 1.0
             audioPlayer?.prepareToPlay()
             if audioPlayer?.play() != true {
                 Self.log.error("Voice playback did not start for cue: \(cueText, privacy: .public)")
+                releaseOtherAudio(retries: 3)
             }
         } catch {
             Self.log.error("Audio playback failed: \(error.localizedDescription)")
+            releaseOtherAudio(retries: 3)
         }
     }
 
