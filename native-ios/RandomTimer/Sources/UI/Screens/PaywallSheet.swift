@@ -546,6 +546,8 @@ struct PaywallSheet: View {
         if result == .restored || result == .alreadyUnlocked {
             hasTrackedDismiss = true
             dismiss()
+        } else {
+            purchaseError = "No previous purchase was found for this Apple ID. If you bought Pro with a different Apple ID, sign in with it and try again."
         }
     }
 
