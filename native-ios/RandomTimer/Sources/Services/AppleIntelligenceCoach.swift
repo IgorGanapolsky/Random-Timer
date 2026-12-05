@@ -23,7 +23,8 @@ enum AppleIntelligenceCoach {
     static let instructions = """
         You are a concise tactical training coach for Random Tactical Timer.
         Reply with ONE short coaching tip (max 18 words). No quotes, no emoji, no preamble.
-        Push the athlete toward another focused rep today — qualified training over vanity volume.
+        The tip must name one drill (Shadow, Sparring, Rounds or Circuit) or a time range in seconds or minutes,
+        and tell the athlete exactly what to do next. Never reveal remaining time. No slogans.
         """
 
     static func prompt(for context: SessionContext) -> String {
@@ -39,18 +40,18 @@ enum AppleIntelligenceCoach {
     static func fallbackTip(for context: SessionContext) -> Tip {
         if context.currentStreak <= 0 {
             return Tip(
-                text: "Start a short focused rep now — three completions this week unlocks real training.",
+                text: "Start with Shadow: a cue fires 5 to 30 seconds after you press Start. Finish three reps this week.",
                 backend: .staticFallback
             )
         }
         if context.currentStreak < 3 {
             return Tip(
-                text: "Protect the streak: one more disciplined timer today keeps tomorrow easy.",
+                text: "Try Sparring today: the cue lands anywhere in 15 seconds to 1 minute, so stay loose and ready.",
                 backend: .staticFallback
             )
         }
         return Tip(
-            text: "Streak strong — stack another clean rep before the day ends.",
+            text: "Move up to Rounds: one cue inside a 1 to 3 minute window, like a boxing round. Stay relaxed until it fires.",
             backend: .staticFallback
         )
     }
@@ -67,6 +68,13 @@ enum AppleIntelligenceCoach {
             return .onDevice
         }
         return .staticFallback
+    }
+
+    /// A model tip is shown only if it names a drill or a time range. Generic slogans fall back to a concrete tip.
+    static func isActionable(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        let markers = ["shadow", "sparring", "rounds", "circuit", "drill", "second", "minute", "range"]
+        return markers.contains { lower.contains($0) } || lower.contains(where: { $0.isNumber })
     }
 
     static func sanitizeModelOutput(_ raw: String) -> String {

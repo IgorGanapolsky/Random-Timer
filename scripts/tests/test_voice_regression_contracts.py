@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 VOICE_CONTRACT = ROOT / "content/pro_audio/voice_personas.json"
 FORBIDDEN_MALE_VOICE_ID = "DGzg6RaUqxGRTHSBjfgF"  # ElevenLabs "Angst" (San Francisco), not drill sergeant
-APPROVED_MALE_VOICE_ID = "2EiwWnXFnvU5JabPnv8n"  # ElevenLabs "Clyde"
+APPROVED_MALE_VOICE_ID = "am_onyx"  # Kokoro-82M (Apache-2.0), processed for drill-sergeant delivery
 IOS_AUDIO_DIR = ROOT / "native-ios/RandomTimer/Resources/Audio"
 ANDROID_RAW_DIR = ROOT / "native-android/app/src/main/res/raw"
 IOS_SETUP = ROOT / "native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift"
@@ -55,10 +55,10 @@ def test_voice_contract_tracks_real_elevenlabs_personas() -> None:
 
     assert contract["schemaVersion"] == 1
     assert contract["provider"] == "elevenlabs"
-    assert contract["male"]["modelId"] == "eleven_multilingual_v2"
+    assert contract["male"]["modelId"] == "kokoro-82m"
     assert contract["male"]["voiceId"] == APPROVED_MALE_VOICE_ID
     assert contract["male"]["voiceId"] != FORBIDDEN_MALE_VOICE_ID
-    assert contract["male"]["voiceName"] == "Clyde"
+    assert contract["male"]["voiceName"] == "Onyx"
     assert contract["male"]["probeText"] == "Stay sharp."
     assert contract["female"]["modelId"] == "eleven_turbo_v2"
     assert contract["female"]["primaryVoice"]["voiceName"] == "Sarah"

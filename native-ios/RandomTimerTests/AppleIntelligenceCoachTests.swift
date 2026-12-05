@@ -49,4 +49,10 @@ final class AppleIntelligenceCoachTests: XCTestCase {
         XCTAssertEqual(tip.backend, .staticFallback)
         XCTAssertTrue(tip.text.lowercased().contains("three") || tip.text.lowercased().contains("rep"))
     }
+
+    func testGenericSloganIsNotActionable() {
+        XCTAssertFalse(AppleIntelligenceCoach.isActionable("Lock in the next rep, precision over pace."))
+        XCTAssertTrue(AppleIntelligenceCoach.isActionable("Try Sparring today and stay loose."))
+        XCTAssertTrue(AppleIntelligenceCoach.isActionable("Run one 3 minute round."))
+    }
 }

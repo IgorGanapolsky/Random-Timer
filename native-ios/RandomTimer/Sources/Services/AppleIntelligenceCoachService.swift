@@ -58,7 +58,8 @@ final class AppleIntelligenceCoachService {
 
         switch backend {
         case .privateCloudCompute, .onDevice:
-            if let generated = await generateWithFoundationModels(context: context) {
+            if let generated = await generateWithFoundationModels(context: context),
+               AppleIntelligenceCoach.isActionable(generated) {
                 return AppleIntelligenceCoach.Tip(text: generated, backend: .onDevice)
             }
             return AppleIntelligenceCoach.fallbackTip(for: context)
