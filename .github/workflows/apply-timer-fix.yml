@@ -47,6 +47,6 @@ jobs:
                timeout: 15000
           PATCHEOF
           git apply --whitespace=nowarn /tmp/m.patch
-          git add -A .maestro
+          git add -f .maestro
           git commit -q -m "test(ios): maestro restore-feedback alert + home evidence screenshot"
           git push origin fix/home-paywall-polish
