@@ -1,79 +1,47 @@
-name: Apply override range fix
+name: Override range screenshot
 on:
   push:
     branches: [apply/timer-fix-1362]
 permissions:
   contents: write
 jobs:
-  apply:
+  shot:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           ref: fix/home-paywall-polish
-          fetch-depth: 0
-      - name: Show head
-        run: git log -1 --oneline
-      - name: Apply patch
+      - name: Show head and diff stat vs c1ed4d10
         run: |
-          echo aW1wb3J0IHJlLHN5cwpwPSduYXRpdmUtaW9zL1JhbmRvbVRpbWVyL1NvdXJjZXMvVUkvU2NyZWVucy9UaW1lclNldHVwU2NyZWVuLnN3aWZ0JwpzPW9wZW4ocCkucmVhZCgpCmE9IiIiICAgICAgICBndWFyZCBwcm9NYW5hZ2VyLnVubG9ja1Byb0ZvckRlYnVnKCkgZWxzZSB7IHJldHVybiB9CiAgICAgICAgd2l0aEFuaW1hdGlvbiB7IHNob3dEZWJ1Z092ZXJyaWRlVG9hc3QgPSB0cnVlIH0iIiIKYj0iIiIgICAgICAgIGd1YXJkIHByb01hbmFnZXIudW5sb2NrUHJvRm9yRGVidWcoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICBlbmFibGVFeHRlbmRlZFJhbmdlRm9yRGVidWdPdmVycmlkZSgpCiAgICAgICAgd2l0aEFuaW1hdGlvbiB7IHNob3dEZWJ1Z092ZXJyaWRlVG9hc3QgPSB0cnVlIH0iIiIKYXNzZXJ0IHMuY291bnQoYSk9PTEKcz1zLnJlcGxhY2UoYSxiKQphMj0iIiIgICAgLy8vIEhpZGRlbiA4LXNlY29uZCBob2xkIG9uIHRoZSBQUk8gbG9jazogZ3JhbnRzIGEgbG9jYWwgUHJvIG92ZXJyaWRlIGluIERFQlVHIGFuZCIiIgpmbj0nJycgICAgLy8vIFRoZSBhZG1pbiBvdmVycmlkZSBtdXN0IHVubG9jayB0aGUgZnVsbCBQcm8gcmFuZ2UgKHVwIHRvIDYwIG1pbnV0ZXMpLCBub3QganVzdCBQcm8gc3RhdHVzLgogICAgLy8vIFBybyB1c2VycyBvdGhlcndpc2Ugc3RhcnQgb24gdGhlIGZyZWUgNW0gd2luZG93IHVudGlsIHRoZXkgZmxpcCB0aGUgNW0vMUggY2hpcC4KICAgIHByaXZhdGUgZnVuYyBlbmFibGVFeHRlbmRlZFJhbmdlRm9yRGVidWdPdmVycmlkZSgpIHsKICAgICAgICBndWFyZCAhY29uZmlnLnVzZUV4dGVuZGVkUmFuZ2UgZWxzZSB7IHJldHVybiB9CiAgICAgICAgbGV0IHJlc3VsdCA9IHRvZ2dsZUV4dGVuZGVkUmFuZ2UoY3VycmVudDogY29uZmlnLCBwcm9maWxlczogY3VycmVudFJhbmdlUHJvZmlsZXMpCiAgICAgICAgYXBwbHlSYW5nZVByb2ZpbGVzKHJlc3VsdC5wcm9maWxlcykKICAgICAgICB0aW1lck1hbmFnZXIudXBkYXRlQ29uZmlnKHJlc3VsdC5jb25maWcuY2xhbXBlZChpc1BybzogdHJ1ZSkpCiAgICB9CgonJycKYXNzZXJ0IHMuY291bnQoYTIpPT0xCnM9cy5yZXBsYWNlKGEyLGZuK2EyKQphMz0iIiIgICAgICAgIC5vbkNoYW5nZShvZjogcHJvTWFuYWdlci5pc1BybykgeyBfLCBpc1BybyBpbgogICAgICAgICAgICBpZiBpc1BybyB7IiIiCmIzPSIiIiAgICAgICAgLm9uQ2hhbmdlKG9mOiBwcm9NYW5hZ2VyLmlzUHJvKSB7IF8sIGlzUHJvIGluCiAgICAgICAgICAgIGlmIGlzUHJvICYmIHByb01hbmFnZXIuaXNEZWJ1Z092ZXJyaWRlQWxsb3dlZCB7CiAgICAgICAgICAgICAgICBlbmFibGVFeHRlbmRlZFJhbmdlRm9yRGVidWdPdmVycmlkZSgpCiAgICAgICAgICAgIH0KICAgICAgICAgICAgaWYgaXNQcm8geyIiIgphc3NlcnQgcy5jb3VudChhMyk9PTEKcz1zLnJlcGxhY2UoYTMsYjMpCm9wZW4ocCwndycpLndyaXRlKHMpCnByaW50KCdwYXRjaGVkJykK | base64 -d > /tmp/patch.py
-          python3 /tmp/patch.py
-          echo aW1wb3J0IFhDVGVzdAoKQE1haW5BY3RvcgpmaW5hbCBjbGFzcyBPdmVycmlkZVJhbmdlU2hvdFVJVGVzdHM6IFhDVGVzdENhc2UgewogICAgZnVuYyB0ZXN0QWRtaW5PdmVycmlkZVVubG9ja3NTaXh0eU1pbnV0ZVJhbmdlKCkgewogICAgICAgIGNvbnRpbnVlQWZ0ZXJGYWlsdXJlID0gZmFsc2UKICAgICAgICBsZXQgYXBwID0gWENVSUFwcGxpY2F0aW9uKCkKICAgICAgICBhcHAubGF1bmNoKCkKICAgICAgICBhcHAuY29vcmRpbmF0ZSh3aXRoTm9ybWFsaXplZE9mZnNldDogQ0dWZWN0b3IoZHg6IDAuNSwgZHk6IDAuNSkpLnRhcCgpCiAgICAgICAgbGV0IGN1c3RvbSA9IGFwcC5idXR0b25zWyJvcGVuX2N1c3RvbV9yYW5nZSJdCiAgICAgICAgWENUQXNzZXJ0VHJ1ZShjdXN0b20ud2FpdEZvckV4aXN0ZW5jZSh0aW1lb3V0OiAxMCkpCiAgICAgICAgY3VzdG9tLnRhcCgpCiAgICAgICAgbGV0IGxvY2sgPSBhcHAuc3RhdGljVGV4dHMubWF0Y2hpbmcoTlNQcmVkaWNhdGUoZm9ybWF0OiAibGFiZWwgQkVHSU5TV0lUSCAnUFJPOiAxSCciKSkuZmlyc3RNYXRjaAogICAgICAgIFhDVEFzc2VydFRydWUobG9jay53YWl0Rm9yRXhpc3RlbmNlKHRpbWVvdXQ6IDUpKQogICAgICAgIGxldCBiZWZvcmUgPSBYQ1RBdHRhY2htZW50KHNjcmVlbnNob3Q6IGFwcC5zY3JlZW5zaG90KCkpCiAgICAgICAgYmVmb3JlLm5hbWUgPSAiYmVmb3JlX292ZXJyaWRlIjsgYmVmb3JlLmxpZmV0aW1lID0gLmtlZXBBbHdheXM7IGFkZChiZWZvcmUpCiAgICAgICAgbG9jay5wcmVzcyhmb3JEdXJhdGlvbjogOS4wKQogICAgICAgIGxldCBjaGlwID0gYXBwLmJ1dHRvbnNbIjFIIl0KICAgICAgICBYQ1RBc3NlcnRUcnVlKGNoaXAud2FpdEZvckV4aXN0ZW5jZSh0aW1lb3V0OiA1KSwgIjFIIGNoaXAgbXVzdCBiZSBhY3RpdmUgYWZ0ZXIgb3ZlcnJpZGUiKQogICAgICAgIGxldCBzbGlkZXJzID0gYXBwLnNsaWRlcnMKICAgICAgICBpZiBzbGlkZXJzLmNvdW50ID49IDIgeyBzbGlkZXJzLmVsZW1lbnQoYm91bmRCeTogMSkuYWRqdXN0KHRvTm9ybWFsaXplZFNsaWRlclBvc2l0aW9uOiAxLjApIH0KICAgICAgICBzbGVlcCgxKQogICAgICAgIGxldCByYW5nZUxhYmVsID0gYXBwLm90aGVyRWxlbWVudHMubWF0Y2hpbmcoTlNQcmVkaWNhdGUoZm9ybWF0OiAibGFiZWwgQkVHSU5TV0lUSCAnVGltZXIgcmFuZ2UgZnJvbSciKSkuZmlyc3RNYXRjaAogICAgICAgIHByaW50KCJSQU5HRV9MQUJFTDogXChyYW5nZUxhYmVsLmV4aXN0cyA/IHJhbmdlTGFiZWwubGFiZWwgOiAibm9uZSIpIikKICAgICAgICBsZXQgYWZ0ZXIgPSBYQ1RBdHRhY2htZW50KHNjcmVlbnNob3Q6IGFwcC5zY3JlZW5zaG90KCkpCiAgICAgICAgYWZ0ZXIubmFtZSA9ICJhZnRlcl9vdmVycmlkZSI7IGFmdGVyLmxpZmV0aW1lID0gLmtlZXBBbHdheXM7IGFkZChhZnRlcikKICAgIH0KfQo= | base64 -d > native-ios/RandomTimerUITests/OverrideRangeShot.swift
-          git diff --stat
-      - name: Dummy GoogleService plist
-        working-directory: native-ios
-        run: |
-          mkdir -p RandomTimer
-          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict><key>CLIENT_ID</key><string>000000000000-ci-placeholder.apps.googleusercontent.com</string><key>REVERSED_CLIENT_ID</key><string>com.googleusercontent.apps.000000000000-ci-placeholder</string><key>API_KEY</key><string>AIzaSyCiPlaceholderOnlyNotReal0000000</string><key>GCM_SENDER_ID</key><string>000000000000</string><key>PLIST_VERSION</key><string>1</string><key>BUNDLE_ID</key><string>com.iganapolsky.randomtimer</string><key>PROJECT_ID</key><string>random-timer-ci-placeholder</string><key>STORAGE_BUCKET</key><string>random-timer-ci-placeholder.appspot.com</string><key>IS_ADS_ENABLED</key><false/><key>IS_ANALYTICS_ENABLED</key><false/><key>IS_APPINVITE_ENABLED</key><true/><key>IS_GCM_ENABLED</key><true/><key>IS_SIGNIN_ENABLED</key><true/><key>GOOGLE_APP_ID</key><string>1:000000000000:ios:0000000000000000000000</string></dict></plist>' > RandomTimer/GoogleService-Info.plist
-      - name: Select simulator
-        working-directory: native-ios
+          git log -3 --oneline
+          git diff --stat c1ed4d10 HEAD
+      - name: Add UI test
+        run: echo aW1wb3J0IFhDVGVzdAoKQE1haW5BY3RvcgpmaW5hbCBjbGFzcyBPdmVycmlkZVJhbmdlU2hvdFVJVGVzdHM6IFhDVGVzdENhc2UgewogICAgZnVuYyB0ZXN0QWRtaW5PdmVycmlkZVVubG9ja3NTaXh0eU1pbnV0ZVJhbmdlKCkgewogICAgICAgIGNvbnRpbnVlQWZ0ZXJGYWlsdXJlID0gZmFsc2UKICAgICAgICBsZXQgYXBwID0gWENVSUFwcGxpY2F0aW9uKCkKICAgICAgICBhcHAubGF1bmNoKCkKICAgICAgICBhcHAuY29vcmRpbmF0ZSh3aXRoTm9ybWFsaXplZE9mZnNldDogQ0dWZWN0b3IoZHg6IDAuNSwgZHk6IDAuNSkpLnRhcCgpCiAgICAgICAgbGV0IGN1c3RvbSA9IGFwcC5idXR0b25zWyJvcGVuX2N1c3RvbV9yYW5nZSJdCiAgICAgICAgWENUQXNzZXJ0VHJ1ZShjdXN0b20ud2FpdEZvckV4aXN0ZW5jZSh0aW1lb3V0OiAxMCkpCiAgICAgICAgY3VzdG9tLnRhcCgpCiAgICAgICAgbGV0IGxvY2sgPSBhcHAuc3RhdGljVGV4dHMubWF0Y2hpbmcoTlNQcmVkaWNhdGUoZm9ybWF0OiAibGFiZWwgQkVHSU5TV0lUSCAnUFJPOiAxSCciKSkuZmlyc3RNYXRjaAogICAgICAgIFhDVEFzc2VydFRydWUobG9jay53YWl0Rm9yRXhpc3RlbmNlKHRpbWVvdXQ6IDUpKQogICAgICAgIGxldCBiZWZvcmUgPSBYQ1RBdHRhY2htZW50KHNjcmVlbnNob3Q6IGFwcC5zY3JlZW5zaG90KCkpCiAgICAgICAgYmVmb3JlLm5hbWUgPSAiYmVmb3JlX292ZXJyaWRlIjsgYmVmb3JlLmxpZmV0aW1lID0gLmtlZXBBbHdheXM7IGFkZChiZWZvcmUpCiAgICAgICAgbG9jay5wcmVzcyhmb3JEdXJhdGlvbjogOS4wKQogICAgICAgIGxldCBjaGlwID0gYXBwLmJ1dHRvbnNbIjFIIl0KICAgICAgICBYQ1RBc3NlcnRUcnVlKGNoaXAud2FpdEZvckV4aXN0ZW5jZSh0aW1lb3V0OiA1KSwgIjFIIGNoaXAgbXVzdCBiZSBhY3RpdmUgYWZ0ZXIgb3ZlcnJpZGUiKQogICAgICAgIGxldCBzbGlkZXJzID0gYXBwLnNsaWRlcnMKICAgICAgICBpZiBzbGlkZXJzLmNvdW50ID49IDIgeyBzbGlkZXJzLmVsZW1lbnQoYm91bmRCeTogMSkuYWRqdXN0KHRvTm9ybWFsaXplZFNsaWRlclBvc2l0aW9uOiAxLjApIH0KICAgICAgICBzbGVlcCgxKQogICAgICAgIGxldCByYW5nZUxhYmVsID0gYXBwLm90aGVyRWxlbWVudHMubWF0Y2hpbmcoTlNQcmVkaWNhdGUoZm9ybWF0OiAibGFiZWwgQkVHSU5TV0lUSCAnVGltZXIgcmFuZ2UgZnJvbSciKSkuZmlyc3RNYXRjaAogICAgICAgIHByaW50KCJSQU5HRV9MQUJFTDogXChyYW5nZUxhYmVsLmV4aXN0cyA/IHJhbmdlTGFiZWwubGFiZWwgOiAibm9uZSIpIikKICAgICAgICBsZXQgYWZ0ZXIgPSBYQ1RBdHRhY2htZW50KHNjcmVlbnNob3Q6IGFwcC5zY3JlZW5zaG90KCkpCiAgICAgICAgYWZ0ZXIubmFtZSA9ICJhZnRlcl9vdmVycmlkZSI7IGFmdGVyLmxpZmV0aW1lID0gLmtlZXBBbHdheXM7IGFkZChhZnRlcikKICAgIH0KfQo= | base64 -d > native-ios/RandomTimerUITests/OverrideRangeShot.swift
+      - name: Pick simulator
         id: sim
+        working-directory: native-ios
         run: |
-          SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null | grep 'platform:iOS Simulator' | grep -i 'iPhone' | grep -v 'Any iOS Simulator Device' | sed -nE 's/.*id:([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}).*/\1/p' | head -n 1)
+          SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null | grep 'platform:iOS Simulator' | grep -v 'placeholder' | grep -o 'id:[0-9A-F-]*' | head -1 | cut -d: -f2)
+          test -n "$SIM_ID"
           echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$SIM_ID" || true
           xcrun simctl bootstatus "$SIM_ID" -b
-      - name: Override UI test with screenshots
+      - name: Run override UI test
         working-directory: native-ios
         run: |
-          rm -rf build/Shot.xcresult
-          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -only-testing:RandomTimerUITests/OverrideRangeShotUITests -resultBundlePath build/Shot.xcresult CODE_SIGNING_ALLOWED=NO "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI" 2>&1 | tail -60
-          test -d build/Shot.xcresult
-          mkdir -p /tmp/shots
-          xcrun xcresulttool export attachments --path build/Shot.xcresult --output-path /tmp/shots || true
-          ls -la /tmp/shots
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: override-shots
-          path: /tmp/shots
-          if-no-files-found: warn
-      - name: Unit tests (regression)
-        working-directory: native-ios
-        run: |
-          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -skip-testing:RandomTimerUITests -quiet CODE_SIGNING_ALLOWED=NO "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI" 2>&1 | tail -30
-          exit ${PIPESTATUS[0]}
+          set +e
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -only-testing:RandomTimerUITests/OverrideRangeShotUITests -resultBundlePath build/Shot.xcresult -quiet CODE_SIGNING_ALLOWED=NO POSTHOG_API_KEY=phc_ci_dummy_key_not_real > /tmp/xcb.log 2>&1
+          echo "xcodebuild exit $?"
+          grep -E "Test Case|RANGE_LABEL|error:|failed|passed|Executed|TEST " /tmp/xcb.log | head -40
+          mkdir -p /tmp/out
+          xcrun xcresulttool export attachments --path build/Shot.xcresult --output-path /tmp/out || true
+          cp /tmp/xcb.log /tmp/out/xcb.log
+          ls -la /tmp/out
       - name: Push screenshots branch
+        if: always()
         run: |
-          git config user.name "instinct-bot"
-          git config user.email "igor@igorganapolsky.com"
-          mkdir -p /tmp/out && cp -R /tmp/shots/. /tmp/out/
-          git stash -u -q || true
-          git checkout -q --orphan shots-override
-          git rm -rf -q . || true
-          cp -R /tmp/out/. .
-          git add -A
-          git commit -q -m "override range screenshots"
-          git push -f origin shots-override
-          git checkout -q fix/home-paywall-polish
-          git stash pop -q || true
-      - name: Commit fix to PR branch
-        run: |
-          git rm -q --cached native-ios/RandomTimerUITests/OverrideRangeShot.swift 2>/dev/null || true
-          rm -f native-ios/RandomTimerUITests/OverrideRangeShot.swift native-ios/RandomTimer/GoogleService-Info.plist
-          git status --short | head
-          git add native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
-          git commit -q -m "fix: admin override unlocks full 60m Pro range (enable extended range on override)"
-          git push origin fix/home-paywall-polish
+          rm -rf /tmp/pub && mkdir /tmp/pub && cp -R /tmp/out/. /tmp/pub/
+          cd /tmp/pub && git init -q && git checkout -q -b shots-override && git config user.name instinct-bot && git config user.email igor@igorganapolsky.com
+          git add -A && git commit -q -m "override range screenshots"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-override
