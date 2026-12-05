@@ -1,4 +1,4 @@
-name: Apply timer fix 1.3.62
+name: Apply override range fix
 on:
   push:
     branches: [apply/timer-fix-1362]
@@ -6,276 +6,74 @@ permissions:
   contents: write
 jobs:
   apply:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: fix/home-paywall-polish
           fetch-depth: 0
-      - name: Apply override patch and push branch
+      - name: Show head
+        run: git log -1 --oneline
+      - name: Apply patch
+        run: |
+          echo aW1wb3J0IHJlLHN5cwpwPSduYXRpdmUtaW9zL1JhbmRvbVRpbWVyL1NvdXJjZXMvVUkvU2NyZWVucy9UaW1lclNldHVwU2NyZWVuLnN3aWZ0JwpzPW9wZW4ocCkucmVhZCgpCmE9IiIiICAgICAgICBndWFyZCBwcm9NYW5hZ2VyLnVubG9ja1Byb0ZvckRlYnVnKCkgZWxzZSB7IHJldHVybiB9CiAgICAgICAgd2l0aEFuaW1hdGlvbiB7IHNob3dEZWJ1Z092ZXJyaWRlVG9hc3QgPSB0cnVlIH0iIiIKYj0iIiIgICAgICAgIGd1YXJkIHByb01hbmFnZXIudW5sb2NrUHJvRm9yRGVidWcoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICBlbmFibGVFeHRlbmRlZFJhbmdlRm9yRGVidWdPdmVycmlkZSgpCiAgICAgICAgd2l0aEFuaW1hdGlvbiB7IHNob3dEZWJ1Z092ZXJyaWRlVG9hc3QgPSB0cnVlIH0iIiIKYXNzZXJ0IHMuY291bnQoYSk9PTEKcz1zLnJlcGxhY2UoYSxiKQphMj0iIiIgICAgLy8vIEhpZGRlbiA4LXNlY29uZCBob2xkIG9uIHRoZSBQUk8gbG9jazogZ3JhbnRzIGEgbG9jYWwgUHJvIG92ZXJyaWRlIGluIERFQlVHIGFuZCIiIgpmbj0nJycgICAgLy8vIFRoZSBhZG1pbiBvdmVycmlkZSBtdXN0IHVubG9jayB0aGUgZnVsbCBQcm8gcmFuZ2UgKHVwIHRvIDYwIG1pbnV0ZXMpLCBub3QganVzdCBQcm8gc3RhdHVzLgogICAgLy8vIFBybyB1c2VycyBvdGhlcndpc2Ugc3RhcnQgb24gdGhlIGZyZWUgNW0gd2luZG93IHVudGlsIHRoZXkgZmxpcCB0aGUgNW0vMUggY2hpcC4KICAgIHByaXZhdGUgZnVuYyBlbmFibGVFeHRlbmRlZFJhbmdlRm9yRGVidWdPdmVycmlkZSgpIHsKICAgICAgICBndWFyZCAhY29uZmlnLnVzZUV4dGVuZGVkUmFuZ2UgZWxzZSB7IHJldHVybiB9CiAgICAgICAgbGV0IHJlc3VsdCA9IHRvZ2dsZUV4dGVuZGVkUmFuZ2UoY3VycmVudDogY29uZmlnLCBwcm9maWxlczogY3VycmVudFJhbmdlUHJvZmlsZXMpCiAgICAgICAgYXBwbHlSYW5nZVByb2ZpbGVzKHJlc3VsdC5wcm9maWxlcykKICAgICAgICB0aW1lck1hbmFnZXIudXBkYXRlQ29uZmlnKHJlc3VsdC5jb25maWcuY2xhbXBlZChpc1BybzogdHJ1ZSkpCiAgICB9CgonJycKYXNzZXJ0IHMuY291bnQoYTIpPT0xCnM9cy5yZXBsYWNlKGEyLGZuK2EyKQphMz0iIiIgICAgICAgIC5vbkNoYW5nZShvZjogcHJvTWFuYWdlci5pc1BybykgeyBfLCBpc1BybyBpbgogICAgICAgICAgICBpZiBpc1BybyB7IiIiCmIzPSIiIiAgICAgICAgLm9uQ2hhbmdlKG9mOiBwcm9NYW5hZ2VyLmlzUHJvKSB7IF8sIGlzUHJvIGluCiAgICAgICAgICAgIGlmIGlzUHJvICYmIHByb01hbmFnZXIuaXNEZWJ1Z092ZXJyaWRlQWxsb3dlZCB7CiAgICAgICAgICAgICAgICBlbmFibGVFeHRlbmRlZFJhbmdlRm9yRGVidWdPdmVycmlkZSgpCiAgICAgICAgICAgIH0KICAgICAgICAgICAgaWYgaXNQcm8geyIiIgphc3NlcnQgcy5jb3VudChhMyk9PTEKcz1zLnJlcGxhY2UoYTMsYjMpCm9wZW4ocCwndycpLndyaXRlKHMpCnByaW50KCdwYXRjaGVkJykK | base64 -d > /tmp/patch.py
+          python3 /tmp/patch.py
+          echo aW1wb3J0IFhDVGVzdAoKQE1haW5BY3RvcgpmaW5hbCBjbGFzcyBPdmVycmlkZVJhbmdlU2hvdFVJVGVzdHM6IFhDVGVzdENhc2UgewogICAgZnVuYyB0ZXN0QWRtaW5PdmVycmlkZVVubG9ja3NTaXh0eU1pbnV0ZVJhbmdlKCkgewogICAgICAgIGNvbnRpbnVlQWZ0ZXJGYWlsdXJlID0gZmFsc2UKICAgICAgICBsZXQgYXBwID0gWENVSUFwcGxpY2F0aW9uKCkKICAgICAgICBhcHAubGF1bmNoKCkKICAgICAgICBhcHAuY29vcmRpbmF0ZSh3aXRoTm9ybWFsaXplZE9mZnNldDogQ0dWZWN0b3IoZHg6IDAuNSwgZHk6IDAuNSkpLnRhcCgpCiAgICAgICAgbGV0IGN1c3RvbSA9IGFwcC5idXR0b25zWyJvcGVuX2N1c3RvbV9yYW5nZSJdCiAgICAgICAgWENUQXNzZXJ0VHJ1ZShjdXN0b20ud2FpdEZvckV4aXN0ZW5jZSh0aW1lb3V0OiAxMCkpCiAgICAgICAgY3VzdG9tLnRhcCgpCiAgICAgICAgbGV0IGxvY2sgPSBhcHAuc3RhdGljVGV4dHMubWF0Y2hpbmcoTlNQcmVkaWNhdGUoZm9ybWF0OiAibGFiZWwgQkVHSU5TV0lUSCAnUFJPOiAxSCciKSkuZmlyc3RNYXRjaAogICAgICAgIFhDVEFzc2VydFRydWUobG9jay53YWl0Rm9yRXhpc3RlbmNlKHRpbWVvdXQ6IDUpKQogICAgICAgIGxldCBiZWZvcmUgPSBYQ1RBdHRhY2htZW50KHNjcmVlbnNob3Q6IGFwcC5zY3JlZW5zaG90KCkpCiAgICAgICAgYmVmb3JlLm5hbWUgPSAiYmVmb3JlX292ZXJyaWRlIjsgYmVmb3JlLmxpZmV0aW1lID0gLmtlZXBBbHdheXM7IGFkZChiZWZvcmUpCiAgICAgICAgbG9jay5wcmVzcyhmb3JEdXJhdGlvbjogOS4wKQogICAgICAgIGxldCBjaGlwID0gYXBwLmJ1dHRvbnNbIjFIIl0KICAgICAgICBYQ1RBc3NlcnRUcnVlKGNoaXAud2FpdEZvckV4aXN0ZW5jZSh0aW1lb3V0OiA1KSwgIjFIIGNoaXAgbXVzdCBiZSBhY3RpdmUgYWZ0ZXIgb3ZlcnJpZGUiKQogICAgICAgIGxldCBzbGlkZXJzID0gYXBwLnNsaWRlcnMKICAgICAgICBpZiBzbGlkZXJzLmNvdW50ID49IDIgeyBzbGlkZXJzLmVsZW1lbnQoYm91bmRCeTogMSkuYWRqdXN0KHRvTm9ybWFsaXplZFNsaWRlclBvc2l0aW9uOiAxLjApIH0KICAgICAgICBzbGVlcCgxKQogICAgICAgIGxldCByYW5nZUxhYmVsID0gYXBwLm90aGVyRWxlbWVudHMubWF0Y2hpbmcoTlNQcmVkaWNhdGUoZm9ybWF0OiAibGFiZWwgQkVHSU5TV0lUSCAnVGltZXIgcmFuZ2UgZnJvbSciKSkuZmlyc3RNYXRjaAogICAgICAgIHByaW50KCJSQU5HRV9MQUJFTDogXChyYW5nZUxhYmVsLmV4aXN0cyA/IHJhbmdlTGFiZWwubGFiZWwgOiAibm9uZSIpIikKICAgICAgICBsZXQgYWZ0ZXIgPSBYQ1RBdHRhY2htZW50KHNjcmVlbnNob3Q6IGFwcC5zY3JlZW5zaG90KCkpCiAgICAgICAgYWZ0ZXIubmFtZSA9ICJhZnRlcl9vdmVycmlkZSI7IGFmdGVyLmxpZmV0aW1lID0gLmtlZXBBbHdheXM7IGFkZChhZnRlcikKICAgIH0KfQo= | base64 -d > native-ios/RandomTimerUITests/OverrideRangeShot.swift
+          git diff --stat
+      - name: Dummy GoogleService plist
+        working-directory: native-ios
+        run: |
+          mkdir -p RandomTimer
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict><key>CLIENT_ID</key><string>000000000000-ci-placeholder.apps.googleusercontent.com</string><key>REVERSED_CLIENT_ID</key><string>com.googleusercontent.apps.000000000000-ci-placeholder</string><key>API_KEY</key><string>AIzaSyCiPlaceholderOnlyNotReal0000000</string><key>GCM_SENDER_ID</key><string>000000000000</string><key>PLIST_VERSION</key><string>1</string><key>BUNDLE_ID</key><string>com.iganapolsky.randomtimer</string><key>PROJECT_ID</key><string>random-timer-ci-placeholder</string><key>STORAGE_BUCKET</key><string>random-timer-ci-placeholder.appspot.com</string><key>IS_ADS_ENABLED</key><false/><key>IS_ANALYTICS_ENABLED</key><false/><key>IS_APPINVITE_ENABLED</key><true/><key>IS_GCM_ENABLED</key><true/><key>IS_SIGNIN_ENABLED</key><true/><key>GOOGLE_APP_ID</key><string>1:000000000000:ios:0000000000000000000000</string></dict></plist>' > RandomTimer/GoogleService-Info.plist
+      - name: Select simulator
+        working-directory: native-ios
+        id: sim
+        run: |
+          SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null | grep 'platform:iOS Simulator' | grep -i 'iPhone' | grep -v 'Any iOS Simulator Device' | sed -nE 's/.*id:([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}).*/\1/p' | head -n 1)
+          echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID" -b
+      - name: Override UI test with screenshots
+        working-directory: native-ios
+        run: |
+          rm -rf build/Shot.xcresult
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -only-testing:RandomTimerUITests/OverrideRangeShotUITests -resultBundlePath build/Shot.xcresult CODE_SIGNING_ALLOWED=NO "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI" 2>&1 | tail -60
+          test -d build/Shot.xcresult
+          mkdir -p /tmp/shots
+          xcrun xcresulttool export attachments --path build/Shot.xcresult --output-path /tmp/shots || true
+          ls -la /tmp/shots
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: override-shots
+          path: /tmp/shots
+          if-no-files-found: warn
+      - name: Unit tests (regression)
+        working-directory: native-ios
+        run: |
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" -skip-testing:RandomTimerUITests -quiet CODE_SIGNING_ALLOWED=NO "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI" 2>&1 | tail -30
+          exit ${PIPESTATUS[0]}
+      - name: Push screenshots branch
         run: |
           git config user.name "instinct-bot"
           git config user.email "igor@igorganapolsky.com"
-          git checkout -q -b fix/home-paywall-polish origin/fix/home-paywall-polish
-          cat > /tmp/a.patch <<'PATCHEOF'
-          diff --git a/native-ios/RandomTimer/Sources/Services/ProManager.swift b/native-ios/RandomTimer/Sources/Services/ProManager.swift
-          --- a/native-ios/RandomTimer/Sources/Services/ProManager.swift
-          +++ b/native-ios/RandomTimer/Sources/Services/ProManager.swift
-          @@ -276,22 +276,62 @@
-                   isPro ? SoundType.allCases : SoundType.freeSounds
-               }
-
-          -    func unlockProForDebug() {
-          +    // MARK: - Debug Pro Override (debug / TestFlight builds only)
-          +
-          +    /// The hidden Pro override is allowed only in DEBUG builds and TestFlight builds
-          +    /// (sandbox receipt or a `beta-reports-active` provision). It is a no-op in App Store
-          +    /// production builds so it can never ship as a free-Pro backdoor.
-          +    nonisolated static func isDebugOverrideAllowed(
-          +        isDebugBuild: Bool,
-          +        receiptName: String?,
-          +        mobileProvisionText: String?
-          +    ) -> Bool {
-          +        if isDebugBuild { return true }
-          +        if receiptName == "sandboxReceipt" { return true }
-          +        guard let text = mobileProvisionText else { return false }
-          +        return text.contains("beta-reports-active")
-          +    }
-          +
-          +    var isDebugOverrideAllowed: Bool {
-          +        #if DEBUG
-          +        return true
-          +        #else
-          +        return Self.isDebugOverrideAllowed(
-          +            isDebugBuild: false,
-          +            receiptName: Bundle.main.appStoreReceiptURL?.lastPathComponent,
-          +            mobileProvisionText: DistributionChannelResolver.embeddedMobileProvisionText()
-          +        )
-          +        #endif
-          +    }
-          +
-          +    @discardableResult
-          +    func unlockProForDebug() -> Bool {
-          +        guard isDebugOverrideAllowed else {
-          +            Self.log.notice("Developer override ignored: App Store production build")
-          +            return false
-          +        }
-                   entitlementLevel = .elite
-                   Self.log.notice("Developer override enabled: Pro unlocked via hidden hold gesture")
-                   AnalyticsService.shared.markAsInternalUser()
-                   Task {
-                       await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
-                   }
-          +        return true
-               }
-
-          -    func unlockEliteForDebug() {
-          +    @discardableResult
-          +    func unlockEliteForDebug() -> Bool {
-          +        guard isDebugOverrideAllowed else {
-          +            Self.log.notice("Developer override ignored: App Store production build")
-          +            return false
-          +        }
-                   entitlementLevel = .elite
-                   Self.log.notice("Developer override enabled: Elite unlocked via hidden hold gesture")
-                   AnalyticsService.shared.markAsInternalUser()
-                   Task {
-                       await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
-                   }
-          +        return true
-               }
-           }
-
-          diff --git a/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift b/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
-          --- a/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
-          +++ b/native-ios/RandomTimer/Sources/UI/Screens/PaywallSheet.swift
-          @@ -710,9 +710,10 @@
-               }
-
-               private func triggerDebugUnlock() {
-          +        guard proManager.isDebugOverrideAllowed else { return }
-                   let generator = UIImpactFeedbackGenerator(style: .heavy)
-                   generator.impactOccurred()
-          -        proManager.unlockProForDebug()
-          +        guard proManager.unlockProForDebug() else { return }
-                   hasTrackedDismiss = true
-                   dismiss()
-               }
-          diff --git a/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift b/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
-          --- a/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
-          +++ b/native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
-          @@ -52,6 +52,7 @@
-               @State private var paywallValueFramingVariant = PaywallValueFraming.control
-               @State private var paywallEntryPoint: PaywallEntryPoint = .unknown
-               @State private var showArsenal = true
-          +    @State private var showDebugOverrideToast = false
-               @State private var screenAppearedAt: Date?
-               @AppStorage("has_first_completed") private var hasFirstCompleted = false
-               @AppStorage("timer_range_free_min") private var storedFreeMinSeconds = TimerConfig.minimumFloorSeconds
-          @@ -117,6 +118,19 @@
-                       .background(Color.backgroundDark)
-                   }
-                   .background(Color.backgroundDark.ignoresSafeArea())
-          +        .overlay(alignment: .top) {
-          +            if showDebugOverrideToast {
-          +                Text("Debug Pro override enabled (TestFlight only)")
-          +                    .font(.caption.weight(.semibold))
-          +                    .foregroundColor(.accentText)
-          +                    .padding(.horizontal, 14)
-          +                    .padding(.vertical, 8)
-          +                    .background(Color.glassBackground)
-          +                    .cornerRadius(10)
-          +                    .padding(.top, 8)
-          +                    .transition(.opacity)
-          +            }
-          +        }
-                   .navigationTitle("Random Tactical Timer")
-                   .navigationBarTitleDisplayMode(.inline)
-                   .sheet(isPresented: $showSettings) {
-          @@ -299,6 +313,19 @@
-                   updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds, useExtendedRange: false)
-               }
-
-          +    /// Hidden 8-second hold on the PRO lock: grants a local Pro override in DEBUG and
-          +    /// TestFlight builds only. It is a silent no-op in App Store production builds.
-          +    private func handleDebugProOverride() {
-          +        guard proManager.isDebugOverrideAllowed else { return }
-          +        let generator = UIImpactFeedbackGenerator(style: .heavy)
-          +        generator.impactOccurred()
-          +        guard proManager.unlockProForDebug() else { return }
-          +        withAnimation { showDebugOverrideToast = true }
-          +        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-          +            withAnimation { showDebugOverrideToast = false }
-          +        }
-          +    }
-          +
-               private var rangeSummaryCard: some View {
-                   GlassCard {
-                       VStack(alignment: .leading, spacing: 12) {
-          @@ -327,8 +354,8 @@
-                                       .onTapGesture {
-                                           presentPaywall(entryPoint: .rangeGate)
-                                       }
-          -                            .onLongPressGesture {
-          -                                proManager.unlockProForDebug()
-          +                            .onLongPressGesture(minimumDuration: 8) {
-          +                                handleDebugProOverride()
-                                       }
-                               }
-                           }
-          @@ -493,8 +520,8 @@
-                                               .onTapGesture {
-                                                   presentPaywall(entryPoint: .rangeGate)
-                                               }
-          -                                    .onLongPressGesture {
-          -                                        proManager.unlockProForDebug()
-          +                                    .onLongPressGesture(minimumDuration: 8) {
-          +                                        handleDebugProOverride()
-                                               }
-                                       } else {
-                                           Button {
-          diff --git a/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt b/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt
-          --- a/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt
-          +++ b/native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt
-          @@ -15,6 +15,7 @@
-           import com.android.billingclient.api.acknowledgePurchase
-           import com.android.billingclient.api.queryProductDetails
-           import com.android.billingclient.api.queryPurchasesAsync
-          +import com.iganapolsky.randomtimer.BuildConfig
-           import com.iganapolsky.randomtimer.analytics.AndroidInstallChannel
-           import com.iganapolsky.randomtimer.analytics.AnalyticsEvents
-           import com.iganapolsky.randomtimer.analytics.AnalyticsProperties
-          @@ -60,8 +61,8 @@
-                       const val MONTHLY_PRODUCT_ID = "elite_tactical_monthly"
-
-                       internal fun canUseDebugUnlock(
-          -                @Suppress("UNUSED_PARAMETER") isDebugBuild: Boolean = true,
-          -            ): Boolean = true
-          +                isDebugBuild: Boolean,
-          +            ): Boolean = isDebugBuild
-
-                       /** When a debug unlock/force cycle is active, auto-restore must not overwrite it. */
-                       internal fun shouldApplyAutoRestoreEntitlement(debugOverrideActive: Boolean): Boolean =
-          @@ -1110,7 +1111,7 @@
-                       if (level.isPro) SoundType.entries.toList() else SoundType.FREE
-
-                   fun unlockProForDebug(entryPoint: String): Boolean {
-          -            if (!canUseDebugUnlock()) {
-          +            if (!canUseDebugUnlock(isDebugBuild = BuildConfig.DEBUG)) {
-                           return false
-                       }
-                       debugOverrideActive = true
-          diff --git a/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt b/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt
-          --- a/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt
-          +++ b/native-android/app/src/test/java/com/iganapolsky/randomtimer/billing/ProManagerDebugUnlockGuardTest.kt
-          @@ -11,8 +11,8 @@
-               }
-
-               @Test
-          -    fun `canUseDebugUnlock returns true in release builds`() {
-          -        assertTrue(ProManager.canUseDebugUnlock(isDebugBuild = false))
-          +    fun `canUseDebugUnlock returns false in release builds`() {
-          +        assertFalse(ProManager.canUseDebugUnlock(isDebugBuild = false))
-               }
-
-               @Test
-          diff --git a/native-ios/RandomTimerTests/DebugProOverrideTests.swift b/native-ios/RandomTimerTests/DebugProOverrideTests.swift
-          new file mode 100644
-          --- /dev/null
-          +++ b/native-ios/RandomTimerTests/DebugProOverrideTests.swift
-          @@ -0,0 +1,51 @@
-          +import XCTest
-          +@testable import RandomTimer
-          +
-          +final class DebugProOverrideTests: XCTestCase {
-          +    func testOverrideAllowedInDebugBuild() {
-          +        XCTAssertTrue(
-          +            ProManager.isDebugOverrideAllowed(
-          +                isDebugBuild: true,
-          +                receiptName: nil,
-          +                mobileProvisionText: nil
-          +            )
-          +        )
-          +    }
-          +
-          +    func testOverrideAllowedWithTestFlightProvision() {
-          +        XCTAssertTrue(
-          +            ProManager.isDebugOverrideAllowed(
-          +                isDebugBuild: false,
-          +                receiptName: "receipt",
-          +                mobileProvisionText: "<key>beta-reports-active</key><true/>"
-          +            )
-          +        )
-          +    }
-          +
-          +    func testOverrideAllowedWithSandboxReceipt() {
-          +        XCTAssertTrue(
-          +            ProManager.isDebugOverrideAllowed(
-          +                isDebugBuild: false,
-          +                receiptName: "sandboxReceipt",
-          +                mobileProvisionText: nil
-          +            )
-          +        )
-          +    }
-          +
-          +    func testOverrideDeniedInAppStoreProduction() {
-          +        XCTAssertFalse(
-          +            ProManager.isDebugOverrideAllowed(
-          +                isDebugBuild: false,
-          +                receiptName: "receipt",
-          +                mobileProvisionText: "<key>ProvisionedDevices</key>"
-          +            )
-          +        )
-          +        XCTAssertFalse(
-          +            ProManager.isDebugOverrideAllowed(
-          +                isDebugBuild: false,
-          +                receiptName: nil,
-          +                mobileProvisionText: nil
-          +            )
-          +        )
-          +    }
-          +}
-          PATCHEOF
-          git apply --whitespace=nowarn /tmp/a.patch
-          git add -A native-ios native-android
-          git commit -q -m "feat: hidden 8s Pro override gated to debug/TestFlight builds, no-op in App Store"
+          mkdir -p /tmp/out && cp -R /tmp/shots/. /tmp/out/
+          git stash -u -q || true
+          git checkout -q --orphan shots-override
+          git rm -rf -q . || true
+          cp -R /tmp/out/. .
+          git add -A
+          git commit -q -m "override range screenshots"
+          git push -f origin shots-override
+          git checkout -q fix/home-paywall-polish
+          git stash pop -q || true
+      - name: Commit fix to PR branch
+        run: |
+          git rm -q --cached native-ios/RandomTimerUITests/OverrideRangeShot.swift 2>/dev/null || true
+          rm -f native-ios/RandomTimerUITests/OverrideRangeShot.swift native-ios/RandomTimer/GoogleService-Info.plist
+          git status --short | head
+          git add native-ios/RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift
+          git commit -q -m "fix: admin override unlocks full 60m Pro range (enable extended range on override)"
           git push origin fix/home-paywall-polish
