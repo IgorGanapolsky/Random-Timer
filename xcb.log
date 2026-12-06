@@ -1,0 +1,150 @@
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name RandomTimerUITests --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 18.0 --bundle-identifier com.igorganapolsky.randomtimer.uitests --output /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest --target-triple arm64-apple-ios18.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/RandomTimerUITests --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/Objects-normal/arm64/RandomTimerUITests_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/Objects-normal/arm64/RandomTimerUITests.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/RandomTimerUITests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/RandomTimerUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/Objects-normal/arm64/RandomTimerUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-06 00:13:22.619 appintentsmetadataprocessor[17547:52064] Starting appintentsmetadataprocessor export
+2026-12-06 00:13:22.621 appintentsmetadataprocessor[17547:52064] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/RandomTimerUITests --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/ssu --bundle-id com.igorganapolsky.randomtimer.uitests --product-path /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Intermediates.noindex/RandomTimer.build/Debug-iphonesimulator/RandomTimerUITests.build/RandomTimerUITests.DependencyMetadataFileList --archive-ssu-assets
+2026-12-06 00:13:22.642 appintentsnltrainingprocessor[17553:52076] Parsing options for appintentsnltrainingprocessor
+2026-12-06 00:13:22.643 appintentsnltrainingprocessor[17553:52076] No AppShortcuts found - Skipping.
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app
+
+CopyPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Info.plist /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME RandomTimerUITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.igorganapolsky.randomtimer.uitests.xctrunner --macro-expansion TESTPRODUCTNAME RandomTimerUITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.igorganapolsky.randomtimer.uitests --copy-value UIDeviceFamily /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest/Info.plist --outdir /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app -- /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+CopyAndPreserveArchs /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/RandomTimerUITests-Runner (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/RandomTimerUITests-Runner -extract arm64
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PkgInfo /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/XCUnit.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/XCTestSupport.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/XCTestCore.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/XCTest.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks/Testing.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    builtin-RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest
+
+Touch /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest (in target 'RandomTimerUITests' from project 'RandomTimer')
+    cd /Users/runner/work/Random-Timer/Random-Timer/native-ios
+    /usr/bin/touch -c /Users/runner/Library/Developer/Xcode/DerivedData/RandomTimer-ablgdrlervrvulgwohxwcvcchvtl/Build/Products/Debug-iphonesimulator/RandomTimerUITests-Runner.app/PlugIns/RandomTimerUITests.xctest
+
+note: Run script build phase 'Run Crashlytics' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'RandomTimer' from project 'RandomTimer')
+2026-12-06 00:13:43.723002+0000 RandomTimerUITests-Runner[18516:54484] [Default] Running tests...
+2026-12-06 00:13:43.772903+0000 RandomTimerUITests-Runner[18516:54685] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-06 00:13:43.816597+0000 RandomTimerUITests-Runner[18516:54681] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-06 00:13:48.581.
+Test Suite 'RandomTimerUITests.xctest' started at 2026-12-06 00:13:48.582.
+Test Suite 'OverrideRangeShotUITests' started at 2026-12-06 00:13:48.582.
+Test Case '-[RandomTimerUITests.OverrideRangeShotUITests testAdminOverrideUnlocksSixtyMinuteRange]' started.
+    t =     0.00s Start Test at 2026-12-06 00:13:48.582
+    t =     0.47s Set Up
+    t =     0.47s Open com.igorganapolsky.randomtimer
+    t =     0.47s     Launch com.igorganapolsky.randomtimer
+    t =     3.58s         Setting up automation session
+    t =     5.05s         Wait for com.igorganapolsky.randomtimer to idle
+    t =     7.53s Tap Target Application 'com.igorganapolsky.randomtimer'[0.50, 0.50]
+    t =     7.53s     Wait for com.igorganapolsky.randomtimer to idle
+    t =     7.53s     Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =     7.60s     Check for interrupting elements affecting "Random Timer" Application
+    t =     7.71s     Synthesize event
+    t =     7.72s         Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =     7.74s         Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =     7.76s         Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =     8.17s     Wait for com.igorganapolsky.randomtimer to idle
+    t =     8.18s Waiting 15.0s for StaticText (First Match) to exist
+    t =     9.24s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =     9.24s         Checking existence of `StaticText (First Match)`
+    t =     9.33s Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =     9.48s Added attachment named 'before_override'
+    t =     9.48s Press StaticText (First Match) for 9.0 seconds
+    t =     9.48s     Wait for com.igorganapolsky.randomtimer to idle
+    t =     9.48s     Find the StaticText (First Match)
+    t =     9.51s     Check for interrupting elements affecting "PRO: 1H 🔒" StaticText
+    t =     9.58s     Synthesize event
+    t =    18.84s     Wait for com.igorganapolsky.randomtimer to idle
+    t =    19.84s Waiting 8.0s for "Adjust timer range" Button to exist
+    t =    20.90s     Checking `Expect predicate `existsNoRetry == 1` for object "Adjust timer range" Button`
+    t =    20.90s         Checking existence of `"Adjust timer range" Button`
+    t =    20.94s Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =    21.04s Added attachment named 'after_override_home'
+    t =    21.04s Tap "Adjust timer range" Button
+    t =    21.04s     Wait for com.igorganapolsky.randomtimer to idle
+    t =    21.04s     Find the "Adjust timer range" Button
+    t =    21.06s     Check for interrupting elements affecting "Adjust timer range" Button
+    t =    21.08s     Synthesize event
+    t =    21.38s     Wait for com.igorganapolsky.randomtimer to idle
+    t =    21.45s Waiting 8.0s for "1H" Button to exist
+    t =    22.52s     Checking `Expect predicate `existsNoRetry == 1` for object "1H" Button`
+    t =    22.52s         Checking existence of `"1H" Button`
+    t =    22.57s Get number of matches for: Descendants matching type Slider
+    t =    22.59s Set normalized position of Slider (Element at index 1) to 1.00
+    t =    22.59s     Wait for com.igorganapolsky.randomtimer to idle
+    t =    22.59s     Find the Slider (Element at index 1)
+    t =    22.63s     Check for interrupting elements affecting "Maximum time slider" Slider
+    t =    22.66s     Synthesize event
+    t =    23.13s     Wait for com.igorganapolsky.randomtimer to idle
+    t =    24.14s Checking existence of `Other (First Match)`
+    t =    24.18s Find the Other (First Match)
+RANGE_LABEL: Timer range from 5s to 60m
+    t =    24.23s Find the Target Application 'com.igorganapolsky.randomtimer'
+    t =    24.34s Added attachment named 'after_override_range_sheet'
+    t =    24.34s Tear Down
+Test Case '-[RandomTimerUITests.OverrideRangeShotUITests testAdminOverrideUnlocksSixtyMinuteRange]' passed (24.589 seconds).
+Test Suite 'OverrideRangeShotUITests' passed at 2026-12-06 00:14:13.171.
+	 Executed 1 test, with 0 failures (0 unexpected) in 24.589 (24.589) seconds
+Test Suite 'RandomTimerUITests.xctest' passed at 2026-12-06 00:14:13.171.
+	 Executed 1 test, with 0 failures (0 unexpected) in 24.589 (24.590) seconds
+Test Suite 'Selected tests' passed at 2026-12-06 00:14:13.171.
+	 Executed 1 test, with 0 failures (0 unexpected) in 24.589 (24.591) seconds
+2026-12-06 00:14:13.910 xcodebuild[6419:22979] [MT] IDETestOperationsObserverDebug: 50.952 elapsed -- Testing started completed.
+2026-12-06 00:14:13.911 xcodebuild[6419:22979] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-06 00:14:13.911 xcodebuild[6419:22979] [MT] IDETestOperationsObserverDebug: 50.952 sec, +50.952 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Random-Timer/Random-Timer/native-ios/build/Shot.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

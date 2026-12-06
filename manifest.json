@@ -1,0 +1,35 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C3C16630-7AE6-482B-AEEA-A3C11730F79F",
+        "deviceName" : "iPhone 16",
+        "exportedFileName" : "555120EA-111D-4705-A894-30DE2E0746BF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "after_override_range_sheet_0_026D76C3-804C-4F53-AC6E-E77C8833903C.png",
+        "timestamp" : 1796516052.917
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C3C16630-7AE6-482B-AEEA-A3C11730F79F",
+        "deviceName" : "iPhone 16",
+        "exportedFileName" : "CFFF0DA0-6696-4B2A-B568-9B37037E154C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "after_override_home_0_271CE48A-F6E6-4094-A63C-2ECA7CD0371D.png",
+        "timestamp" : 1796516049.621
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C3C16630-7AE6-482B-AEEA-A3C11730F79F",
+        "deviceName" : "iPhone 16",
+        "exportedFileName" : "50865900-4B3F-430C-855C-8C8FB1358C4F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "before_override_0_803077C7-1D0C-46AF-B8C2-21C9EFC7FDCD.png",
+        "timestamp" : 1796516038.062
+      }
+    ],
+    "testIdentifier" : "OverrideRangeShotUITests/testAdminOverrideUnlocksSixtyMinuteRange()",
+    "testIdentifierURL" : "test://com.apple.xcode/RandomTimer/RandomTimerUITests/OverrideRangeShotUITests/testAdminOverrideUnlocksSixtyMinuteRange"
+  }
+]
