@@ -18,8 +18,46 @@ permissions:
   contents: read
 
 jobs:
+  # Cheap Linux job decides whether the macOS build is needed. When a PR touches only files that
+  # cannot change the iOS app (Dependabot bumps for uv, Playwright, Android, the webhook server,
+  # docs, other workflows), the macOS job is skipped; GitHub counts a skipped required job as
+  # passing, so the required check still reports. merge_group and manual runs always build.
+  changes:
+    name: Detect iOS-relevant changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.scope.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Decide whether the iOS build is needed
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then echo "ios=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" || true)"
+          if [ -z "$files" ]; then echo "ios=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          ios=false
+          while IFS= read -r p; do
+            case "$p" in
+              .github/workflows/ios-e2e-regression.yml) ios=true ;;
+              tests/playwright/*|native-android/*|server/*|docs/*|*.md|uv.lock|pyproject.toml|requirements*.txt|.github/dependabot.yml|.github/workflows/*) ;;
+              *) ios=true ;;
+            esac
+          done <<< "$files"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          echo "iOS build needed: $ios"
+
   ios-e2e:
     name: iOS launch + paywall + StoreKit regression
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
     timeout-minutes: 45
     steps:
