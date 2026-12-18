@@ -118,12 +118,19 @@ jobs:
           MAESTRO_DISABLE_ANALYTICS: "true"
         run: |
           set -e
+          failed=0
           for flow in ios-smoke-test regression-pro-paywall-opens-ios regression-paywall-sticky-cta-ios \
                       regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios; do
             echo "== $flow"
-            maestro test -p ios --device "$SIM_ID" ".maestro/$flow.yaml" --format junit --output "native-ios/build/maestro-$flow.xml"
+            if maestro test -p ios --device "$SIM_ID" ".maestro/$flow.yaml" --format junit --output "native-ios/build/maestro-$flow.xml"; then
+              echo "PASS: $flow"
+            else
+              echo "FAIL: $flow"
+              failed=1
+            fi
             xcrun simctl terminate "$SIM_ID" com.igorganapolsky.randomtimer || true
           done
+          exit "$failed"
 
       - name: Crash-log guard
         if: always()
