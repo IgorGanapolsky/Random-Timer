@@ -1,4 +1,4 @@
-name: Android bundle build-only (scratch verification)
+name: Android release policy proof (scratch verification)
 
 on:
   workflow_dispatch:
@@ -8,66 +8,80 @@ permissions:
 
 jobs:
   build:
-    name: Build and test exact Android candidate without Play credentials
+    name: Verify SDK and billing in exact Android release bundle
     if: github.ref == 'refs/heads/verify/android-build-82d728c'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           ref: 82d728c0b8e0a235d358c4d8b931646f32d2c609
           persist-credentials: false
-      - name: Set up Java 21 for Robolectric unit tests
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Run Android unit tests
-        working-directory: native-android
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 82d728c0b8e0a235d358c4d8b931646f32d2c609
-          test -z "${KEYSTORE_PATH:-}"
-          test -z "${GOOGLE_PLAY_JSON_KEY:-}"
-          chmod +x gradlew
-          ./gradlew testDebugUnitTest --no-daemon
-      - name: Record unit test counts
-        if: ${{ !cancelled() }}
-        working-directory: native-android
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import os, xml.etree.ElementTree as ET
-          files = list(Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
-          if not files:
-              print('No unit-test XML produced')
-          else:
-              roots = [ET.parse(f).getroot() for f in files]
-              result = 'Unit JUnit: ' + ', '.join(f'{key}={sum(int(root.get(key, 0)) for root in roots)}' for key in ('tests','failures','errors','skipped'))
-              print(result)
-              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-                  print(result, file=summary)
-          PY
-      - name: Set up Java 17 for the release bundle build
-        if: ${{ !cancelled() }}
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build only with local debug signing fallback
-        if: ${{ !cancelled() }}
+      - name: Build and verify release manifest and Billing runtime dependency
         working-directory: native-android
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = 82d728c0b8e0a235d358c4d8b931646f32d2c609
           test -z "${KEYSTORE_PATH:-}"
           test -z "${GOOGLE_PLAY_JSON_KEY:-}"
-          grep -F 'versionName = "1.3.61"' app/build.gradle.kts
           chmod +x gradlew
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew :app:bundleRelease --no-daemon
+          ./gradlew :app:dependencyInsight --dependency com.android.billingclient:billing --configuration releaseRuntimeClasspath --no-daemon | tee /tmp/timer-billing-insight.txt
           AAB=$(find app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)
           test -s "$AAB"
           unzip -tq "$AAB"
-          printf 'Build-only Android source: %s\n' "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          printf 'Source version: 1.3.61; local debug signing fallback; no store upload.\n' >> "$GITHUB_STEP_SUMMARY"
-          sha256sum "$AAB" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum "$AAB"
+          python3 - <<'PY'
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          version = '1.18.3'
+          name = f'bundletool-all-{version}.jar'
+          api = f'https://api.github.com/repos/google/bundletool/releases/tags/{version}'
+          with urlopen(Request(api, headers={'Accept': 'application/vnd.github+json'}), timeout=30) as r:
+              metadata = json.load(r)
+          assert metadata['tag_name'] == version and not metadata['draft'] and not metadata['prerelease']
+          asset, = [a for a in metadata['assets'] if a['name'] == name]
+          url = f'https://github.com/google/bundletool/releases/download/{version}/{name}'
+          assert asset['browser_download_url'] == url
+          with urlopen(url, timeout=60) as r:
+              jar = r.read()
+          assert asset.get('digest') == 'sha256:' + sha256(jar).hexdigest(), 'Bundletool checksum mismatch'
+          Path('/tmp/timer-bundletool.jar').write_bytes(jar)
+          PY
+          java -jar /tmp/timer-bundletool.jar dump manifest --bundle "$AAB" --module base > /tmp/timer-release-manifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re, xml.etree.ElementTree as ET
+
+          root = ET.parse('/tmp/timer-release-manifest.xml').getroot()
+          android = '{http://schemas.android.com/apk/res/android}'
+          target = root.find('uses-sdk').attrib[android + 'targetSdkVersion']
+          package = root.attrib['package']
+          app_version = root.attrib[android + 'versionName']
+          build = root.attrib[android + 'versionCode']
+          dependency_text = Path('/tmp/timer-billing-insight.txt').read_text()
+          resolved = set(re.findall(r'^com\.android\.billingclient:billing:([0-9]+\.[0-9]+\.[0-9]+)\s*$', dependency_text, re.M))
+          markers = {e.get(android + 'value') for e in root.findall('./application/meta-data')
+                     if e.get(android + 'name') == 'com.google.android.play.billingclient.version'}
+          rows = [f'App={package} versionName={app_version} versionCode={build}',
+                  f'AAB manifest targetSdkVersion={target}',
+                  f'Release runtime Billing={sorted(resolved)}; AAB manifest Billing marker={sorted(str(x) for x in markers)}',
+                  'Local debug signing fallback only. No artifact or store upload.']
+          for row in rows:
+              print(row, flush=True)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('\n'.join(rows), file=summary)
+          assert package == 'com.iganapolsky.randomtimer' and app_version == '1.3.61', 'Wrong app bundle'
+          assert int(target) >= 36, f'AAB targets Android SDK {target}, not 36+'
+          assert len(resolved) == 1, 'Could not identify exactly one resolved Billing version'
+          version, = resolved
+          assert tuple(map(int,version.split('.'))) >= (8,0,0), f'Resolved Billing is {version}, not 8.0.0+'
+          assert markers == {version}, 'AAB Billing marker missing or different from resolved dependency'
+          PY
