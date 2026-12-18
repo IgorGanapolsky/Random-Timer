@@ -45,7 +45,7 @@ jobs:
           APP=native-ios/build/iphone-proof/Build/Products/Debug-iphonesimulator/RandomTimer.app
           BUNDLE=com.igorganapolsky.randomtimer
           xcrun simctl install "$SIM_ID" "$APP"
-          xcrun simctl status_bar "$SIM_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          xcrun simctl privacy "$SIM_ID" grant notifications "$BUNDLE" || true
           xcrun simctl launch "$SIM_ID" "$BUNDLE" -apple_intelligence_last_tip 'Synthetic pre-existing coach tip' -has_first_completed YES
           sleep 8
           xcrun simctl io "$SIM_ID" screenshot /tmp/timer-iphone-home.png
