@@ -59,7 +59,6 @@ struct TimerSetupScreen: View {
     @AppStorage("timer_range_free_max") private var storedFreeMaxSeconds = TimerConfig.maxSecondsFree
     @AppStorage("timer_range_extended_min") private var storedExtendedMinSeconds = TimerConfig.minimumFloorSeconds
     @AppStorage("timer_range_extended_max") private var storedExtendedMaxSeconds = TimerConfig.maxSecondsPro
-    @AppStorage("apple_intelligence_last_tip") private var coachingTipText = ""
 
     // Read directly from timerManager.config to avoid animation issues
     private var config: TimerConfig { timerManager.config }
@@ -67,10 +66,6 @@ struct TimerSetupScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-
-                if !coachingTipText.isEmpty {
-                    coachTipCard
-                }
 
                 // 1. Preset strip - one tap sets the random window
                 presetSection
@@ -193,68 +188,6 @@ struct TimerSetupScreen: View {
     }
 
     // MARK: - Home sections
-
-    /// The drill that follows the current one: one step up the ladder, wrapping back to the start.
-    private var suggestedNextPreset: TimerPreset {
-        let presets = TimerPreset.defaults
-        guard let current = presets.firstIndex(where: { isPresetSelected($0) }) else { return presets[0] }
-        return presets[(current + 1) % presets.count]
-    }
-
-    /// Coach tip with actions: read the tip, then switch to the suggested drill or start now.
-    private var coachTipCard: some View {
-        let next = suggestedNextPreset
-        let range = "\(TimeInterval(next.minSeconds).formattedDuration) - \(TimeInterval(next.maxSeconds).formattedDuration)"
-        return GlassCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    Label("Coach tip", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.textPrimary)
-                    Spacer()
-                    Button {
-                        coachingTipText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.textSecondary)
-                    }
-                    .accessibilityLabel("Dismiss coach tip")
-                    .accessibilityIdentifier("coach_tip_dismiss")
-                }
-                Text(coachingTipText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 10) {
-                    Button {
-                        applyPreset(next)
-                    } label: {
-                        Text("Try \(next.name) \(range)")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(.accentText)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentPrimary.opacity(0.15)))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentText, lineWidth: 1))
-                    }
-                    .accessibilityIdentifier("coach_tip_apply")
-
-                    Button {
-                        Task { await timerManager.startTimer() }
-                    } label: {
-                        Text("Start now")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(.textPrimary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                    }
-                    .accessibilityIdentifier("coach_tip_start")
-                }
-            }
-        }
-        .accessibilityIdentifier("apple_intelligence_coach_tip")
-    }
 
     private var presetSection: some View {
         VStack(alignment: .leading, spacing: 8) {
