@@ -11,18 +11,51 @@ jobs:
     name: Build and test exact Android candidate without Play credentials
     if: github.ref == 'refs/heads/verify/android-build-82d728c'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
           ref: 82d728c0b8e0a235d358c4d8b931646f32d2c609
           persist-credentials: false
-      - name: Set up Java
+      - name: Set up Java 21 for Robolectric unit tests
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run Android unit tests
+        working-directory: native-android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 82d728c0b8e0a235d358c4d8b931646f32d2c609
+          test -z "${KEYSTORE_PATH:-}"
+          test -z "${GOOGLE_PLAY_JSON_KEY:-}"
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+      - name: Record unit test counts
+        if: ${{ !cancelled() }}
+        working-directory: native-android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, xml.etree.ElementTree as ET
+          files = list(Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
+          if not files:
+              print('No unit-test XML produced')
+          else:
+              roots = [ET.parse(f).getroot() for f in files]
+              result = 'Unit JUnit: ' + ', '.join(f'{key}={sum(int(root.get(key, 0)) for root in roots)}' for key in ('tests','failures','errors','skipped'))
+              print(result)
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                  print(result, file=summary)
+          PY
+      - name: Set up Java 17 for the release bundle build
+        if: ${{ !cancelled() }}
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
         with:
           distribution: temurin
           java-version: '17'
-      - name: Test and build with local debug signing fallback
+      - name: Build only with local debug signing fallback
+        if: ${{ !cancelled() }}
         working-directory: native-android
         run: |
           set -euo pipefail
@@ -31,7 +64,7 @@ jobs:
           test -z "${GOOGLE_PLAY_JSON_KEY:-}"
           grep -F 'versionName = "1.3.61"' app/build.gradle.kts
           chmod +x gradlew
-          ./gradlew testDebugUnitTest bundleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon
           AAB=$(find app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)
           test -s "$AAB"
           unzip -tq "$AAB"
