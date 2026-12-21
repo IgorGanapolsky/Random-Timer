@@ -165,6 +165,7 @@ struct PaywallSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var hasTrackedDismiss = false
     @State private var purchaseError: String?
+    @State private var showEmptyRestore = false
     @State private var selectedPlan: PaywallPlanSelection
     @State private var introOfferEligibleProductIDs: Set<String> = []
     let entryPoint: PaywallEntryPoint
@@ -412,46 +413,66 @@ struct PaywallSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var purchaseControls: some View {
+        if availableProductIDs.isEmpty {
+            Text("Loading subscription options from the App Store…")
+                .font(.footnote)
+                .foregroundColor(.textSecondary)
+                .multilineTextAlignment(.center)
+        } else if !canPurchaseSelectedPlan {
+            Text("This plan is not available in the App Store right now. Choose another plan or try again later.")
+                .font(.footnote)
+                .foregroundColor(.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        PrimaryButton(title: ctaButtonTitle) {
+            guard canPurchaseSelectedPlan else { return }
+            Task {
+                trackOfferSelected(
+                    plan: planName(for: selectedPlan),
+                    productID: selectedProductID,
+                    selectionSource: "primary_cta"
+                )
+                await purchase(productID: selectedProductID)
+            }
+        }
+        .opacity(canPurchaseSelectedPlan ? 1 : 0.55)
+        .allowsHitTesting(canPurchaseSelectedPlan)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.white.opacity(0.95), lineWidth: 2.5)
+        )
+
+        Button("Restore purchase") {
+            Task {
+                await restorePurchaseFromPaywall()
+            }
+        }
+        .font(.footnote)
+        .foregroundColor(.textSecondary)
+    }
+
     /// Always visible above the home indicator: primary CTA + legal / dismiss affordances.
     @ViewBuilder
     private var paywallStickyChrome: some View {
         VStack(spacing: 12) {
-            if availableProductIDs.isEmpty {
-                Text("Loading subscription options from the App Store…")
+            if showEmptyRestore {
+                // Keep the result in the pinned area until it is acknowledged.
+                Text("No previous purchase was found for this Apple ID.")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("If you bought Pro with a different Apple ID, sign in with it and try again.")
                     .font(.footnote)
                     .foregroundColor(.textSecondary)
                     .multilineTextAlignment(.center)
-            } else if !canPurchaseSelectedPlan {
-                Text("This plan is not available in the App Store right now. Choose another plan or try again later.")
-                    .font(.footnote)
-                    .foregroundColor(.textSecondary)
-                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("OK") { showEmptyRestore = false }
+                    .buttonStyle(.borderedProminent)
+            } else {
+                purchaseControls
             }
-            PrimaryButton(title: ctaButtonTitle) {
-                guard canPurchaseSelectedPlan else { return }
-                Task {
-                    trackOfferSelected(
-                        plan: planName(for: selectedPlan),
-                        productID: selectedProductID,
-                        selectionSource: "primary_cta"
-                    )
-                    await purchase(productID: selectedProductID)
-                }
-            }
-            .opacity(canPurchaseSelectedPlan ? 1 : 0.55)
-            .allowsHitTesting(canPurchaseSelectedPlan)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.white.opacity(0.95), lineWidth: 2.5)
-            )
-
-            Button("Restore purchase") {
-                Task {
-                    await restorePurchaseFromPaywall()
-                }
-            }
-            .font(.footnote)
-            .foregroundColor(.textSecondary)
 
             Button("Not now") {
                 trackDismiss(method: "footer_not_now")
@@ -547,7 +568,7 @@ struct PaywallSheet: View {
             hasTrackedDismiss = true
             dismiss()
         } else {
-            purchaseError = "No previous purchase was found for this Apple ID. If you bought Pro with a different Apple ID, sign in with it and try again."
+            showEmptyRestore = true
         }
     }
 
