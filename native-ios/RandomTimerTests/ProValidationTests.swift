@@ -131,6 +131,21 @@ final class TimerConfigProClampingTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testConcurrentRestoresShareOneLookupButLaterTapsRefresh() async {
+        let lookup = PurchaseRestoreLookup()
+        let launch = lookup.start { .notFound }
+        let tap = lookup.start { .restored }
+        XCTAssertEqual(launch, tap)
+        let firstResult = await tap.value
+        XCTAssertEqual(firstResult, .notFound)
+
+        let retry = lookup.start { .restored }
+        XCTAssertNotEqual(launch, retry)
+        let freshResult = await retry.value
+        XCTAssertEqual(freshResult, .restored)
+    }
+
     func testUiTestProLaunchArgumentOverridesEntitlementToBase() {
         XCTAssertEqual(
             ProManager.entitlementOverride(forLaunchArguments: ["-ui-test-pro", "true"]),
