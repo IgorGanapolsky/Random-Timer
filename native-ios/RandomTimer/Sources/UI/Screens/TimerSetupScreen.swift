@@ -33,6 +33,7 @@ struct TimerSetupScreen: View {
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
     @State private var showPaywall = false
     @State private var showSettings = false
+    @State private var showCustomRange = false
     @State private var paywallDefaultToAnnual = false
     @State private var paywallValueFramingVariant = PaywallValueFraming.control
     @State private var paywallEntryPoint: PaywallEntryPoint = .unknown
@@ -112,6 +113,9 @@ struct TimerSetupScreen: View {
         .sheet(isPresented: $showSettings) {
             settingsSheet
         }
+        .sheet(isPresented: $showCustomRange) {
+            customRangeSheet
+        }
         .sheet(isPresented: $showPaywall) {
             PaywallSheet(
                 entryPoint: paywallEntryPoint,
@@ -182,7 +186,7 @@ struct TimerSetupScreen: View {
                     }
 
                     Button {
-                        showSettings = true
+                        showCustomRange = true
                     } label: {
                         VStack(spacing: 2) {
                             Text("Custom")
@@ -194,6 +198,7 @@ struct TimerSetupScreen: View {
                         }
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
+                        .accessibilityIdentifier("open_custom_range")
                         .frame(minWidth: 96, minHeight: 64)
                         .background(
                             RoundedRectangle(cornerRadius: 14)
@@ -281,7 +286,7 @@ struct TimerSetupScreen: View {
                 )
 
                 Button {
-                    showSettings = true
+                    showCustomRange = true
                 } label: {
                     Label("Adjust range", systemImage: "slider.horizontal.3")
                         .font(.subheadline.weight(.semibold))
@@ -336,7 +341,6 @@ struct TimerSetupScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    timerRangeCard
                     alarmSoundCard
                     repeatLoopCard
                     arsenalSection
@@ -353,6 +357,33 @@ struct TimerSetupScreen: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { showSettings = false }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - Custom range sheet (range only; everything else is in Settings)
+
+    private var customRangeSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    timerRangeCard
+
+                    Spacer(minLength: 24)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .background(Color.backgroundDark.ignoresSafeArea())
+            .navigationTitle("Custom Range")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showCustomRange = false }
                 }
             }
         }
@@ -859,10 +890,11 @@ struct TimerSetupScreen: View {
             ]
         )
         paywallEntryPoint = entryPoint
-        if showSettings {
+        if showSettings || showCustomRange {
             // The paywall sheet is attached to the home view; close Settings
             // first or SwiftUI silently drops the second sheet presentation.
             showSettings = false
+            showCustomRange = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                 showPaywall = true
             }

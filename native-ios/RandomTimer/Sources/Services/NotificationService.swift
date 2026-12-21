@@ -238,6 +238,8 @@ final class NotificationService: NSObject, TimerNotificationHandling {
     }
 
     private func deactivateAudioSession() {
+        // Never tear down the shared session while a voice cue/preview is playing.
+        if AIVoiceCalloutService.shared.isPlayingVoice { return }
         do {
             try AVAudioSession.sharedInstance().setActive(
                 false,

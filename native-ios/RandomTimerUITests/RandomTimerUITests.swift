@@ -54,6 +54,27 @@ final class RandomTimerUITests: XCTestCase {
         settingsButton.tap()
     }
 
+    /// Opens the Custom range sheet (range only, 1.3.62+).
+    private func openCustomRangeSheet(_ app: XCUIApplication) {
+        let customButton = app.buttons["open_custom_range"]
+        XCTAssertTrue(customButton.waitForExistence(timeout: 3.0))
+        customButton.tap()
+    }
+
+    func testCustomAndSettingsAreDifferentScreens() {
+        let app = launchApp()
+        ensureSetupScreen(app)
+
+        openCustomRangeSheet(app)
+        XCTAssertTrue(app.staticTexts["Timer Range"].waitForExistence(timeout: 3.0))
+        XCTAssertFalse(app.staticTexts["Alarm Sound"].exists, "Custom must not show the Settings content")
+        app.buttons["Done"].tap()
+
+        openSettingsSheet(app)
+        XCTAssertTrue(app.staticTexts["Alarm Sound"].waitForExistence(timeout: 3.0))
+        XCTAssertFalse(app.staticTexts["Timer Range"].exists, "Settings must not be the Custom range screen")
+    }
+
     private func primaryStartButton(in app: XCUIApplication) -> XCUIElement {
         let firstDrillButton = app.buttons["Start First Drill"]
         if firstDrillButton.exists {
@@ -130,7 +151,7 @@ final class RandomTimerUITests: XCTestCase {
     func testProSetupShowsExtendedRangeToggleAndHidesPreview() {
         let app = launchProApp()
         ensureSetupScreen(app)
-        openSettingsSheet(app)
+        openCustomRangeSheet(app)
 
         let rangeToggle = app.buttons["5m"]
         XCTAssertTrue(rangeToggle.waitForExistence(timeout: 3.0))
