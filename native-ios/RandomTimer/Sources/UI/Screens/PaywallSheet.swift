@@ -166,6 +166,7 @@ struct PaywallSheet: View {
     @State private var hasTrackedDismiss = false
     @State private var purchaseError: String?
     @State private var showEmptyRestore = false
+    @State private var isRestoring = false
     @State private var selectedPlan: PaywallPlanSelection
     @State private var introOfferEligibleProductIDs: Set<String> = []
     let entryPoint: PaywallEntryPoint
@@ -271,6 +272,7 @@ struct PaywallSheet: View {
                         await restorePurchaseFromPaywall()
                     }
                 }
+                .disabled(isRestoring || showEmptyRestore)
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.textSecondary)
 
@@ -457,7 +459,12 @@ struct PaywallSheet: View {
     @ViewBuilder
     private var paywallStickyChrome: some View {
         VStack(spacing: 12) {
-            if showEmptyRestore {
+            if isRestoring {
+                ProgressView()
+                    .accessibilityHidden(true)
+                Text("Checking purchases…")
+                    .font(.headline)
+            } else if showEmptyRestore {
                 // Keep the result in the pinned area until it is acknowledged.
                 Text("No previous purchase was found for this Apple ID.")
                     .font(.headline)
@@ -558,6 +565,9 @@ struct PaywallSheet: View {
 
     @MainActor
     private func restorePurchaseFromPaywall() async {
+        guard !isRestoring && !showEmptyRestore else { return }
+        isRestoring = true
+        defer { isRestoring = false }
         let result = await proManager.restorePurchases()
         AnalyticsService.shared.track(AnalyticsEvents.paywallRestoreResult, properties: [
             AnalyticsProperties.entryPoint: entryPoint.rawValue,
