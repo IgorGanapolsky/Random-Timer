@@ -14,7 +14,9 @@ from typing import Any
 
 from scripts.asc.xcode_cloud import (
     DEFAULT_WORKFLOW_NAME,
+    EXIT_ERROR,
     EXIT_OK,
+    EXIT_POST_ACTION_REQUIRED,
     EXIT_SCM_NOT_LINKED,
     bootstrap_workflow,
     build_workflow_payload,
@@ -27,9 +29,18 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class FakeASCClient:
-    def __init__(self, *, linked: bool = True, existing_workflow: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        linked: bool = True,
+        existing_workflow: bool = False,
+        has_post_action: bool = True,
+        run_build_in_group: bool = True,
+    ) -> None:
         self.linked = linked
         self.existing_workflow = existing_workflow
+        self.has_post_action = has_post_action
+        self.run_build_in_group = run_build_in_group
         self.requests: list[tuple[str, str, Any]] = []
         self.poll_calls = 0
 
@@ -83,6 +94,19 @@ class FakeASCClient:
                     },
                 }
             }
+        if path == "/ciBuildRuns/run-99/builds":
+            return {
+                "data": [
+                    {
+                        "id": "build-501",
+                        "attributes": {
+                            "version": "501",
+                            "processingState": "VALID",
+                            "uploadedDate": "2026-12-22T02:00:00Z",
+                        },
+                    }
+                ]
+            }
         raise AssertionError(f"Unexpected GET {path}")
 
     def get_all(self, path: str, *, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -94,6 +118,8 @@ class FakeASCClient:
                 }
             ]
         if path == "/betaGroups/grp-1/builds":
+            if self.run_build_in_group:
+                return [{"id": "build-459"}, {"id": "build-501"}]
             return [{"id": "build-459"}]
         if path == "/betaGroups/grp-1/betaTesters":
             return [{"attributes": {"email": "iganapolsky@gmail.com"}}]
@@ -112,6 +138,7 @@ class FakeASCClient:
         if path == "/ciProducts/prod-1/workflows":
             if not self.existing_workflow:
                 return []
+            post_actions = [{"testFlightInternalTesting": {"betaGroups": ["grp-1"]}}] if self.has_post_action else []
             return [
                 {
                     "id": "wf-1",
@@ -119,6 +146,7 @@ class FakeASCClient:
                         "name": DEFAULT_WORKFLOW_NAME,
                         "isEnabled": True,
                         "containerFilePath": "native-ios/RandomTimer.xcodeproj",
+                        "postActions": post_actions,
                     },
                 }
             ]
@@ -148,9 +176,10 @@ class FakeASCClient:
     ) -> dict[str, Any]:
         self.requests.append((method, path, payload))
         if method == "POST" and path == "/ciWorkflows":
-            return {"data": {"id": "wf-created", "type": "ciWorkflows"}}
+            return {"data": {"id": "wf-created", "type": "ciWorkflows", "attributes": {"postActions": []}}}
         if method == "PATCH" and path == "/ciWorkflows/wf-1":
-            return {"data": {"id": "wf-1", "type": "ciWorkflows"}}
+            post_actions = [{"testFlightInternalTesting": {"betaGroups": ["grp-1"]}}] if self.has_post_action else []
+            return {"data": {"id": "wf-1", "type": "ciWorkflows", "attributes": {"postActions": post_actions}}}
         if method == "POST" and path == "/ciBuildRuns":
             return {
                 "data": {
@@ -188,26 +217,28 @@ class XcodeCloudTests(unittest.TestCase):
         self.assertFalse(result["bootstrapped"])
         self.assertIn("appstoreconnect.apple.com/apps/6740000001/ci/workflows", result["setup_url"])
 
-    def test_bootstrap_creates_workflow_when_linked(self) -> None:
+    def test_bootstrap_creates_workflow_and_requires_post_action(self) -> None:
         client = FakeASCClient(linked=True, existing_workflow=False)
         code, result = bootstrap_workflow(client)  # type: ignore[arg-type]
-        self.assertEqual(code, EXIT_OK)
+        self.assertEqual(code, EXIT_POST_ACTION_REQUIRED)
         self.assertTrue(result["bootstrapped"])
+        self.assertFalse(result["has_testflight_post_action"])
         self.assertEqual(result["action"], "created")
         self.assertEqual(result["workflow_id"], "wf-created")
         self.assertEqual(client.requests[0][0], "POST")
         self.assertEqual(client.requests[0][1], "/ciWorkflows")
 
-    def test_bootstrap_updates_existing_workflow_idempotently(self) -> None:
-        client = FakeASCClient(linked=True, existing_workflow=True)
+    def test_bootstrap_updates_existing_workflow_with_post_action_idempotently(self) -> None:
+        client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=True)
         code, result = bootstrap_workflow(client)  # type: ignore[arg-type]
         self.assertEqual(code, EXIT_OK)
+        self.assertTrue(result["ready_for_auto_delivery"])
         self.assertEqual(result["action"], "updated")
         self.assertEqual(client.requests[0][0], "PATCH")
         self.assertEqual(client.requests[0][1], "/ciWorkflows/wf-1")
 
-    def test_trigger_and_wait_with_testflight_verification(self) -> None:
-        client = FakeASCClient(linked=True, existing_workflow=True)
+    def test_trigger_and_wait_verifies_exact_run_build(self) -> None:
+        client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=True, run_build_in_group=True)
         code, trig = trigger_build(client, branch="develop")  # type: ignore[arg-type]
         self.assertEqual(code, EXIT_OK)
         self.assertTrue(trig["triggered"])
@@ -224,10 +255,32 @@ class XcodeCloudTests(unittest.TestCase):
         )
         self.assertEqual(wait_code, EXIT_OK)
         self.assertTrue(wait_res["succeeded"])
+        self.assertEqual(wait_res["testflight_verification"]["build_id"], "build-501")
         self.assertTrue(wait_res["testflight_verification"]["passed"])
 
-    def test_status_reports_ready_when_workflow_exists(self) -> None:
-        client = FakeASCClient(linked=True, existing_workflow=True)
+    def test_wait_fails_when_only_older_build_is_in_group(self) -> None:
+        client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=True, run_build_in_group=False)
+        wait_code, wait_res = wait_for_build_run(
+            client,  # type: ignore[arg-type]
+            build_run_id="run-99",
+            timeout_seconds=60,
+            poll_interval_seconds=0,
+            verify_marketing_version="1.3.62",
+            verify_groups=["Internal Testers"],
+            verify_testers=["iganapolsky@gmail.com"],
+        )
+        self.assertEqual(wait_code, EXIT_ERROR)
+        self.assertFalse(wait_res["testflight_verification"]["passed"])
+        self.assertEqual(wait_res["testflight_verification"]["status"], "NOT_IN_GROUP")
+
+    def test_status_reports_post_action_missing_when_absent(self) -> None:
+        client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=False)
+        status = inspect_status(client)  # type: ignore[arg-type]
+        self.assertFalse(status["xcode_cloud_ready"])
+        self.assertEqual(status["reason"], "testflight_distribution_post_action_missing")
+
+    def test_status_reports_ready_when_workflow_and_post_action_exist(self) -> None:
+        client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=True)
         status = inspect_status(client)  # type: ignore[arg-type]
         self.assertTrue(status["xcode_cloud_ready"])
         self.assertEqual(status["reason"], "ready")
@@ -244,62 +297,81 @@ class CiScriptsTests(unittest.TestCase):
             check = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
             self.assertEqual(check.returncode, 0, check.stderr)
 
-    def test_ci_post_clone_and_pre_xcodebuild_succeed_on_copy_and_bump_build(self) -> None:
+    def test_ci_post_clone_is_monotonic_across_base_boundary_and_writes_project_notes(self) -> None:
+        def _run_with_build(build_num: str) -> tuple[str, str]:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                ios = root / "native-ios"
+                (ios / "ci_scripts").mkdir(parents=True)
+                (ios / "RandomTimer.xcodeproj").mkdir(parents=True)
+                (ios / "RandomTimer").mkdir(parents=True)
+                (ios / "RandomTimerWidget").mkdir(parents=True)
+
+                for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
+                    shutil.copy2(REPO_ROOT / "native-ios" / "ci_scripts" / name, ios / "ci_scripts" / name)
+                shutil.copy2(
+                    REPO_ROOT / "native-ios" / "RandomTimer.xcodeproj" / "project.pbxproj",
+                    ios / "RandomTimer.xcodeproj" / "project.pbxproj",
+                )
+                shutil.copy2(
+                    REPO_ROOT / "native-ios" / "RandomTimer" / "RandomTimer.entitlements",
+                    ios / "RandomTimer" / "RandomTimer.entitlements",
+                )
+                shutil.copy2(
+                    REPO_ROOT / "native-ios" / "RandomTimer" / "Info.plist",
+                    ios / "RandomTimer" / "Info.plist",
+                )
+                shutil.copy2(
+                    REPO_ROOT / "native-ios" / "RandomTimerWidget" / "Info.plist",
+                    ios / "RandomTimerWidget" / "Info.plist",
+                )
+
+                env = {
+                    **os.environ,
+                    "CI_PRIMARY_REPOSITORY_PATH": str(root),
+                    "CI_BUILD_NUMBER": build_num,
+                    "CI_BRANCH": "develop",
+                    "CI_COMMIT": "abcdef123456",
+                }
+                res1 = subprocess.run(
+                    ["bash", str(ios / "ci_scripts" / "ci_post_clone.sh")],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res1.returncode, 0, res1.stdout + res1.stderr)
+                res2 = subprocess.run(
+                    ["bash", str(ios / "ci_scripts" / "ci_pre_xcodebuild.sh")],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
+
+                pbx = (ios / "RandomTimer.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+                notes = (ios / "TestFlight" / "WhatToTest.en-US.txt").read_text(encoding="utf-8")
+                return pbx, notes
+
+        pbx_499, notes_499 = _run_with_build("499")
+        self.assertIn("CURRENT_PROJECT_VERSION = 999;", pbx_499)
+        self.assertIn("Xcode Cloud Build #499", notes_499)
+
+        pbx_500, notes_500 = _run_with_build("500")
+        self.assertIn("CURRENT_PROJECT_VERSION = 1000;", pbx_500)
+        self.assertIn("Xcode Cloud Build #500", notes_500)
+
+    def test_ci_post_clone_rejects_unprovisioned_pcc_entitlement(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             ios = root / "native-ios"
             (ios / "ci_scripts").mkdir(parents=True)
             (ios / "RandomTimer.xcodeproj").mkdir(parents=True)
             (ios / "RandomTimer").mkdir(parents=True)
-            (ios / "RandomTimerWidget").mkdir(parents=True)
-
-            for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
-                shutil.copy2(REPO_ROOT / "native-ios" / "ci_scripts" / name, ios / "ci_scripts" / name)
+            shutil.copy2(REPO_ROOT / "native-ios" / "ci_scripts" / "ci_post_clone.sh", ios / "ci_scripts" / "ci_post_clone.sh")
             shutil.copy2(
                 REPO_ROOT / "native-ios" / "RandomTimer.xcodeproj" / "project.pbxproj",
                 ios / "RandomTimer.xcodeproj" / "project.pbxproj",
             )
-            shutil.copy2(
-                REPO_ROOT / "native-ios" / "RandomTimer" / "RandomTimer.entitlements",
-                ios / "RandomTimer" / "RandomTimer.entitlements",
-            )
-            shutil.copy2(
-                REPO_ROOT / "native-ios" / "RandomTimer" / "Info.plist",
-                ios / "RandomTimer" / "Info.plist",
-            )
-            shutil.copy2(
-                REPO_ROOT / "native-ios" / "RandomTimerWidget" / "Info.plist",
-                ios / "RandomTimerWidget" / "Info.plist",
-            )
-
-            env = {
-                **os.environ,
-                "CI_PRIMARY_REPOSITORY_PATH": str(root),
-                "CI_BUILD_NUMBER": "7",
-                "CI_BRANCH": "develop",
-                "CI_COMMIT": "abcdef123456",
-            }
-            res1 = subprocess.run(
-                ["bash", str(ios / "ci_scripts" / "ci_post_clone.sh")],
-                env=env,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res1.returncode, 0, res1.stdout + res1.stderr)
-            pbx = (ios / "RandomTimer.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
-            self.assertIn("CURRENT_PROJECT_VERSION = 507;", pbx)
-            notes = (root / "TestFlight" / "WhatToTest.en-US.txt").read_text(encoding="utf-8")
-            self.assertIn("Xcode Cloud Build #7", notes)
-
-            res2 = subprocess.run(
-                ["bash", str(ios / "ci_scripts" / "ci_pre_xcodebuild.sh")],
-                env=env,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
-
-            # Reintroducing unprovisioned PCC entitlement must fail fast.
             (ios / "RandomTimer" / "RandomTimer.entitlements").write_bytes(
                 plistlib.dumps(
                     {
@@ -308,14 +380,15 @@ class CiScriptsTests(unittest.TestCase):
                     }
                 )
             )
-            res3 = subprocess.run(
+            env = {**os.environ, "CI_PRIMARY_REPOSITORY_PATH": str(root)}
+            res = subprocess.run(
                 ["bash", str(ios / "ci_scripts" / "ci_post_clone.sh")],
                 env=env,
                 capture_output=True,
                 text=True,
             )
-            self.assertNotEqual(res3.returncode, 0)
-            self.assertIn("com.apple.developer.private-cloud-compute", res3.stdout + res3.stderr)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("com.apple.developer.private-cloud-compute", res.stdout + res.stderr)
 
 
 if __name__ == "__main__":

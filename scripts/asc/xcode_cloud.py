@@ -40,6 +40,23 @@ DEFAULT_REQUIRED_TESTER = "iganapolsky@gmail.com"
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_SCM_NOT_LINKED = 3
+EXIT_POST_ACTION_REQUIRED = 4
+
+
+def _workflow_has_testflight_delivery(workflow_attrs: dict[str, Any]) -> bool:
+    """Return True only when the Xcode Cloud workflow has an explicit TestFlight distribution post-action."""
+    post_actions = workflow_attrs.get("postActions")
+    if not isinstance(post_actions, list):
+        return False
+    for post_action in post_actions:
+        if not isinstance(post_action, dict):
+            continue
+        if post_action.get("testFlightInternalTesting") or post_action.get("testFlightExternalTesting"):
+            return True
+        action_type = str(post_action.get("actionType") or post_action.get("type") or "").upper()
+        if "TESTFLIGHT" in action_type:
+            return True
+    return False
 
 
 def _get_app(client: ASCClient, bundle_id: str) -> dict[str, Any]:
@@ -282,6 +299,7 @@ def inspect_status(
                 "name": attrs.get("name"),
                 "is_enabled": bool(attrs.get("isEnabled")),
                 "container_file_path": attrs.get("containerFilePath"),
+                "has_testflight_post_action": _workflow_has_testflight_delivery(attrs),
             }
             workflows.append(entry)
             if str(attrs.get("name") or "").strip().lower() == workflow_name.strip().lower():
@@ -307,7 +325,12 @@ def inspect_status(
             pass
 
     scm_linked = ci_product is not None and scm_repo is not None
-    xcode_cloud_ready = scm_linked and matching_workflow is not None and bool(matching_workflow.get("is_enabled"))
+    xcode_cloud_ready = (
+        scm_linked
+        and matching_workflow is not None
+        and bool(matching_workflow.get("is_enabled"))
+        and bool(matching_workflow.get("has_testflight_post_action"))
+    )
 
     reason = "ready"
     if not ci_product:
@@ -318,6 +341,8 @@ def inspect_status(
         reason = "workflow_not_created_yet"
     elif not matching_workflow.get("is_enabled"):
         reason = "workflow_disabled"
+    elif not matching_workflow.get("has_testflight_post_action"):
+        reason = "testflight_distribution_post_action_missing"
 
     return {
         "app_id": app_id,
@@ -400,17 +425,27 @@ def bootstrap_workflow(
         )
         updated = client.request("PATCH", f"/ciWorkflows/{existing['id']}", payload=payload)
         wf_data = updated.get("data") or existing
+        wf_attrs = wf_data.get("attributes") or {}
+        has_tf_post_action = bool(existing.get("has_testflight_post_action")) or _workflow_has_testflight_delivery(wf_attrs)
         return (
-            EXIT_OK,
+            EXIT_OK if has_tf_post_action else EXIT_POST_ACTION_REQUIRED,
             {
                 "action": "updated",
                 "bootstrapped": True,
+                "ready_for_auto_delivery": has_tf_post_action,
+                "has_testflight_post_action": has_tf_post_action,
                 "workflow_id": wf_data.get("id"),
                 "workflow_name": workflow_name,
                 "branch": branch,
                 "xcode_version": (xcode.get("attributes") or {}).get("name"),
                 "macos_version": (macos.get("attributes") or {}).get("name"),
                 "setup_url": status["setup_url"],
+                "instructions": ""
+                if has_tf_post_action
+                else (
+                    "Add a 'TestFlight Internal Testing' post-action to this workflow in App Store Connect "
+                    f"({status['setup_url']}) so Xcode Cloud delivers archives directly to Internal Testers."
+                ),
             },
         )
 
@@ -427,17 +462,27 @@ def bootstrap_workflow(
     )
     created = client.request("POST", "/ciWorkflows", payload=payload)
     wf_data = created.get("data") or {}
+    has_tf_post_action = _workflow_has_testflight_delivery(wf_data.get("attributes") or {})
     return (
-        EXIT_OK,
+        EXIT_OK if has_tf_post_action else EXIT_POST_ACTION_REQUIRED,
         {
             "action": "created",
             "bootstrapped": True,
+            "ready_for_auto_delivery": has_tf_post_action,
+            "has_testflight_post_action": has_tf_post_action,
             "workflow_id": wf_data.get("id"),
             "workflow_name": workflow_name,
             "branch": branch,
             "xcode_version": (xcode.get("attributes") or {}).get("name"),
             "macos_version": (macos.get("attributes") or {}).get("name"),
             "setup_url": status["setup_url"],
+            "instructions": ""
+            if has_tf_post_action
+            else (
+                "Workflow created. Apple's public ASC API does not create TestFlight post-actions; "
+                f"add 'TestFlight Internal Testing' post-action once in {status['setup_url']}. "
+                "Until then, auto mode uses direct Fastlane TestFlight push."
+            ),
         },
     )
 
@@ -532,6 +577,105 @@ def trigger_build(
     )
 
 
+def _verify_specific_run_build(
+    client: ASCClient,
+    *,
+    build_run_id: str,
+    groups: list[str],
+    required_testers: list[str],
+    deadline: float,
+    poll_interval_seconds: int,
+) -> dict[str, Any]:
+    """Wait for the exact build uploaded by this Xcode Cloud run to become VALID and visible."""
+    distributor = TestFlightInternalDistributor(client=client)
+    app_id = distributor._get_app_id()
+    app_groups = distributor._groups_for_app(app_id)
+
+    while True:
+        builds = client.get(
+            f"/ciBuildRuns/{build_run_id}/builds",
+            params={"limit": 10, "fields[builds]": "version,processingState,uploadedDate"},
+        ).get("data", [])
+
+        if builds:
+            build = builds[0]
+            build_id = str(build["id"])
+            attrs = build.get("attributes") or {}
+            build_number = str(attrs.get("version", "?"))
+            processing_state = str(attrs.get("processingState") or "UNKNOWN")
+
+            if processing_state == "INVALID":
+                return {
+                    "passed": False,
+                    "status": "INVALID",
+                    "build_id": build_id,
+                    "build_number": build_number,
+                    "details": f"Build {build_number} ({build_id}) from Xcode Cloud run {build_run_id} is INVALID.",
+                }
+
+            if processing_state == "VALID":
+                missing_groups: list[str] = []
+                missing_testers: list[str] = []
+                verified_groups: list[str] = []
+                for group_name in groups:
+                    group = app_groups.get(group_name)
+                    if not group:
+                        missing_groups.append(group_name)
+                        continue
+                    group_id = str(group["id"])
+                    if build_id not in distributor._group_build_ids(group_id):
+                        return {
+                            "passed": False,
+                            "status": "NOT_IN_GROUP",
+                            "build_id": build_id,
+                            "build_number": build_number,
+                            "details": (
+                                f"Xcode Cloud build {build_number} ({build_id}) is VALID "
+                                f"but missing from TestFlight group '{group_name}'."
+                            ),
+                        }
+                    testers = distributor._group_tester_emails(group_id)
+                    missing = [e for e in required_testers if e.lower() not in testers]
+                    if missing:
+                        missing_testers.append(f"{group_name}: {', '.join(missing)}")
+                    verified_groups.append(group_name)
+
+                if missing_groups:
+                    return {
+                        "passed": False,
+                        "status": "MISSING_GROUP",
+                        "build_id": build_id,
+                        "build_number": build_number,
+                        "details": "Missing TestFlight groups: " + ", ".join(missing_groups),
+                    }
+                if missing_testers:
+                    return {
+                        "passed": False,
+                        "status": "MISSING_TESTERS",
+                        "build_id": build_id,
+                        "build_number": build_number,
+                        "details": "Missing required testers: " + "; ".join(missing_testers),
+                    }
+                return {
+                    "passed": True,
+                    "status": "VISIBLE",
+                    "build_id": build_id,
+                    "build_number": build_number,
+                    "details": (
+                        f"Exact Xcode Cloud build {build_number} ({build_id}) from run {build_run_id} "
+                        f"is VALID and visible in {', '.join(verified_groups)}."
+                    ),
+                }
+
+        if time.monotonic() >= deadline:
+            return {
+                "passed": False,
+                "status": "TIMEOUT",
+                "details": f"Timed out waiting for Xcode Cloud run {build_run_id} build to reach TestFlight VALID state.",
+            }
+        time.sleep(poll_interval_seconds)
+
+
 def wait_for_build_run(
     client: ASCClient,
     *,
@@ -562,11 +706,13 @@ def wait_for_build_run(
                 "succeeded": succeeded,
             }
             if succeeded and verify_marketing_version:
-                distributor = TestFlightInternalDistributor(client=client)
-                result["testflight_verification"] = distributor.ensure(
-                    marketing_version=verify_marketing_version,
+                result["testflight_verification"] = _verify_specific_run_build(
+                    client,
+                    build_run_id=build_run_id,
                     groups=verify_groups or [DEFAULT_INTERNAL_GROUP],
                     required_testers=verify_testers or [DEFAULT_REQUIRED_TESTER],
+                    deadline=deadline,
+                    poll_interval_seconds=poll_interval_seconds,
                 )
                 if not result["testflight_verification"].get("passed"):
                     return EXIT_ERROR, result

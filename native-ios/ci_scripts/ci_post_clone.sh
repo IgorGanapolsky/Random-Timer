@@ -63,9 +63,8 @@ else
 fi
 
 # 3. Guarantee monotonic TestFlight build number above historical Fastlane builds (458+).
-# Xcode Cloud starts CI_BUILD_NUMBER at 1 unless Next Build Number is raised in ASC.
-# Adding XCODE_CLOUD_BUILD_NUMBER_BASE (default 500) when CI_BUILD_NUMBER < 500 ensures
-# every archive has a unique CFBundleVersion > 458 across both app and widget targets.
+# Always offset CI_BUILD_NUMBER by XCODE_CLOUD_BUILD_NUMBER_BASE (default 500) so the
+# mapping (1 -> 501, 499 -> 999, 500 -> 1000, ...) is strictly monotonic across all runs.
 if [[ -n "${CI_BUILD_NUMBER:-}" ]]; then
   BUILD_BASE="${XCODE_CLOUD_BUILD_NUMBER_BASE:-500}"
   python3 - "${PBXPROJ}" "${CI_BUILD_NUMBER}" "${BUILD_BASE}" <<'PY'
@@ -76,13 +75,13 @@ from pathlib import Path
 pbxproj = Path(sys.argv[1])
 ci_build = int(sys.argv[2])
 base = int(sys.argv[3])
+if ci_build <= 0:
+    raise SystemExit(f"[xcode-cloud] ERROR: CI_BUILD_NUMBER must be positive, got {ci_build}")
 
 text = pbxproj.read_text(encoding="utf-8")
 existing = [int(m.group(1)) for m in re.finditer(r"CURRENT_PROJECT_VERSION = (\d+);", text)]
-current_max = max(existing) if existing else 1
-effective = ci_build if ci_build >= base else base + ci_build
-if effective <= current_max:
-    effective = current_max + ci_build
+current_max = max(existing) if existing else 0
+effective = max(base, current_max) + ci_build
 
 updated, count = re.subn(
     r"CURRENT_PROJECT_VERSION = \d+;",
@@ -97,21 +96,22 @@ print(f"[xcode-cloud] Updated {count} CURRENT_PROJECT_VERSION entries -> {effect
 PY
 fi
 
-# 4. Generate TestFlight "What to Test" notes at repository root so Igor sees exact changes on iPhone.
-TESTFLIGHT_DIR="${REPO_ROOT}/TestFlight"
-mkdir -p "${TESTFLIGHT_DIR}"
-NOTES_FILE="${TESTFLIGHT_DIR}/WhatToTest.en-US.txt"
+# 4. Generate TestFlight "What to Test" notes beside RandomTimer.xcodeproj (Apple's documented
+# location for subdirectory projects: native-ios/TestFlight/WhatToTest.en-US.txt) plus repo root.
 SHORT_SHA="$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "${CI_COMMIT:-unknown}")"
 BRANCH_NAME="${CI_BRANCH:-$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo 'develop')}"
 RECENT_COMMITS="$(git -C "${REPO_ROOT}" log -5 --pretty=format:'- %s (%h)' 2>/dev/null || echo '- Automated Xcode Cloud build')"
 
-cat > "${NOTES_FILE}" <<EOF
+for TESTFLIGHT_DIR in "${IOS_DIR}/TestFlight" "${REPO_ROOT}/TestFlight"; do
+  mkdir -p "${TESTFLIGHT_DIR}"
+  NOTES_FILE="${TESTFLIGHT_DIR}/WhatToTest.en-US.txt"
+  cat > "${NOTES_FILE}" <<EOF
 Random Timer TestFlight Build (${BRANCH_NAME} @ ${SHORT_SHA})
 Xcode Cloud Build #${CI_BUILD_NUMBER:-local}
 
 Recent changes:
 ${RECENT_COMMITS}
 EOF
-
-echo "[xcode-cloud] Wrote TestFlight release notes to ${NOTES_FILE}"
+  echo "[xcode-cloud] Wrote TestFlight release notes to ${NOTES_FILE}"
+done
 echo "[xcode-cloud] ci_post_clone completed successfully"

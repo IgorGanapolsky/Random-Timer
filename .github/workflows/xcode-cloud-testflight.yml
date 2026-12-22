@@ -94,6 +94,21 @@ jobs:
             exit 0
           fi
 
+          # When a manual dispatch requests a pinned 40-char commit SHA, do NOT substitute develop
+          # in Xcode Cloud; route directly to Fastlane which checks out the exact requested SHA.
+          if [[ "$BRANCH_FOR_XC" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::notice::Pinned commit SHA requested (${BRANCH_FOR_XC}); routing directly to Fastlane for exact-commit fidelity."
+            echo "xcode_cloud_status=pinned_sha_direct_fastlane" >> "$GITHUB_OUTPUT"
+            echo "setup_url=" >> "$GITHUB_OUTPUT"
+            if [ "$MODE" = "auto" ]; then
+              echo "need_fastlane_fallback=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::Xcode Cloud trigger requires a branch or tag ref, not a raw commit SHA (${BRANCH_FOR_XC}). Use mode=auto or mode=fastlane_direct."
+            echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
           if [ "$MODE" = "xcode_cloud_status" ]; then
             set +e
             OUT="$(python scripts/asc/xcode_cloud.py --json status)"
@@ -122,20 +137,29 @@ jobs:
           SETUP_URL="$(printf '%s' "$BOOT_OUT" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("setup_url",""))' 2>/dev/null || true)"
           echo "setup_url=${SETUP_URL}" >> "$GITHUB_OUTPUT"
 
-          if [ "$BOOT_RC" -eq 3 ]; then
-            echo "::notice::Xcode Cloud GitHub SCM link not completed in App Store Connect yet (${SETUP_URL}). Falling back to direct signed Fastlane TestFlight push."
-            echo "xcode_cloud_status=scm_not_linked" >> "$GITHUB_OUTPUT"
+          if [ "$BOOT_RC" -eq 3 ] || [ "$BOOT_RC" -eq 4 ]; then
+            if [ "$BOOT_RC" -eq 3 ]; then
+              echo "::notice::Xcode Cloud GitHub SCM link not completed in App Store Connect yet (${SETUP_URL}). Falling back to direct signed Fastlane TestFlight push."
+              echo "xcode_cloud_status=scm_not_linked" >> "$GITHUB_OUTPUT"
+              SUMMARY_TITLE="### Xcode Cloud Not Yet Linked to GitHub"
+              SUMMARY_NOTE="- One-time App Store Connect link required: ${SETUP_URL}"
+            else
+              echo "::notice::Xcode Cloud workflow exists but lacks TestFlight Internal Testing post-action (${SETUP_URL}). Falling back to direct signed Fastlane TestFlight push."
+              echo "xcode_cloud_status=post_action_required" >> "$GITHUB_OUTPUT"
+              SUMMARY_TITLE="### Xcode Cloud TestFlight Post-Action Required"
+              SUMMARY_NOTE="- Add the 'TestFlight Internal Testing' post-action once in: ${SETUP_URL}"
+            fi
             if [ "$MODE" = "auto" ]; then
               echo "need_fastlane_fallback=true" >> "$GITHUB_OUTPUT"
               {
-                echo "### Xcode Cloud Not Yet Linked to GitHub"
-                echo "- One-time App Store Connect link required: ${SETUP_URL}"
+                echo "$SUMMARY_TITLE"
+                echo "$SUMMARY_NOTE"
                 echo "- Proceeding automatically with **direct signed Fastlane TestFlight push** so iPhone receives this build immediately."
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
-            exit 3
+            exit "$BOOT_RC"
           fi
 
           if [ "$BOOT_RC" -ne 0 ]; then
@@ -145,11 +169,7 @@ jobs:
             [ "$MODE" = "auto" ] && exit 0 || exit "$BOOT_RC"
           fi
 
-          # Xcode Cloud workflow is bootstrapped & enabled! Trigger immediate build and verify TestFlight.
-          if [[ "$BRANCH_FOR_XC" =~ ^[0-9a-f]{40}$ ]]; then
-            BRANCH_FOR_XC="develop"
-          fi
-
+          # Xcode Cloud workflow is bootstrapped, enabled, and has a TestFlight post-action!
           set +e
           TRIG_OUT="$(python scripts/asc/xcode_cloud.py --json trigger \
             --branch "$BRANCH_FOR_XC" \
