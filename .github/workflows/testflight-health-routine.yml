@@ -2,7 +2,7 @@ name: TestFlight & Xcode Cloud Daily Routine
 
 on:
   schedule:
-    # 8:00 AM America/New_York (13:00 UTC in EST / 12:00 UTC in EDT)
+    # 8:00 AM America/New_York (EST = 13:00 UTC)
     - cron: '0 13 * * *'
   workflow_dispatch:
     inputs:
@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: develop
+          fetch-depth: 50
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -35,7 +36,8 @@ jobs:
           python-version: '3.11'
 
       - name: Install App Store Connect Python dependencies
-        run: python -m pip install pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
+        run: |
+          python -m pip install --only-binary :all: pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
 
       - name: Write App Store Connect API key
         env:
@@ -73,10 +75,12 @@ jobs:
           set -e
           printf '%s\n' "$STATUS_JSON"
 
-          SCM_LINKED="$(printf '%s' "$STATUS_JSON" | python -c 'import json,sys; print(str(json.load(sys.stdin).get("scm_linked", False)).lower())')"
-          XC_READY="$(printf '%s' "$STATUS_JSON" | python -c 'import json,sys; print(str(json.load(sys.stdin).get("xcode_cloud_ready", False)).lower())')"
-          SETUP_URL="$(printf '%s' "$STATUS_JSON" | python -c 'import json,sys; print(json.load(sys.stdin).get("setup_url", ""))')"
-          LATEST_BUILD="$(printf '%s' "$STATUS_JSON" | python -c 'import json,sys; b=json.load(sys.stdin).get("recent_testflight_builds", []); print(f"{b[0].get(\"marketing_version\")} ({b[0].get(\"build_number\")}) {b[0].get(\"processing_state\")}" if b else "none")')"
+          PARSED="$(printf '%s' "$STATUS_JSON" | python -c 'import json, sys; d = json.load(sys.stdin); b = d.get("recent_testflight_builds") or []; t = b[0] if b else {}; mv = t.get("marketing_version"); bn = t.get("build_number"); ps = t.get("processing_state"); print(str(bool(d.get("scm_linked"))).lower()); print(str(bool(d.get("xcode_cloud_ready"))).lower()); print(str(d.get("setup_url") or "")); print(f"{mv} ({bn}) {ps}" if b else "none")')"
+
+          SCM_LINKED="$(printf '%s\n' "$PARSED" | sed -n '1p')"
+          XC_READY="$(printf '%s\n' "$PARSED" | sed -n '2p')"
+          SETUP_URL="$(printf '%s\n' "$PARSED" | sed -n '3p')"
+          LATEST_BUILD="$(printf '%s\n' "$PARSED" | sed -n '4p')"
 
           # If Igor recently completed the one-time GitHub link in App Store Connect, bootstrap workflow automatically.
           BOOTSTRAP_NOTE="Not needed"
@@ -114,7 +118,7 @@ jobs:
           echo "vis_rc=${VIS_RC}" >> "$GITHUB_OUTPUT"
 
       - name: Auto-heal missed or failed develop TestFlight push
-        if: ${{ inputs.auto_heal != false }}
+        if: github.event_name == 'schedule' || inputs.auto_heal == true
         env:
           GH_TOKEN: ${{ secrets.ADMIN_TOKEN || github.token }}
           REPO: ${{ github.repository }}
@@ -122,27 +126,38 @@ jobs:
         run: |
           set -euo pipefail
           DEVELOP_SHA="$(gh api "repos/${REPO}/commits/develop" --jq '.sha')"
-          LAST_RUN_JSON="$(gh run list --repo "$REPO" --workflow "Xcode Cloud & TestFlight Push" --branch develop --limit 1 --json databaseId,headSha,status,conclusion,createdAt)"
-          LAST_STATUS="$(printf '%s' "$LAST_RUN_JSON" | jq -r '.[0].status // "none"')"
-          LAST_CONCLUSION="$(printf '%s' "$LAST_RUN_JSON" | jq -r '.[0].conclusion // "none"')"
-          LAST_SHA="$(printf '%s' "$LAST_RUN_JSON" | jq -r '.[0].headSha // ""')"
+          LATEST_IOS_SHA="$(git log -n 1 --format=%H -- native-ios content/pro_audio || true)"
+          RUNS_JSON="$(gh run list --repo "$REPO" --workflow "Xcode Cloud & TestFlight Push" --branch develop --limit 10 --json databaseId,headSha,status,conclusion,createdAt)"
 
-          echo "develop=${DEVELOP_SHA:0:10} last_run_sha=${LAST_SHA:0:10} status=${LAST_STATUS} conclusion=${LAST_CONCLUSION} vis_rc=${VIS_RC}"
+          ACTIVE_COUNT="$(printf '%s' "$RUNS_JSON" | jq '[.[] | select(.status == "in_progress" or .status == "queued")] | length')"
+          LAST_CONCLUSION="$(printf '%s' "$RUNS_JSON" | jq -r '.[0].conclusion // "none"')"
+          LAST_SUCCESS_SHA="$(printf '%s' "$RUNS_JSON" | jq -r '[.[] | select(.conclusion == "success")][0].headSha // ""')"
 
-          if [ "$LAST_STATUS" = "in_progress" ] || [ "$LAST_STATUS" = "queued" ]; then
+          IOS_BEHIND="false"
+          if [ -n "$LATEST_IOS_SHA" ]; then
+            if [ -z "$LAST_SUCCESS_SHA" ]; then
+              IOS_BEHIND="true"
+            elif ! git merge-base --is-ancestor "$LATEST_IOS_SHA" "$LAST_SUCCESS_SHA" 2>/dev/null; then
+              IOS_BEHIND="true"
+            fi
+          fi
+
+          echo "develop=${DEVELOP_SHA:0:10} latest_ios=${LATEST_IOS_SHA:0:10} last_success=${LAST_SUCCESS_SHA:0:10} ios_behind=${IOS_BEHIND} last_conclusion=${LAST_CONCLUSION} vis_rc=${VIS_RC}"
+
+          if [ "$ACTIVE_COUNT" -gt 0 ]; then
             echo "A TestFlight push is already active/queued; skipping duplicate dispatch."
             exit 0
           fi
 
-          if [ "$VIS_RC" -ne 0 ] || [ "$LAST_CONCLUSION" = "failure" ]; then
+          if [ "$VIS_RC" -ne 0 ] || [ "$LAST_CONCLUSION" = "failure" ] || [ "$IOS_BEHIND" = "true" ]; then
             echo "Triggering auto-heal Xcode Cloud & TestFlight Push for develop (${DEVELOP_SHA:0:10})..."
             gh workflow run xcode-cloud-testflight.yml \
               --repo "$REPO" \
               --ref develop \
               -f mode=auto \
               -f ref=develop
-            echo "- Auto-Heal: Dispatched recovery run for \`develop\` (\`${DEVELOP_SHA:0:10}\`)." >> "$GITHUB_STEP_SUMMARY"
+            echo "- Auto-Heal: Dispatched recovery run for \`develop\` (\`${DEVELOP_SHA:0:10}\`, ios_behind=\`${IOS_BEHIND}\`)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "TestFlight delivery is healthy; no recovery dispatch needed."
-            echo "- Auto-Heal: Healthy (no retry needed)." >> "$GITHUB_STEP_SUMMARY"
+            echo "- Auto-Heal: Healthy (latest iOS commit \`${LATEST_IOS_SHA:0:10}\` already delivered)." >> "$GITHUB_STEP_SUMMARY"
           fi
