@@ -1,0 +1,354 @@
+name: Xcode Cloud & TestFlight Push
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'native-ios/**'
+      - 'content/pro_audio/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto (Xcode Cloud if linked, else direct TestFlight), xcode_cloud_bootstrap, xcode_cloud_status, or fastlane_direct'
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - xcode_cloud_bootstrap
+          - xcode_cloud_status
+          - fastlane_direct
+      ref:
+        description: 'Git branch, tag, or commit SHA to build and ship to TestFlight (default: develop)'
+        required: false
+        default: develop
+        type: string
+
+concurrency:
+  group: xcode-cloud-testflight-${{ inputs.ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  xcode-cloud:
+    name: Xcode Cloud Orchestrator
+    runs-on: ubuntu-latest
+    outputs:
+      need_fastlane_fallback: ${{ steps.dispatch.outputs.need_fastlane_fallback }}
+      target_ref: ${{ steps.dispatch.outputs.target_ref }}
+      xcode_cloud_status: ${{ steps.dispatch.outputs.xcode_cloud_status }}
+      setup_url: ${{ steps.dispatch.outputs.setup_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install App Store Connect Python dependencies
+        run: python -m pip install pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
+
+      - name: Write App Store Connect API key
+        env:
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          for name in APPSTORE_PRIVATE_KEY APPSTORE_KEY_ID APPSTORE_ISSUER_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret: $name"
+              exit 1
+            fi
+          done
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8
+          printf '%s' "$APPSTORE_PRIVATE_KEY" > "$KEY_PATH"
+          python scripts/normalize_pem.py "$KEY_PATH"
+
+      - name: Bootstrap or trigger Xcode Cloud
+        id: dispatch
+        env:
+          MODE: ${{ inputs.mode || 'auto' }}
+          TARGET_REF: ${{ inputs.ref || github.sha }}
+          BRANCH_FOR_XC: ${{ inputs.ref || github.ref_name || 'develop' }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY_PATH: ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.APPSTORE_KEY_ID }}.p8
+          TESTFLIGHT_INTERNAL_GROUPS: ${{ vars.TESTFLIGHT_INTERNAL_GROUPS || secrets.TESTFLIGHT_GROUPS || 'Internal Testers' }}
+          TESTFLIGHT_REQUIRED_TESTERS: ${{ vars.TESTFLIGHT_INTERNAL_TESTERS || secrets.TESTFLIGHT_INTERNAL_TESTERS || 'iganapolsky@gmail.com' }}
+        run: |
+          set -euo pipefail
+          echo "target_ref=${TARGET_REF}" >> "$GITHUB_OUTPUT"
+          VERSION="$(python scripts/source_versions.py --repo-root . --format value --key IOS_VERSION_NAME)"
+
+          if [ "$MODE" = "fastlane_direct" ]; then
+            echo "need_fastlane_fallback=true" >> "$GITHUB_OUTPUT"
+            echo "xcode_cloud_status=skipped_direct_fastlane" >> "$GITHUB_OUTPUT"
+            echo "setup_url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # When a manual dispatch requests a pinned 40-char commit SHA, do NOT substitute develop
+          # in Xcode Cloud; route directly to Fastlane which checks out the exact requested SHA.
+          if [[ "$BRANCH_FOR_XC" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::notice::Pinned commit SHA requested (${BRANCH_FOR_XC}); routing directly to Fastlane for exact-commit fidelity."
+            echo "xcode_cloud_status=pinned_sha_direct_fastlane" >> "$GITHUB_OUTPUT"
+            echo "setup_url=" >> "$GITHUB_OUTPUT"
+            if [ "$MODE" = "auto" ]; then
+              echo "need_fastlane_fallback=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::Xcode Cloud trigger requires a branch or tag ref, not a raw commit SHA (${BRANCH_FOR_XC}). Use mode=auto or mode=fastlane_direct."
+            echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          if [ "$MODE" = "xcode_cloud_status" ]; then
+            set +e
+            OUT="$(python scripts/asc/xcode_cloud.py --json status)"
+            RC=$?
+            set -e
+            printf '%s\n' "$OUT"
+            echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+            echo "xcode_cloud_status=rc_${RC}" >> "$GITHUB_OUTPUT"
+            SETUP_URL="$(printf '%s' "$OUT" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("setup_url",""))' 2>/dev/null || true)"
+            echo "setup_url=${SETUP_URL}" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Xcode Cloud Status"
+              echo '```json'
+              printf '%s\n' "$OUT"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          set +e
+          BOOT_OUT="$(python scripts/asc/xcode_cloud.py --json bootstrap --branch develop)"
+          BOOT_RC=$?
+          set -e
+          printf '%s\n' "$BOOT_OUT"
+
+          SETUP_URL="$(printf '%s' "$BOOT_OUT" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("setup_url",""))' 2>/dev/null || true)"
+          echo "setup_url=${SETUP_URL}" >> "$GITHUB_OUTPUT"
+
+          if [ "$BOOT_RC" -eq 3 ] || [ "$BOOT_RC" -eq 4 ]; then
+            if [ "$BOOT_RC" -eq 3 ]; then
+              echo "::notice::Xcode Cloud GitHub SCM link not completed in App Store Connect yet (${SETUP_URL}). Falling back to direct signed Fastlane TestFlight push."
+              echo "xcode_cloud_status=scm_not_linked" >> "$GITHUB_OUTPUT"
+              SUMMARY_TITLE="### Xcode Cloud Not Yet Linked to GitHub"
+              SUMMARY_NOTE="- One-time App Store Connect link required: ${SETUP_URL}"
+            else
+              echo "::notice::Xcode Cloud workflow exists but lacks TestFlight Internal Testing post-action (${SETUP_URL}). Falling back to direct signed Fastlane TestFlight push."
+              echo "xcode_cloud_status=post_action_required" >> "$GITHUB_OUTPUT"
+              SUMMARY_TITLE="### Xcode Cloud TestFlight Post-Action Required"
+              SUMMARY_NOTE="- Add the 'TestFlight Internal Testing' post-action once in: ${SETUP_URL}"
+            fi
+            if [ "$MODE" = "auto" ]; then
+              echo "need_fastlane_fallback=true" >> "$GITHUB_OUTPUT"
+              {
+                echo "$SUMMARY_TITLE"
+                echo "$SUMMARY_NOTE"
+                echo "- Proceeding automatically with **direct signed Fastlane TestFlight push** so iPhone receives this build immediately."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+            exit "$BOOT_RC"
+          fi
+
+          if [ "$BOOT_RC" -ne 0 ]; then
+            echo "::error::Xcode Cloud bootstrap failed (rc=${BOOT_RC})"
+            echo "xcode_cloud_status=bootstrap_failed" >> "$GITHUB_OUTPUT"
+            echo "need_fastlane_fallback=$([ "$MODE" = "auto" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            [ "$MODE" = "auto" ] && exit 0 || exit "$BOOT_RC"
+          fi
+
+          # Xcode Cloud workflow is bootstrapped, enabled, and has a TestFlight post-action!
+          set +e
+          TRIG_OUT="$(python scripts/asc/xcode_cloud.py --json trigger \
+            --branch "$BRANCH_FOR_XC" \
+            --wait \
+            --timeout 1800 \
+            --verify-version "$VERSION" \
+            --verify-groups "$TESTFLIGHT_INTERNAL_GROUPS" \
+            --verify-testers "$TESTFLIGHT_REQUIRED_TESTERS")"
+          TRIG_RC=$?
+          set -e
+          printf '%s\n' "$TRIG_OUT"
+
+          if [ "$TRIG_RC" -eq 0 ]; then
+            echo "xcode_cloud_status=succeeded" >> "$GITHUB_OUTPUT"
+            echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Xcode Cloud TestFlight Build Succeeded"
+              echo "- Ref: \`${TARGET_REF}\`"
+              echo "- Version: \`${VERSION}\`"
+              echo "- Internal Testers Verified: \`${TESTFLIGHT_REQUIRED_TESTERS}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "::warning::Xcode Cloud build did not succeed (rc=${TRIG_RC}); mode=${MODE}"
+          echo "xcode_cloud_status=trigger_failed" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = "auto" ]; then
+            echo "need_fastlane_fallback=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+          exit "$TRIG_RC"
+
+  fastlane-testflight-push:
+    name: Direct TestFlight Push (iOS)
+    needs: [xcode-cloud]
+    if: needs.xcode-cloud.outputs.need_fastlane_fallback == 'true'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.xcode-cloud.outputs.target_ref }}
+
+      - name: Run Xcode Cloud preflight guards (entitlements, compliance, release notes)
+        run: |
+          set -euo pipefail
+          bash native-ios/ci_scripts/ci_post_clone.sh
+          bash native-ios/ci_scripts/ci_pre_xcodebuild.sh
+
+      - name: Write GoogleService-Info.plist from secret (Firebase)
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          set -euo pipefail
+          if [ -n "${GOOGLE_SERVICE_INFO_PLIST:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > RandomTimer/GoogleService-Info.plist
+            echo "Wrote RandomTimer/GoogleService-Info.plist from secret"
+          fi
+        working-directory: native-ios
+
+      - name: Validate required signing and ASC secrets
+        env:
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          for name in MATCH_GIT_URL MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION APPSTORE_PRIVATE_KEY APPSTORE_KEY_ID APPSTORE_ISSUER_ID ADMIN_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install App Store Connect Python dependencies
+        run: python -m pip install pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
+
+      - name: Write App Store Connect API key
+        env:
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8
+          printf '%s' "$APPSTORE_PRIVATE_KEY" > "$KEY_PATH"
+          python scripts/normalize_pem.py "$KEY_PATH"
+
+      - name: Guard iOS version lineage against App Store Connect
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY_PATH: ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.APPSTORE_KEY_ID }}.p8
+        run: python scripts/check_ios_version_lineage.py --repo-root .
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: native-ios
+
+      - name: Install Fastlane
+        run: gem install fastlane
+        working-directory: native-ios
+
+      - name: Configure git credentials for match
+        env:
+          GIT_AUTH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global url."https://x-access-token:${GIT_AUTH_TOKEN}@github.com/".insteadOf "https://github.com/"
+
+      - name: Setup signing certificates and profiles (match)
+        env:
+          CI: 'true'
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: fastlane setup
+        working-directory: native-ios
+
+      - name: Build and upload to TestFlight
+        env:
+          CI: 'true'
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '120'
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '6'
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          TESTFLIGHT_GROUPS: ${{ vars.TESTFLIGHT_INTERNAL_GROUPS || secrets.TESTFLIGHT_GROUPS || 'Internal Testers' }}
+          TESTFLIGHT_DISTRIBUTE_EXTERNAL: 'false'
+          TESTFLIGHT_NOTIFY_EXTERNAL_TESTERS: 'false'
+        run: fastlane beta
+        working-directory: native-ios
+
+      - name: Verify TestFlight processing read-back
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY_PATH: ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.APPSTORE_KEY_ID }}.p8
+        run: |
+          set -euo pipefail
+          VERSION="$(python scripts/source_versions.py --repo-root . --format value --key IOS_VERSION_NAME)"
+          python scripts/verify_release.py --platform ios --version "$VERSION" --ios-scope testflight --wait --timeout 900 --poll-interval 30
+
+      - name: Verify Internal TestFlight visibility on Igor iPhone
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY_PATH: ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.APPSTORE_KEY_ID }}.p8
+          TESTFLIGHT_INTERNAL_GROUPS: ${{ vars.TESTFLIGHT_INTERNAL_GROUPS || secrets.TESTFLIGHT_GROUPS || 'Internal Testers' }}
+          TESTFLIGHT_REQUIRED_TESTERS: ${{ vars.TESTFLIGHT_INTERNAL_TESTERS || secrets.TESTFLIGHT_INTERNAL_TESTERS || 'iganapolsky@gmail.com' }}
+        run: |
+          set -euo pipefail
+          VERSION="$(python scripts/source_versions.py --repo-root . --format value --key IOS_VERSION_NAME)"
+          python scripts/ensure_internal_distribution.py \
+            --platform ios \
+            --ios-version "$VERSION" \
+            --ios-groups "$TESTFLIGHT_INTERNAL_GROUPS" \
+            --ios-required-testers "$TESTFLIGHT_REQUIRED_TESTERS"
+          {
+            echo "### TestFlight Push Verified"
+            echo "- Ref: \`${{ needs.xcode-cloud.outputs.target_ref }}\`"
+            echo "- Marketing Version: \`${VERSION}\`"
+            echo "- Internal Group: \`${TESTFLIGHT_INTERNAL_GROUPS}\`"
+            echo "- Required Tester Verified: \`${TESTFLIGHT_REQUIRED_TESTERS}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
