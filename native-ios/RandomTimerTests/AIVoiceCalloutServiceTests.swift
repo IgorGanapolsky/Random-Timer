@@ -533,3 +533,59 @@ final class AIVoiceCalloutServiceTests: XCTestCase {
         XCTAssertEqual(deactivations.value, 0)
     }
 }
+
+/// Plays each preview through a real `AVAudioPlayer` and meters the output.
+/// A highlighted button or an existing file does not prove that anything was audible.
+@MainActor
+final class PreviewPlaybackTests: XCTestCase {
+    private let audibleThreshold: Float = -45
+
+    override func tearDown() async throws {
+        AIVoiceCalloutService.shared.resetSession()
+        try await super.tearDown()
+    }
+
+    /// Samples the player until it is audible, returning the loudest peak in dBFS.
+    private func loudestPeak(of player: AVAudioPlayer) async throws -> Float {
+        player.isMeteringEnabled = true
+        var loudest: Float = -160
+        for _ in 0..<30 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            player.updateMeters()
+            loudest = max(loudest, player.peakPower(forChannel: 0))
+            if loudest > audibleThreshold { break }
+        }
+        return loudest
+    }
+
+    func testEveryAlarmSoundPreviewIsAudible() async throws {
+        let service = NotificationService()
+        defer { service.stopPreview() }
+
+        for sound in SoundType.allCases {
+            service.playPreviewSound(type: sound, volume: 1.0)
+            let player = try XCTUnwrap(service.audioPlayer, "No player for \(sound.rawValue)")
+            XCTAssertTrue(player.isPlaying, "\(sound.rawValue) did not start")
+            let peak = try await loudestPeak(of: player)
+            XCTAssertGreaterThan(peak, audibleThreshold, "\(sound.rawValue) was silent")
+        }
+    }
+
+    func testVoicePreviewIsAudibleRightAfterAlarmPreviewStops() async throws {
+        let service = NotificationService()
+        let voice = AIVoiceCalloutService.shared
+
+        for gender in [VoiceGender.male, .female] {
+            service.playPreviewSound(type: .intense, volume: 1.0)
+            service.stopPreview()
+            voice.previewCommandCue(gender: gender)
+            // A late stop of the alarm preview must not silence the voice.
+            service.stopPreview()
+
+            let player = try XCTUnwrap(voice.audioPlayer, "No player for \(gender.rawValue) voice")
+            XCTAssertTrue(voice.isPlayingVoice, "\(gender.rawValue) voice did not start")
+            let peak = try await loudestPeak(of: player)
+            XCTAssertGreaterThan(peak, audibleThreshold, "\(gender.rawValue) voice was silent")
+        }
+    }
+}

@@ -481,7 +481,7 @@ final class AIVoiceCalloutService {
     private let bundle: Bundle
     private let packStore: ProAudioPackStore
     private let activateAudioSession: AudioSessionActivator
-    private var audioPlayer: AVAudioPlayer?
+    private(set) var audioPlayer: AVAudioPlayer?
     private var lastElapsedMilestone = 0
     private var nextCommandCueAt = 0
     private var lastCommandCueFilename: String?
