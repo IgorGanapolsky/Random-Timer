@@ -609,6 +609,8 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     }
 
     func previewCommandCue(gender: VoiceGender) {
+        // Stop any sound-arsenal preview first so it cannot deactivate the session mid-voice.
+        notificationService.stopPreview()
         AIVoiceCalloutService.shared.previewCommandCue(gender: gender)
     }
 

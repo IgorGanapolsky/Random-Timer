@@ -33,6 +33,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
     private static let log = Logger(subsystem: "com.iganapolsky.randomtimer", category: "billing")
 
+    private let restoreLookup = PurchaseRestoreLookup()
     private var transactionListener: Task<Void, Never>?
     private let launchOverrideEntitlementLevel: EntitlementLevel?
 
@@ -164,6 +165,10 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
     @discardableResult
     func restorePurchases() async -> ProRestoreResult {
+        await restoreLookup.start { await self.readCurrentEntitlements() }.value
+    }
+
+    private func readCurrentEntitlements() async -> ProRestoreResult {
         if let launchOverrideEntitlementLevel {
             entitlementLevel = launchOverrideEntitlementLevel
             return .alreadyUnlocked
@@ -311,4 +316,20 @@ enum ProRestoreResult: String {
     case restored = "restored"
     case alreadyUnlocked = "already_unlocked"
     case notFound = "not_found"
+}
+
+/// A tap during the launch check shares that check. A later tap always reads StoreKit again.
+@MainActor
+final class PurchaseRestoreLookup {
+    private var active: Task<ProRestoreResult, Never>?
+
+    func start(_ operation: @escaping @MainActor () async -> ProRestoreResult) -> Task<ProRestoreResult, Never> {
+        if let active { return active }
+        let lookup = Task {
+            defer { self.active = nil }
+            return await operation()
+        }
+        active = lookup
+        return lookup
+    }
 }

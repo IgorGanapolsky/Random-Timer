@@ -32,7 +32,8 @@ Implementation:
 
 - `native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoach.swift` — prompt + routing + sanitize (unit-tested)
 - `native-ios/RandomTimer/Sources/Services/AppleIntelligenceCoachService.swift` — generate + store tip
-- Entitlement declared in `native-ios/RandomTimer/RandomTimer.entitlements`
+- Keep the optional key in `native-ios/RandomTimer/PrivateCloudCompute.entitlements.example`. This unsigned example contains only the additional key.
+- Debug and Release sign with `RandomTimer.entitlements` and keep the shared app group. Only add the cloud key after confirming profile support and implementing the cloud backend. Update the signing check and tests at that point.
 - Post-session hook in `TimerManager.recordTrainingSessionCompleted`
 - Tip surfaced on `TimerSetupScreen` via `@AppStorage("apple_intelligence_last_tip")`
 
@@ -45,7 +46,7 @@ Implementation:
 | Signal | Meaning here |
 |--------|----------------|
 | `sbp_download_cap_tracked` | Track SBP + &lt;2M first-time downloads; never invent totals |
-| `entitlement_declared_in_repo` | `com.apple.developer.private-cloud-compute` in app entitlements |
+| `entitlement_declared_in_repo` | `com.apple.developer.private-cloud-compute` in the unsigned example |
 | `prefer_pcc_then_on_device_then_static` | Routing prefers PCC → on-device → static |
 | `zero_cloud_api_cost_under_cap` | No paid LLM SaaS for this tip path under the hard cap |
 | `no_claim_pcc_runtime_without_sdk` | Do not claim PCC runtime until SDK + entitlement evidence exists |

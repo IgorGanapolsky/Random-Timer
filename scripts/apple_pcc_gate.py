@@ -10,7 +10,7 @@ cloud API cost once the PCC entitlement is assigned.
 
 High-ROI steals for Random Timer (hard monthly budget — no paid LLM SaaS tips):
   - Prefer PCC → on-device Foundation Models → static fallback
-  - Declare com.apple.developer.private-cloud-compute in entitlements
+  - Keep the PCC declaration in an unsigned example until provisioned
   - Never claim PCC runtime before SDK exposes it
   - Never treat PostHog install proxies as App Store first-time download totals
 """
@@ -18,9 +18,11 @@ High-ROI steals for Random Timer (hard monthly budget — no paid LLM SaaS tips)
 from __future__ import annotations
 
 import json
+import plistlib
 import sys
 from pathlib import Path
 from typing import Any, Mapping
+from xml.parsers.expat import ExpatError
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
@@ -134,12 +136,12 @@ def evaluate_pcc_claim(claim: Mapping[str, object]) -> Decision:
     )
 
 
-def _entitlement_declared(repo: Path) -> bool:
-    path = repo / "native-ios" / "RandomTimer" / "RandomTimer.entitlements"
-    if not path.is_file():
-        return False
-    text = path.read_text(encoding="utf-8")
-    return ENTITLEMENT_KEY in text
+def _read_entitlements(path: Path) -> dict[str, Any] | None:
+    try:
+        values = plistlib.loads(path.read_bytes())
+    except (OSError, ValueError, plistlib.InvalidFileException, ExpatError):
+        return None
+    return values if isinstance(values, dict) else None
 
 
 def evaluate(repo: Path) -> dict[str, Any]:
@@ -184,8 +186,15 @@ def evaluate(repo: Path) -> dict[str, Any]:
         blockers.append("missing_ios:AppleIntelligenceCoach.swift")
     if not service.is_file():
         blockers.append("missing_ios:AppleIntelligenceCoachService.swift")
-    if not _entitlement_declared(repo):
-        blockers.append("missing_entitlement:com.apple.developer.private-cloud-compute")
+    app = repo / "native-ios" / "RandomTimer"
+    example = _read_entitlements(app / "PrivateCloudCompute.entitlements.example")
+    if not example or example.get(ENTITLEMENT_KEY) is not True:
+        blockers.append(f"missing_entitlement:{ENTITLEMENT_KEY}")
+    signing = _read_entitlements(app / "RandomTimer.entitlements")
+    if signing is None:
+        blockers.append("invalid_default_entitlements")
+    elif ENTITLEMENT_KEY in signing:
+        blockers.append("pcc_in_default_signing")
 
     fixture = (
         repo / "marketing" / "data" / "code_health" / "apple_pcc_discipline.json"

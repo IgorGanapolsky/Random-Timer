@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,8 +50,9 @@ def _scaffold(root: Path) -> None:
     (svc / "AppleIntelligenceCoachService.swift").write_text("//\n")
     ent = root / "native-ios" / "RandomTimer"
     ent.mkdir(parents=True, exist_ok=True)
-    (ent / "RandomTimer.entitlements").write_text(
-        f"<key>{ENTITLEMENT_KEY}</key><true/>\n"
+    (ent / "RandomTimer.entitlements").write_bytes(plistlib.dumps({}))
+    (ent / "PrivateCloudCompute.entitlements.example").write_bytes(
+        plistlib.dumps({ENTITLEMENT_KEY: True})
     )
     fixture = root / "marketing" / "data" / "code_health"
     fixture.mkdir(parents=True)
@@ -139,15 +141,35 @@ class PresenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _scaffold(root)
-            (root / "native-ios" / "RandomTimer" / "RandomTimer.entitlements").write_text(
-                "<dict/>\n"
-            )
+            app = root / "native-ios" / "RandomTimer"
+            (app / "PrivateCloudCompute.entitlements.example").unlink()
             report = evaluate(root)
             self.assertFalse(report["ready"])
             self.assertTrue(
                 any("missing_entitlement" in b for b in report["blockers"]),
                 report["blockers"],
             )
+
+    def test_unsigned_template_requires_a_true_value(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _scaffold(root)
+            app = root / "native-ios" / "RandomTimer"
+            example = app / "PrivateCloudCompute.entitlements.example"
+            for data in (plistlib.dumps({ENTITLEMENT_KEY: False}), b"invalid"):
+                example.write_bytes(data)
+                self.assertFalse(evaluate(root)["ready"])
+
+    def test_default_signing_rejects_unprovisioned_cloud_entitlement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _scaffold(root)
+            app = root / "native-ios" / "RandomTimer"
+            signing = app / "RandomTimer.entitlements"
+            signing.write_bytes(plistlib.dumps({ENTITLEMENT_KEY: True}))
+            self.assertIn("pcc_in_default_signing", evaluate(root)["blockers"])
+            signing.unlink()
+            self.assertIn("invalid_default_entitlements", evaluate(root)["blockers"])
 
 
 if __name__ == "__main__":

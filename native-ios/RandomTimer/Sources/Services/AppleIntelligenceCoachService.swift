@@ -7,12 +7,8 @@ import FoundationModels
 
 /// Generates short post-session coaching tips via Apple Foundation Models.
 ///
-/// - On-device: `SystemLanguageModel` (iOS 26+) — free, private.
-/// - Private Cloud Compute: entitlement-ready; `PrivateCloudComputeLanguageModel`
-///   ships with iOS 27 SDK (not in Xcode 26.5). Prefer PCC when the runtime
-///   reports it available; until then we stay on-device / static fallback.
-/// - Eligibility for zero-cost PCC: App Store Small Business Program +
-///   <2M first-time downloads + `com.apple.developer.private-cloud-compute`.
+/// Uses on-device inference when available and a static fallback otherwise.
+/// Cloud inference is disabled and the app does not request its signing entitlement.
 @MainActor
 final class AppleIntelligenceCoachService {
     static let shared = AppleIntelligenceCoachService()
@@ -49,7 +45,7 @@ final class AppleIntelligenceCoachService {
 
     func generateTip(context: AppleIntelligenceCoach.SessionContext) async -> AppleIntelligenceCoach.Tip {
         let onDevice = isOnDeviceModelAvailable()
-        // PCC type is not in the iOS 26.5 SDK; keep the routing hook for iOS 27+.
+        // Keep cloud routing disabled until the backend and provisioning are ready.
         let pcc = false
         let backend = AppleIntelligenceCoach.preferredBackend(
             pccRuntimeAvailable: pcc,
