@@ -562,7 +562,7 @@ final class PreviewPlaybackTests: XCTestCase {
         let service = NotificationService()
         defer { service.stopPreview() }
 
-        for sound in SoundType.allCases {
+        for sound in RandomTimer.SoundType.allCases {
             service.playPreviewSound(type: sound, volume: 1.0)
             let player = try XCTUnwrap(service.audioPlayer, "No player for \(sound.rawValue)")
             XCTAssertTrue(player.isPlaying, "\(sound.rawValue) did not start")
@@ -575,7 +575,7 @@ final class PreviewPlaybackTests: XCTestCase {
         let service = NotificationService()
         let voice = AIVoiceCalloutService.shared
 
-        for gender in [VoiceGender.male, .female] {
+        for gender in [RandomTimer.VoiceGender.male, .female] {
             service.playPreviewSound(type: .intense, volume: 1.0)
             service.stopPreview()
             voice.previewCommandCue(gender: gender)
