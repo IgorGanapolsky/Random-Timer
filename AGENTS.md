@@ -8,6 +8,14 @@ All AI replies, code comments, commit messages, and documentation use **English*
 
 Unified journey + capability catalog: [`docs/DEVELOPERS.md`](docs/DEVELOPERS.md) and [`docs/developer_capabilities.json`](docs/developer_capabilities.json). Prefer that hub over scavenging overlapping guides. Audit with `python3 scripts/developers_docs_audit.py --repo-root .`.
 
+## iPhone TestFlight Delivery (Zero-Approval, Any Agent)
+
+Any agent can push Random Timer iOS builds directly to Igor's iPhone (`iganapolsky@gmail.com`) via three automated rails — full runbook in [`docs/AGENT_TESTFLIGHT_DELIVERY.md`](docs/AGENT_TESTFLIGHT_DELIVERY.md) and skill `.claude/skills/random-timer-testflight-push/SKILL.md`:
+- **Auto on merge:** Merging/pushing `native-ios/**` or `content/pro_audio/**` to `develop` automatically runs `.github/workflows/xcode-cloud-testflight.yml` (Xcode Cloud primary + zero-approval Fastlane fallback + ASC visibility verification).
+- **PR slash command:** Comment `/testflight` or `/ship-iphone` (or apply label `ship-testflight`) on any same-repo PR.
+- **CLI from anywhere:** `gh workflow run xcode-cloud-testflight.yml --repo IgorGanapolsky/Random-Timer --ref develop -f mode=auto -f ref=<branch-or-sha>`.
+- **Daily watchdog:** `.github/workflows/testflight-health-routine.yml` runs at 8:00 AM ET daily to verify TestFlight visibility, auto-bootstrap Xcode Cloud once linked in ASC (`https://appstoreconnect.apple.com/apps/6758355312/ci/workflows`), and auto-heal missed `develop` builds.
+
 ## Pi YOLO harness (`pi-yolo`)
 
 Gated issue→PR lane (plan → approve/yolo → worktree → tests → evidence). Docs: [`docs/PI_YOLO.md`](docs/PI_YOLO.md). Terminal: `pi-yolo` / `pi-yolo doctor` / `pi-yolo guide --json`. Module: `scripts/agent_pi_yolo.py`.
