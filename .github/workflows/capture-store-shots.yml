@@ -52,6 +52,14 @@ jobs:
               timeout: 15000
           - waitForAnimationToEnd
           Y
+          cat > /tmp/pause.yaml <<'Y'
+          appId: com.igorganapolsky.randomtimer
+          ---
+          - tapOn: "Pause"
+          - extendedWaitUntil:
+              visible: "Resume"
+              timeout: 15000
+          Y
           for pair in "iphone:$PHONE" "ipad:$PAD"; do
             name=${pair%%:*}; sim=${pair#*:}
             xcrun simctl boot "$sim" || true
@@ -62,10 +70,10 @@ jobs:
             xcrun simctl privacy "$sim" grant notifications "$ID" || true
             shot() { xcrun simctl io "$sim" screenshot --type=png "$OUT/${name}_$1_raw.png"; }
             xcrun simctl launch "$sim" "$ID"; sleep 15; shot setup
-            for state in running paused; do
-              xcrun simctl terminate "$sim" "$ID" || true
-              xcrun simctl launch "$sim" "$ID" -ui-test-state "$state"; sleep 8; shot "$state"
-            done
+            xcrun simctl terminate "$sim" "$ID" || true
+            xcrun simctl launch "$sim" "$ID" -ui-test-state running; sleep 8; shot running
+            maestro test -p ios --device "$sim" /tmp/pause.yaml
+            sleep 2; shot paused
             xcrun simctl terminate "$sim" "$ID" || true
             maestro test -p ios --device "$sim" /tmp/settings.yaml
             sleep 2; shot sound
