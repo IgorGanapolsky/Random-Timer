@@ -10,6 +10,9 @@ interface TimerServiceController {
 
     fun startTimer(state: TimerState)
 
+    /** Brings a timer back after the phone restarts, while the app is in the background. */
+    fun restoreTimer(state: TimerState)
+
     fun stopTimer()
 
     fun dismissAlarm()

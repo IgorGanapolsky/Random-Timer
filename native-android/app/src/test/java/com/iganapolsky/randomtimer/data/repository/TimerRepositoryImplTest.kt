@@ -86,7 +86,7 @@ class TimerRepositoryImplTest {
 
             repo.saveActiveTimer(state)
             val restored = repo.getActiveTimer().first()
-            assertThat(restored).isEqualTo(state)
+            assertThat(restored?.state).isEqualTo(state)
         }
 
     private fun createRepository(testScope: TestScope): TimerRepositoryImpl {

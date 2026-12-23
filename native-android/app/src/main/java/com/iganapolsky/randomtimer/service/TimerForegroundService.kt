@@ -70,6 +70,8 @@ class TimerForegroundService : Service() {
 
     @Inject lateinit var packStore: ProAudioPackStore
 
+    @Inject lateinit var activeTimerRecorder: ActiveTimerRecorder
+
     private val trainingStatsService by lazy { TrainingStatsService(this) }
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -104,6 +106,7 @@ class TimerForegroundService : Service() {
                 getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             }
         createNotificationChannels()
+        serviceScope.launch { activeTimerRecorder.record(timerState) }
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -129,41 +132,8 @@ class TimerForegroundService : Service() {
                 val voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false)
                 updateVoiceSetting(voiceEnabled)
             }
-            ACTION_START -> {
-                val targetMs = intent.getLongExtra(EXTRA_TARGET_DURATION_MS, 0L)
-                val remainingMs = intent.getLongExtra(EXTRA_REMAINING_DURATION_MS, targetMs)
-                val minSeconds = intent.getIntExtra(EXTRA_MIN_SECONDS, 30)
-                val maxSeconds = intent.getIntExtra(EXTRA_MAX_SECONDS, 120)
-                val alarmDuration = intent.getIntExtra(EXTRA_ALARM_DURATION, 10)
-                val hiddenMode = intent.getBooleanExtra(EXTRA_HIDDEN_MODE, false)
-                val repeatEnabled = intent.getBooleanExtra(EXTRA_REPEAT_ENABLED, false)
-                val soundType = intent.getStringExtra(EXTRA_SOUND_TYPE) ?: "INTENSE"
-                val volume = intent.getFloatExtra(EXTRA_VOLUME, 1.0f)
-                val vibrationEnabled = intent.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true)
-                val useExtendedRange = intent.getBooleanExtra(EXTRA_USE_EXTENDED_RANGE, false)
-                val voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false)
-                val repeatRounds = intent.getIntExtra(EXTRA_REPEAT_ROUNDS, 0)
-                val roundCount = intent.getIntExtra(EXTRA_ROUND_COUNT, 1)
-
-                if (targetMs > 0) {
-                    startTimerFromExtras(
-                        targetMs = targetMs,
-                        remainingMs = remainingMs,
-                        minSeconds = minSeconds,
-                        maxSeconds = maxSeconds,
-                        alarmDuration = alarmDuration,
-                        hiddenMode = hiddenMode,
-                        repeatEnabled = repeatEnabled,
-                        soundType = soundType,
-                        volume = volume,
-                        vibrationEnabled = vibrationEnabled,
-                        useExtendedRange = useExtendedRange,
-                        voiceEnabled = voiceEnabled,
-                        repeatRounds = repeatRounds,
-                        roundCount = roundCount,
-                    )
-                }
-            }
+            ACTION_START -> timerFromExtras(intent)?.let { startTimer(it) }
+            ACTION_RESTORE -> timerFromExtras(intent)?.let { restoreTimer(it) }
             ACTION_STOP -> {
                 val stopSource =
                     if (intent.getBooleanExtra(EXTRA_APP_IN_FOREGROUND, false)) {
@@ -234,52 +204,56 @@ class TimerForegroundService : Service() {
         }
     }
 
-    private fun startTimerFromExtras(
-        targetMs: Long,
-        remainingMs: Long,
-        minSeconds: Int,
-        maxSeconds: Int,
-        alarmDuration: Int,
-        hiddenMode: Boolean,
-        repeatEnabled: Boolean,
-        soundType: String,
-        volume: Float,
-        vibrationEnabled: Boolean,
-        useExtendedRange: Boolean = false,
-        voiceEnabled: Boolean = false,
-        repeatRounds: Int = 0,
-        roundCount: Int = 1,
-    ) {
+    private fun timerFromExtras(intent: Intent): TimerState? {
+        val targetMs = intent.getLongExtra(EXTRA_TARGET_DURATION_MS, 0L)
+        if (targetMs <= 0) return null
+
         val config =
             TimerConfig(
-                minSeconds = minSeconds,
-                maxSeconds = maxSeconds,
-                alarmDuration = alarmDuration,
-                hiddenMode = hiddenMode,
-                repeatEnabled = repeatEnabled,
+                minSeconds = intent.getIntExtra(EXTRA_MIN_SECONDS, 30),
+                maxSeconds = intent.getIntExtra(EXTRA_MAX_SECONDS, 120),
+                alarmDuration = intent.getIntExtra(EXTRA_ALARM_DURATION, 10),
+                hiddenMode = intent.getBooleanExtra(EXTRA_HIDDEN_MODE, false),
+                repeatEnabled = intent.getBooleanExtra(EXTRA_REPEAT_ENABLED, false),
                 soundType =
                     try {
-                        SoundType.valueOf(soundType)
+                        SoundType.valueOf(intent.getStringExtra(EXTRA_SOUND_TYPE) ?: "INTENSE")
                     } catch (_: Exception) {
                         SoundType.INTENSE
                     },
-                volume = volume,
-                vibrationEnabled = vibrationEnabled,
-                useExtendedRange = useExtendedRange,
-                voiceEnabled = voiceEnabled,
-                repeatRounds = repeatRounds,
+                volume = intent.getFloatExtra(EXTRA_VOLUME, 1.0f),
+                vibrationEnabled = intent.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true),
+                useExtendedRange = intent.getBooleanExtra(EXTRA_USE_EXTENDED_RANGE, false),
+                voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false),
+                repeatRounds = intent.getIntExtra(EXTRA_REPEAT_ROUNDS, 0),
             )
 
-        val initialState =
-            TimerState(
-                config = config,
-                targetDuration = targetMs.milliseconds,
-                remainingDuration = remainingMs.milliseconds,
-                status = TimerStatus.RUNNING,
-                roundCount = roundCount,
-            )
+        return TimerState(
+            config = config,
+            targetDuration = targetMs.milliseconds,
+            remainingDuration = intent.getLongExtra(EXTRA_REMAINING_DURATION_MS, targetMs).milliseconds,
+            status = if (intent.getBooleanExtra(EXTRA_PAUSED, false)) TimerStatus.PAUSED else TimerStatus.RUNNING,
+            roundCount = intent.getIntExtra(EXTRA_ROUND_COUNT, 1),
+        )
+    }
 
-        startTimer(initialState)
+    private fun restoreTimer(restored: TimerState) {
+        // The app may have been opened, and even used, before the restart broadcast arrived.
+        val current = _timerState.value
+
+        // Android stops the app if a service started from the background doesn't do this,
+        // even when the notification is then hidden because the app is open.
+        startForeground(NOTIFICATION_ID, createTimerNotification(current ?: restored))
+        isForegroundNotificationActive = true
+
+        when {
+            current != null -> updateNotification(current)
+            restored.status == TimerStatus.PAUSED -> {
+                _timerState.value = restored
+                updateNotification(restored)
+            }
+            else -> startTimer(restored)
+        }
     }
 
     private fun startTimer(initialState: TimerState) {
@@ -1196,6 +1170,7 @@ class TimerForegroundService : Service() {
 
     companion object {
         const val ACTION_START = "com.iganapolsky.randomtimer.START"
+        const val ACTION_RESTORE = "com.iganapolsky.randomtimer.RESTORE"
         const val ACTION_STOP = "com.iganapolsky.randomtimer.STOP"
         const val ACTION_PAUSE = "com.iganapolsky.randomtimer.PAUSE"
         const val ACTION_RESUME = "com.iganapolsky.randomtimer.RESUME"
@@ -1221,6 +1196,7 @@ class TimerForegroundService : Service() {
         const val EXTRA_VOICE_ENABLED = "voice_enabled"
         const val EXTRA_REPEAT_ROUNDS = "repeat_rounds"
         const val EXTRA_ROUND_COUNT = "round_count"
+        const val EXTRA_PAUSED = "paused"
         const val EXTRA_FROM_ALARM_NOTIFICATION = "from_alarm_notification"
         const val EXTRA_FROM_ALARM_STOP_ACTION = "from_alarm_stop_action"
 
