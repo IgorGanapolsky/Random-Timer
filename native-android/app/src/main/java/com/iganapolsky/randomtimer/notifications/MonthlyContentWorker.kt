@@ -15,7 +15,9 @@ import androidx.work.WorkerParameters
 import com.iganapolsky.randomtimer.MainActivity
 import com.iganapolsky.randomtimer.R
 import com.iganapolsky.randomtimer.billing.ProEntitlementSnapshot
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class MonthlyContentWorker @JvmOverloads constructor(
@@ -37,9 +39,18 @@ class MonthlyContentWorker @JvmOverloads constructor(
         }
 
         val releaseMonth = releaseMonthProvider() ?: return Result.success()
-        showMonthlyNotification(releaseMonth)
+        // The hosted pack can be months old. Only one from this month is new.
+        if (releaseMonth.trim() == monthOf(calendar)) {
+            showMonthlyNotification(releaseMonth)
+        }
         return Result.success()
     }
+
+    /** The calendar's month as `yyyy-MM`, in the Gregorian years that the manifest uses. */
+    private fun monthOf(calendar: Calendar): String =
+        SimpleDateFormat("yyyy-MM", Locale.US)
+            .apply { timeZone = calendar.timeZone }
+            .format(calendar.time)
 
     private fun showMonthlyNotification(releaseMonth: String) {
         val copy = ProMonthlyContentMessaging.notificationCopy(releaseMonth)
