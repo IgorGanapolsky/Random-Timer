@@ -16,7 +16,7 @@
     "verify:strict": "npm run lint:generated && npm run test:local:strict"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
-    "typescript": "^7.0.2"
+    "@playwright/test": "^1.66.1",
+    "typescript": "^7.1.2"
   }
 }
