@@ -266,6 +266,7 @@ data class TimerState(
             status = TimerStatus.RUNNING,
             alarmTimeRemaining = Duration.ZERO,
             startedAt = nowMillis,
+            isAlarmSilenced = false,
         )
 }
 
