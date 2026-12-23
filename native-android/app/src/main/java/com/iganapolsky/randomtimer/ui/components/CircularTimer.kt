@@ -215,7 +215,7 @@ fun CircularTimer(
             Text(
                 text = "Complete!",
                 style = MaterialTheme.typography.headlineMedium,
-                color = TimerColors.TimerComplete.copy(alpha = pulseAlpha),
+                color = TimerColors.AccentText.copy(alpha = pulseAlpha),
                 textAlign = TextAlign.Center,
             )
         } else if (rangeText.isNotEmpty()) {
