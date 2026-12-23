@@ -38,7 +38,7 @@ class TimerServiceRunningNotificationTest {
         val notification = runningNotification()
 
         assertThat(notification.extras.getString(Notification.EXTRA_TITLE)).isEqualTo("Timer Running")
-        assertThat(notification.extras.getString(Notification.EXTRA_TEXT)).isEqualTo("Goes off between 2m - 9m")
+        assertThat(notification.extras.getString(Notification.EXTRA_TEXT)).isEqualTo("Goes off between 2m - 4m")
         assertThat(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)).isFalse()
         assertThat(notification.extras.getBoolean(Notification.EXTRA_SHOW_WHEN)).isFalse()
     }
@@ -46,9 +46,9 @@ class TimerServiceRunningNotificationTest {
     private fun runningNotification(): Notification {
         TimerServiceControllerImpl(app).restoreTimer(
             TimerState(
-                config = TimerConfig.DEFAULT.copy(minSeconds = 120, maxSeconds = 540),
-                targetDuration = 5.minutes,
-                remainingDuration = 5.minutes,
+                config = TimerConfig.DEFAULT.copy(minSeconds = 120, maxSeconds = 240),
+                targetDuration = 3.minutes,
+                remainingDuration = 3.minutes,
                 status = TimerStatus.RUNNING,
             ),
         )
