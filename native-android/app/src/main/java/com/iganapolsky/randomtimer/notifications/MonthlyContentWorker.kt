@@ -18,7 +18,7 @@ import com.iganapolsky.randomtimer.billing.ProEntitlementSnapshot
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-class MonthlyContentWorker(
+class MonthlyContentWorker @JvmOverloads constructor(
     context: Context,
     params: WorkerParameters,
     private val calendarProvider: () -> Calendar = { Calendar.getInstance() },
