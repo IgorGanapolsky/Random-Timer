@@ -34,6 +34,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
     private static let log = Logger(subsystem: "com.iganapolsky.randomtimer", category: "billing")
 
     private let restoreLookup = PurchaseRestoreLookup()
+    private var latestReadID = 0
     private var transactionListener: Task<Void, Never>?
     private let launchOverrideEntitlementLevel: EntitlementLevel?
 
@@ -179,6 +180,8 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
             return .alreadyUnlocked
         }
 
+        latestReadID += 1
+        let readID = latestReadID
         var highestLevel: EntitlementLevel = .none
 
         for await result in Transaction.currentEntitlements {
@@ -192,8 +195,8 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
             }
         }
 
-        // An abandoned read may be cut short, so it must not downgrade a paying user.
-        guard !Task.isCancelled else { return .timedOut }
+        // A slow read that a newer one replaced may still unlock Pro, but must not downgrade it.
+        guard readID == latestReadID || !isPro else { return .alreadyUnlocked }
 
         let wasPro = isPro
         guard !debugOverrideActive else { return wasPro ? .alreadyUnlocked : .notFound }
@@ -332,13 +335,16 @@ enum ProRestoreResult: String {
 final class PurchaseRestoreLookup {
     private var active: Task<ProRestoreResult, Never>?
     private var activeID = 0
+    private var pendingIDs: Set<Int> = []
 
     func start(_ operation: @escaping @MainActor () async -> ProRestoreResult) -> Task<ProRestoreResult, Never> {
         if let active { return active }
         activeID += 1
         let id = activeID
+        pendingIDs.insert(id)
         let lookup = Task {
             let result = await operation()
+            self.pendingIDs.remove(id)
             self.clear(id)
             return result
         }
@@ -347,7 +353,7 @@ final class PurchaseRestoreLookup {
     }
 
     /// Waits for the shared check, but never longer than `timeout`.
-    /// On timeout the stuck check is dropped, so the next tap asks StoreKit again.
+    /// On timeout the next tap asks StoreKit again. The slow check keeps running, so a late answer still unlocks Pro.
     func result(
         within timeout: Duration,
         _ operation: @escaping @MainActor () async -> ProRestoreResult
@@ -358,8 +364,8 @@ final class PurchaseRestoreLookup {
             let answer = FirstRestoreAnswer(continuation)
             let timer = Task {
                 try? await Task.sleep(for: timeout)
-                guard !Task.isCancelled else { return }
-                lookup.cancel()
+                // A finished check always reports its own result, even if the deadline passes right after.
+                guard !Task.isCancelled, self.pendingIDs.contains(id) else { return }
                 self.clear(id)
                 answer.send(.timedOut)
             }

@@ -572,6 +572,8 @@ final class PreviewPlaybackTests: XCTestCase {
         defer { voice.resetSession() }
 
         for gender in [RandomTimer.VoiceGender.male, .female] {
+            // Drop the last player, so a voice that never starts can't pass on the other one's audio.
+            voice.resetSession()
             service.playPreviewSound(type: .intense, volume: 1.0)
             service.stopPreview()
             voice.previewCommandCue(gender: gender)

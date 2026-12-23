@@ -149,20 +149,19 @@ final class TimerConfigProClampingTests: XCTestCase {
     @MainActor
     func testRestoreGivesUpOnAStuckLookupAndTheNextTapStartsFresh() async {
         let lookup = PurchaseRestoreLookup()
-        let stuck: @MainActor () async -> ProRestoreResult = {
-            // Ignores cancellation, like a StoreKit read that never answers in time.
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { continuation.resume() }
-            }
-            return .notFound
-        }
-        _ = lookup.start(stuck)
+        let slowRead = SlowRead()
+        let launch = lookup.start { await slowRead.run() }
 
-        let first = await lookup.result(within: .milliseconds(100), stuck)
+        let first = await lookup.result(within: .milliseconds(100)) { .notFound }
         XCTAssertEqual(first, .timedOut)
+        XCTAssertFalse(slowRead.finished, "The timeout must not wait for the slow read")
 
         let second = await lookup.result(within: .seconds(10)) { .restored }
         XCTAssertEqual(second, .restored)
+
+        // The slow read was not cancelled, so a late StoreKit answer can still unlock Pro.
+        let lateResult = await launch.value
+        XCTAssertEqual(lateResult, .restored)
     }
 
     func testUiTestProLaunchArgumentOverridesEntitlementToBase() {
@@ -376,5 +375,19 @@ final class TimerConfigProClampingTests: XCTestCase {
 
         XCTAssertEqual(clamped.minSeconds, RandomTimer.TimerConfig.maxSecondsFree)
         XCTAssertEqual(clamped.maxSeconds, RandomTimer.TimerConfig.maxSecondsFree)
+    }
+}
+
+/// Answers after 3 seconds and ignores cancellation, like a StoreKit read that hangs.
+@MainActor
+private final class SlowRead {
+    private(set) var finished = false
+
+    func run() async -> ProRestoreResult {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { continuation.resume() }
+        }
+        finished = true
+        return Task.isCancelled ? .timedOut : .restored
     }
 }
