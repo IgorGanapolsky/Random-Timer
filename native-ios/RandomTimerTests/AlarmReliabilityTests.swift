@@ -1,0 +1,256 @@
+import XCTest
+import Foundation
+@testable import RandomTimer
+
+/// Alarms must fire inside the chosen range and must not be lost, or fire early,
+/// when the app spends time in the background.
+@MainActor
+final class AlarmReliabilityTests: XCTestCase {
+
+    /// Wall-clock slack for a slow CI runner.
+    private let tolerance: TimeInterval = 2
+
+    // MARK: - Inside the chosen range
+
+    func testEveryStartedTimerSchedulesItsAlarmInsideTheChosenRange() async {
+        let (manager, notifications) = makeManager()
+        manager.updateConfig(makeConfig(minSeconds: 5, maxSeconds: 30))
+
+        for _ in 0..<200 {
+            await manager.startTimer()
+
+            guard let state = manager.timerState, let alarmDate = notifications.scheduledAlarmDates.last else {
+                return XCTFail("startTimer must create a timer and schedule its alarm")
+            }
+            XCTAssertGreaterThanOrEqual(state.targetDuration, 5)
+            XCTAssertLessThanOrEqual(state.targetDuration, 30)
+            XCTAssertEqual(
+                alarmDate.timeIntervalSince(state.startedAt),
+                state.targetDuration,
+                accuracy: 0.001,
+                "the system alarm must be set for the same moment as the timer"
+            )
+        }
+
+        XCTAssertEqual(notifications.scheduledAlarmDates.count, 200)
+        await manager.cancelTimer()
+    }
+
+    // MARK: - Background and return
+
+    func testBackgroundingARunningTimerKeepsItsScheduledAlarm() async {
+        let (manager, notifications) = makeManager()
+        manager._setTimerStateForTesting(makeState(target: 60, startedSecondsAgo: 10, remaining: 50))
+
+        manager.handleBackground()
+
+        XCTAssertEqual(notifications.cancelPendingCount, 0)
+        XCTAssertEqual(manager.timerState?.status, .running)
+    }
+
+    func testReturningBeforeTheAlarmUsesTheClockForTimeLeft() async {
+        let (manager, notifications) = makeManager()
+        // Ticks stop in the background, so the stored remaining time is stale.
+        manager._setTimerStateForTesting(makeState(target: 60, startedSecondsAgo: 40, remaining: 55))
+
+        manager.handleBackground()
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .running)
+        XCTAssertEqual(manager.timerState?.remainingDuration ?? -1, 20, accuracy: tolerance)
+        XCTAssertEqual(notifications.playAlarmCount, 0)
+        await manager.cancelTimer()
+    }
+
+    func testReturningDuringTheAlarmStillSoundsIt() async {
+        let (manager, notifications) = makeManager()
+        // Due 5 seconds ago, with a 30 second alarm.
+        manager._setTimerStateForTesting(
+            makeState(config: makeConfig(alarmDuration: 30), target: 10, startedSecondsAgo: 15, remaining: 8)
+        )
+
+        manager.handleBackground()
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .alarm)
+        XCTAssertEqual(manager.timerState?.alarmTimeRemaining ?? -1, 25, accuracy: tolerance)
+        XCTAssertEqual(notifications.playAlarmCount, 1)
+        await manager.cancelTimer()
+    }
+
+    func testReturningAfterTheAlarmEndedCompletesWithoutReplayingIt() async {
+        let (manager, notifications) = makeManager()
+        manager._setTimerStateForTesting(makeState(target: 10, startedSecondsAgo: 120, remaining: 8))
+
+        manager.handleBackground()
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .complete)
+        XCTAssertEqual(notifications.playAlarmCount, 0)
+    }
+
+    // MARK: - Pause
+
+    func testPausedTimeDoesNotMakeTheAlarmFireEarly() async {
+        let (manager, notifications) = makeManager()
+        // 10 seconds ran, then a long pause: 50 of 60 seconds are still to go.
+        manager._setTimerStateForTesting(
+            makeState(target: 60, startedSecondsAgo: 300, remaining: 50, status: .paused)
+        )
+
+        manager.resumeTimer()
+        manager.handleBackground()
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .running)
+        XCTAssertEqual(manager.timerState?.remainingDuration ?? -1, 50, accuracy: tolerance)
+        XCTAssertEqual(manager.timerState?.targetDuration, 60)
+        XCTAssertEqual(notifications.playAlarmCount, 0)
+        await manager.cancelTimer()
+    }
+
+    // MARK: - Loop limit
+
+    func testLoopStopsAtItsRoundLimitWhenTheLastRoundEndsInTheBackground() async {
+        let (manager, _) = makeManager()
+        let config = makeConfig(repeatEnabled: true, repeatRounds: 2)
+        manager.updateConfig(config)
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 10, startedSecondsAgo: 120, remaining: 8, roundCount: 2)
+        )
+
+        manager.handleBackground()
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .complete)
+        XCTAssertEqual(manager.timerState?.roundCount, 2)
+        await manager.cancelTimer()
+    }
+
+    func testLoopStartsItsNextRoundWhenARoundEndsInTheBackground() async {
+        let (manager, notifications) = makeManager()
+        let config = makeConfig(repeatEnabled: true, repeatRounds: 3)
+        manager.updateConfig(config)
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 10, startedSecondsAgo: 120, remaining: 8, roundCount: 2)
+        )
+
+        manager.handleBackground()
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .running)
+        XCTAssertEqual(manager.timerState?.roundCount, 3)
+        XCTAssertEqual(notifications.scheduledAlarmDates.count, 1)
+        await manager.cancelTimer()
+    }
+
+    // MARK: - Helpers
+
+    private func makeManager() -> (TimerManager, FakeNotifications) {
+        let notifications = FakeNotifications()
+        let manager = TimerManager(
+            storageService: EmptyStorage(),
+            notificationService: notifications,
+            liveActivityService: NoLiveActivity(),
+            backgroundVoiceKeepAliveService: NoKeepAlive()
+        )
+        return (manager, notifications)
+    }
+
+    private func makeConfig(
+        minSeconds: Int = 5,
+        maxSeconds: Int = 60,
+        alarmDuration: Int = 10,
+        repeatEnabled: Bool = false,
+        repeatRounds: Int = 0
+    ) -> RandomTimer.TimerConfig {
+        RandomTimer.TimerConfig(
+            minSeconds: minSeconds,
+            maxSeconds: maxSeconds,
+            alarmDuration: alarmDuration,
+            repeatEnabled: repeatEnabled,
+            repeatRounds: repeatRounds
+        )
+    }
+
+    private func makeState(
+        config: RandomTimer.TimerConfig? = nil,
+        target: TimeInterval,
+        startedSecondsAgo: TimeInterval,
+        remaining: TimeInterval,
+        status: RandomTimer.TimerStatus = .running,
+        roundCount: Int = 1
+    ) -> RandomTimer.TimerState {
+        RandomTimer.TimerState(
+            config: config ?? makeConfig(),
+            targetDuration: target,
+            startedAt: Date().addingTimeInterval(-startedSecondsAgo),
+            remainingDuration: remaining,
+            status: status,
+            roundCount: roundCount
+        )
+    }
+}
+
+// MARK: - Fakes
+
+@MainActor
+private final class FakeNotifications: TimerNotificationHandling {
+    private(set) var scheduledAlarmDates: [Date] = []
+    private(set) var cancelPendingCount = 0
+    private(set) var playAlarmCount = 0
+    let didTapAlarmNotification = false
+
+    func scheduleAlarmNotification(at date: Date, soundType: RandomTimer.SoundType) async {
+        scheduledAlarmDates.append(date)
+    }
+    func cancelPendingNotifications() async { cancelPendingCount += 1 }
+    func playAlarmSound(type: RandomTimer.SoundType, volume: Float) { playAlarmCount += 1 }
+
+    func requestNotificationPermission() async {}
+    func scheduleVoiceCalloutNotifications(
+        totalDurationSeconds: Int,
+        elapsedSeconds: Int,
+        gender: RandomTimer.VoiceGender
+    ) async {}
+    func cancelVoiceCalloutNotifications() {}
+    func stopAlarmSound() {}
+    func silenceAlarm() {}
+    func startVibration() {}
+    func stopVibration() {}
+    func playPreviewSound(type: RandomTimer.SoundType, volume: Float) {}
+    func updatePreviewVolume(_ volume: Float) {}
+    func previewVolume(type: RandomTimer.SoundType, volume: Float) {}
+    func stopPreview() {}
+    func clearNotificationTapFlag() {}
+    func scheduleReengagementReminder() {}
+    func cancelReengagementReminders() {}
+    func scheduleMonthlyContentReminder(releaseMonth: String) {}
+    func cancelMonthlyContentReminder() {}
+}
+
+private struct EmptyStorage: TimerStorage {
+    func saveConfig(_ config: RandomTimer.TimerConfig) async {}
+    func loadConfig() async -> RandomTimer.TimerConfig? { nil }
+    func saveTimerState(_ state: RandomTimer.TimerState) async {}
+    func loadTimerState() async -> RandomTimer.TimerState? { nil }
+    func clearTimerState() async {}
+    func loadConfigSync() -> RandomTimer.TimerConfig? { nil }
+    func loadTimerStateSync() -> RandomTimer.TimerState? { nil }
+    func clearTimerStateSync() {}
+}
+
+@MainActor
+private struct NoLiveActivity: TimerLiveActivityHandling {
+    func start(state: RandomTimer.TimerState) async {}
+    func update(state: RandomTimer.TimerState) async {}
+    func end() async {}
+    func endAll() async {}
+}
+
+@MainActor
+private struct NoKeepAlive: BackgroundVoiceKeepAliveHandling {
+    let isActive = false
+    func start() {}
+    func stop() {}
+}

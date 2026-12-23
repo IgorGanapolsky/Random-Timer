@@ -578,7 +578,7 @@ public enum TimerStatus: String, Codable, Sendable {
 public struct TimerState: Codable, Sendable, Equatable {
     public var config: TimerConfig
     public let targetDuration: TimeInterval
-    public let startedAt: Date
+    public var startedAt: Date
     public var remainingDuration: TimeInterval
     public var status: TimerStatus
     public var alarmTimeRemaining: TimeInterval
