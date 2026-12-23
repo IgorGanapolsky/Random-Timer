@@ -35,12 +35,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -49,11 +54,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -69,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -96,11 +99,15 @@ import com.iganapolsky.randomtimer.domain.model.activationLegacyRangePresetIfEli
 import com.iganapolsky.randomtimer.domain.model.sanitizedStoredRange
 import com.iganapolsky.randomtimer.domain.model.toggleExtendedRange
 import com.iganapolsky.randomtimer.ui.components.GlassCard
+import com.iganapolsky.randomtimer.ui.components.IconLabel
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
+import com.iganapolsky.randomtimer.ui.components.ProLockChip
+import com.iganapolsky.randomtimer.ui.components.TacticalSlider
+import com.iganapolsky.randomtimer.ui.components.tacticalSwitchColors
 import com.iganapolsky.randomtimer.ui.theme.RandomTimerTheme
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withTimeoutOrNull
 
 private data class SetupSpacingValues(
     val outerHorizontal: Dp,
@@ -360,7 +367,7 @@ fun TimerSetupScreen(
                             Text(
                                 text = "\uD83D\uDD25 $currentStreak day streak",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TimerColors.AccentPrimary,
+                                color = TimerColors.AccentText,
                             )
                         }
                     }
@@ -371,9 +378,10 @@ fun TimerSetupScreen(
                     GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "\u23F1\uFE0F Timer Range",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                IconLabel(
+                                    text = "Timer Range",
+                                    icon = Icons.Outlined.Timer,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TimerColors.TextPrimary,
                                 )
@@ -382,7 +390,7 @@ fun TimerSetupScreen(
                                     Text(
                                         text = "PRO: 1H \uD83D\uDD12",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = TimerColors.AccentPrimary,
+                                        color = TimerColors.AccentText,
                                         modifier =
                                             Modifier.combinedClickable(
                                                 interactionSource = remember { MutableInteractionSource() },
@@ -429,7 +437,7 @@ fun TimerSetupScreen(
                                                 containerColor = TimerColors.GlassBackground,
                                                 selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.3f),
                                                 labelColor = TimerColors.TextSecondary,
-                                                selectedLabelColor = TimerColors.AccentPrimary,
+                                                selectedLabelColor = TimerColors.AccentText,
                                             ),
                                         border =
                                             FilterChipDefaults.filterChipBorder(
@@ -491,9 +499,10 @@ fun TimerSetupScreen(
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
                         Column {
-                            Text(
-                                text = "\uD83D\uDD14 Alarm Sound",
-                                style = MaterialTheme.typography.bodyMedium,
+                            IconLabel(
+                                text = "Alarm Sound",
+                                icon = Icons.Filled.Notifications,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TimerColors.TextPrimary,
                             )
@@ -520,7 +529,7 @@ fun TimerSetupScreen(
                                                     if (config.alarmDuration ==
                                                         duration
                                                     ) {
-                                                        TimerColors.AccentPrimary
+                                                        TimerColors.AccentText
                                                     } else {
                                                         TimerColors.TextSecondary
                                                     },
@@ -560,9 +569,10 @@ fun TimerSetupScreen(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        Text(
-                                            text = "\uD83D\uDCE2 Voice Callouts",
-                                            style = MaterialTheme.typography.labelMedium,
+                                        IconLabel(
+                                            text = "Voice Callouts",
+                                            icon = Icons.Filled.GraphicEq,
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
                                         )
@@ -579,11 +589,7 @@ fun TimerSetupScreen(
                                         Switch(
                                             checked = config.voiceEnabled,
                                             onCheckedChange = { updateConfig(voiceEnabled = it) },
-                                            colors =
-                                                SwitchDefaults.colors(
-                                                    checkedThumbColor = TimerColors.AccentPrimary,
-                                                    checkedTrackColor = TimerColors.AccentPrimary.copy(alpha = 0.5f),
-                                                ),
+                                            colors = tacticalSwitchColors(),
                                         )
                                     } else {
                                         Row(
@@ -602,34 +608,15 @@ fun TimerSetupScreen(
                                                     text = "PREVIEW",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = TimerColors.AccentPrimary,
+                                                    color = TimerColors.AccentText,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                                 )
                                             }
-                                            Surface(
+                                            ProLockChip(
                                                 onClick = {
                                                     onUpgradeTap("voice_callouts")
                                                 },
-                                                shape = RoundedCornerShape(4.dp),
-                                                color = TimerColors.AccentPrimary.copy(alpha = 0.1f),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Text(
-                                                        text = "PRO ",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = TimerColors.AccentPrimary,
-                                                    )
-                                                    Text(
-                                                        text = "\uD83D\uDD12",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = TimerColors.AccentPrimary,
-                                                    )
-                                                }
-                                            }
+                                            )
                                         }
                                     }
                                 }
@@ -664,7 +651,7 @@ fun TimerSetupScreen(
                                                 colors =
                                                     FilterChipDefaults.filterChipColors(
                                                         selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.2f),
-                                                        selectedLabelColor = TimerColors.AccentPrimary,
+                                                        selectedLabelColor = TimerColors.AccentText,
                                                     ),
                                                 border =
                                                     FilterChipDefaults.filterChipBorder(
@@ -686,7 +673,8 @@ fun TimerSetupScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 SoundTypeButton(
-                                    label = "\uD83D\uDD25 Fire Alarm",
+                                    label = "Fire Alarm",
+                                    icon = Icons.Filled.LocalFireDepartment,
                                     selected = config.soundType == SoundType.INTENSE,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -696,7 +684,8 @@ fun TimerSetupScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 SoundTypeButton(
-                                    label = "\uD83D\uDCA7 Gentle",
+                                    label = "Gentle",
+                                    icon = Icons.Filled.WaterDrop,
                                     selected = config.soundType == SoundType.GENTLE,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -728,8 +717,8 @@ fun TimerSetupScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "\uD83D\uDCF3 Vibration",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "Vibration",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = TimerColors.TextSecondary,
                                 )
                                 Switch(
@@ -740,13 +729,7 @@ fun TimerSetupScreen(
                                             config.copy(vibrationEnabled = newValue),
                                         )
                                     },
-                                    colors =
-                                        SwitchDefaults.colors(
-                                            checkedThumbColor = TimerColors.AccentPrimary,
-                                            checkedTrackColor = TimerColors.AccentPrimary.copy(alpha = 0.5f),
-                                            uncheckedThumbColor = TimerColors.TextMuted,
-                                            uncheckedTrackColor = TimerColors.SliderTrack,
-                                        ),
+                                    colors = tacticalSwitchColors(),
                                 )
                             }
                         }
@@ -762,20 +745,17 @@ fun TimerSetupScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                LabelWithIcon(
+                                IconLabel(
                                     text = "Repeat Loop",
-                                    icon = androidx.compose.material.icons.Icons.Filled.Refresh,
-                                    color = TimerColors.TextPrimary,
+                                    icon = Icons.Filled.Repeat,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
 
                                 Switch(
                                     checked = config.repeatEnabled,
                                     onCheckedChange = { updateConfig(repeatEnabled = it) },
-                                    colors =
-                                        SwitchDefaults.colors(
-                                            checkedThumbColor = TimerColors.AccentPrimary,
-                                            checkedTrackColor = TimerColors.AccentPrimary.copy(alpha = 0.5f),
-                                        ),
+                                    colors = tacticalSwitchColors(),
                                 )
                             }
 
@@ -800,7 +780,7 @@ fun TimerSetupScreen(
                                                     repeatRounds = config.repeatRounds,
                                                 ),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = TimerColors.AccentPrimary,
+                                            color = TimerColors.AccentText,
                                         )
                                     }
 
@@ -838,30 +818,11 @@ fun TimerSetupScreen(
                                             )
                                         }
                                     } else {
-                                        Surface(
+                                        ProLockChip(
                                             onClick = {
                                                 onUpgradeTap("repeat_loop")
                                             },
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = TimerColors.AccentPrimary.copy(alpha = 0.1f),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Text(
-                                                    text = "PRO ",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = TimerColors.AccentPrimary,
-                                                )
-                                                Text(
-                                                    text = "\uD83D\uDD12",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = TimerColors.AccentPrimary,
-                                                )
-                                            }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -906,33 +867,14 @@ fun TimerSetupScreen(
                             )
 
                             if (!isPro) {
-                                Surface(
+                                ProLockChip(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onUpgradeTap("pro_sounds")
                                     },
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = TimerColors.AccentPrimary.copy(alpha = 0.1f),
                                     modifier =
                                         Modifier.semantics { contentDescription = "Unlock Sound Arsenal" },
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = "PRO ",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TimerColors.AccentPrimary,
-                                        )
-                                        Text(
-                                            text = "\uD83D\uDD12",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TimerColors.AccentPrimary,
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
 
@@ -947,7 +889,7 @@ fun TimerSetupScreen(
                         Text(
                             text = actionLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.AccentPrimary,
+                            color = TimerColors.AccentText,
                             fontWeight = FontWeight.Bold,
                             modifier =
                                 Modifier.clickable {
@@ -1064,9 +1006,10 @@ private fun SoundArsenalCard(
         padding = padding,
     ) {
         Column {
-            Text(
-                text = "\uD83C\uDFA7 Sound Arsenal",
-                style = MaterialTheme.typography.bodyMedium,
+            IconLabel(
+                text = "Sound Arsenal",
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (canEquipProSounds) TimerColors.TextPrimary else TimerColors.TextMuted,
             )
@@ -1121,7 +1064,7 @@ private fun SoundArsenalCard(
                             text = SOUND_ARSENAL_REWARDED_AD_CTA,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = TimerColors.AccentPrimary,
+                            color = TimerColors.AccentText,
                             textAlign = TextAlign.Center,
                             modifier =
                                 Modifier
@@ -1201,7 +1144,7 @@ private fun TimeRangeSliders(
                     width = nudgeSize,
                     height = nudgeSize,
                 )
-                Slider(
+                TacticalSlider(
                     value = minValue.toFloat(),
                     onValueChange = { raw ->
                         val snapped = snapToStep(raw, coarseNudgeStep, minFloorSeconds, maxSliderRangeInt - minGapSeconds)
@@ -1215,12 +1158,6 @@ private fun TimeRangeSliders(
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "Minimum time slider"
                             },
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = if (enabled) TimerColors.AccentPrimary else TimerColors.TextMuted,
-                            activeTrackColor = if (enabled) TimerColors.AccentPrimary else TimerColors.TextMuted.copy(alpha = 0.5f),
-                            inactiveTrackColor = TimerColors.SliderTrack,
-                        ),
                 )
                 NudgeButton(
                     label = "+",
@@ -1252,7 +1189,7 @@ private fun TimeRangeSliders(
                     width = nudgeSize,
                     height = nudgeSize,
                 )
-                Slider(
+                TacticalSlider(
                     value = maxValue.toFloat(),
                     onValueChange = { raw ->
                         val snapped = snapToStep(raw, coarseNudgeStep, minGapSeconds, maxSliderRangeInt)
@@ -1266,12 +1203,6 @@ private fun TimeRangeSliders(
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "Maximum time slider"
                             },
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = if (enabled) TimerColors.AccentPrimary else TimerColors.TextMuted,
-                            activeTrackColor = if (enabled) TimerColors.AccentPrimary else TimerColors.TextMuted.copy(alpha = 0.5f),
-                            inactiveTrackColor = TimerColors.SliderTrack,
-                        ),
                 )
                 NudgeButton(
                     label = "+",
@@ -1308,11 +1239,11 @@ private fun NudgeButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        color = if (enabled) TimerColors.GlassBackground.copy(alpha = 0.3f) else TimerColors.BackgroundDark,
+        color = if (enabled) TimerColors.AccentPrimary.copy(alpha = 0.12f) else TimerColors.GlassBackground,
         border =
             BorderStroke(
-                0.5.dp,
-                if (enabled) TimerColors.GlassBorder.copy(alpha = 0.4f) else TimerColors.GlassBorder.copy(alpha = 0.2f),
+                1.dp,
+                if (enabled) TimerColors.AccentPrimary.copy(alpha = 0.6f) else TimerColors.GlassBorder,
             ),
         modifier = modifier.size(width),
     ) {
@@ -1324,7 +1255,7 @@ private fun NudgeButton(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (enabled) TimerColors.AccentPrimary else TimerColors.TextMuted,
+                color = if (enabled) TimerColors.AccentText else TimerColors.TextMuted,
                 textAlign = TextAlign.Center,
             )
         }
@@ -1346,6 +1277,7 @@ private fun SoundTypeButton(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -1387,17 +1319,25 @@ private fun SoundTypeButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "✓",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = TimerColors.AccentPrimary.copy(alpha = if (selected) 1f else 0f),
-                modifier = Modifier.width(18.dp),
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = TimerColors.AccentText.copy(alpha = if (selected) 1f else 0f),
+                modifier = Modifier.size(18.dp),
             )
+            val contentColor = if (selected) TimerColors.AccentText else TimerColors.TextPrimary
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) TimerColors.AccentPrimary else TimerColors.TextPrimary,
+                color = contentColor,
             )
         }
     }
@@ -1414,9 +1354,10 @@ private fun VolumeSlider(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "\uD83D\uDD0A Volume",
-                style = MaterialTheme.typography.labelMedium,
+            IconLabel(
+                text = "Volume",
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = TimerColors.TextSecondary,
             )
             Text(
@@ -1436,17 +1377,11 @@ private fun VolumeSlider(
                 width = 32.dp,
                 height = 32.dp,
             )
-            Slider(
+            TacticalSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 modifier = Modifier.weight(1f),
-                colors =
-                    SliderDefaults.colors(
-                        thumbColor = TimerColors.AccentPrimary,
-                        activeTrackColor = TimerColors.AccentPrimary,
-                        inactiveTrackColor = TimerColors.SliderTrack,
-                    ),
             )
             NudgeButton(
                 label = "+",
@@ -1456,29 +1391,6 @@ private fun VolumeSlider(
                 height = 32.dp,
             )
         }
-    }
-}
-
-@Composable
-private fun LabelWithIcon(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: androidx.compose.ui.graphics.Color = TimerColors.TextPrimary,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-        )
     }
 }
 

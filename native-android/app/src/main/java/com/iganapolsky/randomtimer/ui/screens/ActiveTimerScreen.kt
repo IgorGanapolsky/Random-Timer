@@ -30,6 +30,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -57,9 +62,9 @@ import com.iganapolsky.randomtimer.ui.components.PrimaryButton
 import com.iganapolsky.randomtimer.ui.components.SecondaryButton
 import com.iganapolsky.randomtimer.ui.theme.RandomTimerTheme
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
-import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 @Composable
 fun ActiveTimerScreen(
@@ -218,7 +223,7 @@ fun ActiveTimerScreen(
                     Text(
                         text = "Timer restarted",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TimerColors.AccentPrimary,
+                        color = TimerColors.AccentText,
                         textAlign = TextAlign.Center,
                     )
                 } else if (isComplete) {
@@ -352,7 +357,7 @@ private fun LoopBadge(
     modifier: Modifier = Modifier,
 ) {
     ToggleBadge(
-        icon = "🔁",
+        icon = Icons.Filled.Repeat,
         text = loopBadgeText(enabled = enabled, repeatRounds = repeatRounds, roundCount = roundCount),
         enabled = enabled,
         onClick = onClick,
@@ -370,7 +375,7 @@ private fun VoiceBadge(
     modifier: Modifier = Modifier,
 ) {
     ToggleBadge(
-        icon = "🔊",
+        icon = Icons.Filled.GraphicEq,
         text = voiceBadgeText(enabled = enabled, isPro = isPro),
         enabled = isPro && enabled,
         onClick = onClick,
@@ -382,7 +387,7 @@ private fun VoiceBadge(
 
 @Composable
 private fun ToggleBadge(
-    icon: String,
+    icon: ImageVector,
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -417,7 +422,7 @@ private fun ToggleBadge(
         border =
             BorderStroke(
                 width = 1.dp,
-                color = if (enabled) TimerColors.AccentPrimary else TimerColors.GlassBorder,
+                color = if (enabled) TimerColors.AccentText else TimerColors.GlassBorder,
             ),
     ) {
         Row(
@@ -425,15 +430,18 @@ private fun ToggleBadge(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = icon,
-                style = MaterialTheme.typography.bodySmall,
+            val tint = if (enabled) TimerColors.AccentText else TimerColors.TextMuted
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp),
             )
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
-                color = if (enabled) TimerColors.AccentPrimary else TimerColors.TextMuted,
+                color = tint,
             )
         }
     }

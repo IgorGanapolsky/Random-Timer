@@ -3,11 +3,13 @@ package com.iganapolsky.randomtimer
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,7 +56,11 @@ class MainActivity : ComponentActivity() {
             setTurnScreenOn(true)
         }
 
-        enableEdgeToEdge()
+        // The app is always dark, so keep the system bar icons light even when the phone uses a light theme.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         requestNotificationPermission()
         handleAlarmNotificationTap(intent)
         latestDeepLinkUri = handleDeepLink(intent)

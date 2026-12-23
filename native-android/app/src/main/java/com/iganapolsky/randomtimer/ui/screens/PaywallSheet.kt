@@ -364,7 +364,7 @@ fun PaywallSheet(
                     text = PAYWALL_DAILY_PRICE_HOOK,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = TimerColors.AccentPrimary,
+                    color = TimerColors.AccentText,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -382,7 +382,7 @@ fun PaywallSheet(
                             text = featureContext.eyebrow,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = TimerColors.AccentPrimary,
+                            color = TimerColors.AccentText,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -406,7 +406,7 @@ fun PaywallSheet(
                     text = "PRO FEATURES",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = TimerColors.AccentPrimary,
+                    color = TimerColors.AccentText,
                     modifier = Modifier.align(Alignment.Start),
                 )
 
@@ -422,7 +422,7 @@ fun PaywallSheet(
                     text = "CHOOSE A PLAN",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = TimerColors.AccentPrimary,
+                    color = TimerColors.AccentText,
                     modifier = Modifier.align(Alignment.Start),
                 )
 
@@ -629,7 +629,7 @@ private fun PlanOptionCard(
                     text = badge,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = TimerColors.AccentPrimary,
+                    color = TimerColors.AccentText,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -697,7 +697,7 @@ private fun ProFeatureRow(text: String) {
         Text(
             text = "\u2713",
             style = MaterialTheme.typography.bodyMedium,
-            color = TimerColors.AccentPrimary,
+            color = TimerColors.AccentText,
             modifier = Modifier.padding(end = 12.dp),
         )
         Text(
