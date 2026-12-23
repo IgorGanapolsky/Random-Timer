@@ -109,6 +109,9 @@ import com.iganapolsky.randomtimer.ui.theme.TimerColors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 
+private const val ONBOARDING_PREFS = "onboarding"
+private const val KEY_RANGE_NUDGE_APPLIED = "activation_first_run_range_nudge_applied"
+
 private data class SetupSpacingValues(
     val outerHorizontal: Dp,
     val listItem: Dp,
@@ -218,11 +221,11 @@ fun TimerSetupScreen(
         config.minSeconds,
         config.maxSeconds,
     ) {
-        val prefs = context.getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE)
-        if (prefs.getBoolean("activation_first_run_range_nudge_applied", false)) return@LaunchedEffect
+        val prefs = context.getSharedPreferences(ONBOARDING_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_RANGE_NUDGE_APPLIED, false)) return@LaunchedEffect
         val next = activationLegacyRangePresetIfEligible(config)
         if (next != null) {
-            prefs.edit().putBoolean("activation_first_run_range_nudge_applied", true).apply()
+            prefs.edit().putBoolean(KEY_RANGE_NUDGE_APPLIED, true).apply()
             onConfigChange(next)
         }
     }
@@ -249,6 +252,18 @@ fun TimerSetupScreen(
         }
     }
 
+    /** A range the user picks is final: the one-time move away from the old 30s-2m default must not undo it. */
+    fun applyUserConfig(next: TimerConfig) {
+        if (next.minSeconds != config.minSeconds || next.maxSeconds != config.maxSeconds) {
+            context
+                .getSharedPreferences(ONBOARDING_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_RANGE_NUDGE_APPLIED, true)
+                .apply()
+        }
+        onConfigChange(next)
+    }
+
     fun updateConfig(
         minSeconds: Int = config.minSeconds,
         maxSeconds: Int = config.maxSeconds,
@@ -262,7 +277,7 @@ fun TimerSetupScreen(
         voiceGender: VoiceGender = config.voiceGender,
         repeatRounds: Int = config.repeatRounds,
     ) {
-        onConfigChange(
+        applyUserConfig(
             config.copy(
                 minSeconds = minSeconds,
                 maxSeconds = maxSeconds,
@@ -934,7 +949,7 @@ fun TimerSetupScreen(
                         formatSeconds = ::formatTime,
                         onPresetTap = { preset ->
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onConfigChange(preset.applyTo(config))
+                            applyUserConfig(preset.applyTo(config))
                         },
                         onCustomTap = { showCustomRange = true },
                     )
