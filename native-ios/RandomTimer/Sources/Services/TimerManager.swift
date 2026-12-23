@@ -290,6 +290,9 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     func resumeTimer() {
         guard var state = timerState, state.status == .paused else { return }
         AnalyticsService.shared.track(AnalyticsEvents.timerResumed)
+        // Move the start forward by the paused time. handleForeground() and restoreActiveTimer()
+        // work out the time left from startedAt, so a stale start would fire the alarm early.
+        state.startedAt = Date().addingTimeInterval(state.remainingDuration - state.targetDuration)
         state.status = TimerStatus.from(
             remainingSeconds: state.remainingDuration,
             currentStatus: .running
@@ -482,9 +485,10 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
                 notificationService.stopVibration()
                 await notificationService.cancelPendingNotifications()
                 notificationService.clearNotificationTapFlag()
-                    await endLiveActivity()
+                await endLiveActivity()
 
-                if state.config.repeatEnabled {
+                let hasRoundsLeft = state.config.repeatRounds == 0 || state.roundCount < state.config.repeatRounds
+                if state.config.repeatEnabled && hasRoundsLeft {
                     await restartTimer()
                 } else {
                     state.remainingDuration = 0
