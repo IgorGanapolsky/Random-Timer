@@ -15,13 +15,14 @@ def test_ci_connected_all_runs_full_connected_debug_android_test_suite():
     assert "NotificationE2ETest" in source
     assert "-PenableFirebasePlugins=false" in source
     assert source.count('for test_class in ${TEST_CLASSES}') == 1
-    assert source.count("com.iganapolsky.randomtimer.") == 6
+    assert source.count("com.iganapolsky.randomtimer.") == 7
 
 
-def test_ci_connected_all_lists_six_instrumentation_classes():
+def test_ci_connected_all_lists_seven_instrumentation_classes():
     source = SCRIPT.read_text(encoding="utf-8")
     for class_name in (
         "RangeSliderUiTest",
+        "ActiveTimerScreenActionsTest",
         "ActiveTimerScreenLandscapeLayoutTest",
         "ActiveTimerScreenTapCircleTest",
         "TimerSetupSmokeTest",
