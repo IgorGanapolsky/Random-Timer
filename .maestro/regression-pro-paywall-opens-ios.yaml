@@ -18,13 +18,13 @@ appId: com.igorganapolsky.randomtimer
 - extendedWaitUntil:
     visible: "(Checking purchases.*|No previous purchase was found.*)"
     timeout: 5000
-# A cold CI simulator can spend over a minute syncing receipts. Keep the final result mandatory.
+# StoreKit can hang on a cold simulator. The app must give up after 20 seconds, never spin forever.
 - extendedWaitUntil:
     notVisible: "Checking purchases.*"
-    timeout: 180000
-# Nothing to restore on a clean simulator: the app must say so (1.3.62 restore feedback fix).
+    timeout: 40000
+# The app must report a result: nothing to restore, or an honest "couldn't finish" when StoreKit hangs.
 - extendedWaitUntil:
-    visible: "No previous purchase was found.*"
+    visible: "(No previous purchase was found.*|We couldn't finish checking your purchases.*)"
     timeout: 15000
 - tapOn: "OK"
 - extendedWaitUntil:

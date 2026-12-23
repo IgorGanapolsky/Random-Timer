@@ -10,7 +10,7 @@ import os
 @MainActor
 final class NotificationService: NSObject, TimerNotificationHandling {
 
-    private var audioPlayer: AVAudioPlayer?
+    private(set) var audioPlayer: AVAudioPlayer?
     private let packStore: ProAudioPackStore
     /// Set to true when user taps the alarm notification
     private(set) var didTapAlarmNotification = false
