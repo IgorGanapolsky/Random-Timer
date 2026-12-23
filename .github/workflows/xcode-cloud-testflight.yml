@@ -169,7 +169,19 @@ jobs:
             [ "$MODE" = "auto" ] && exit 0 || exit "$BOOT_RC"
           fi
 
-          # Xcode Cloud workflow is bootstrapped, enabled, and has a TestFlight post-action!
+          if [ "$MODE" = "xcode_cloud_bootstrap" ]; then
+            echo "xcode_cloud_status=bootstrapped" >> "$GITHUB_OUTPUT"
+            echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Xcode Cloud Bootstrap Ready"
+              echo '```json'
+              printf '%s\n' "$BOOT_OUT"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Xcode Cloud workflow is bootstrapped, enabled, and configured for TestFlight delivery!
           set +e
           TRIG_OUT="$(python scripts/asc/xcode_cloud.py --json trigger \
             --branch "$BRANCH_FOR_XC" \
