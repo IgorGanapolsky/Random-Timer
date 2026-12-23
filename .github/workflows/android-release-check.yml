@@ -33,9 +33,9 @@ jobs:
           B="./gradlew --no-daemon -q -PenableFirebasePlugins=false"
           cd native-android; chmod +x gradlew
           if [ "${{ matrix.mode }}" = shots ]; then
-            git checkout -q origin/develop -- app; $B assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../before.apk
-            git checkout -q HEAD -- . ; git clean -fdq app/src
-            git diff --quiet HEAD -- app; $B assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../after.apk
+            git worktree add -q ../../before origin/develop; echo "$ANDROID_HOME"
+            (cd ../../before/native-android; $B assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/before.apk")
+            $B assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../after.apk
           else
             $B assembleDebug assembleDebugAndroidTest
           fi
