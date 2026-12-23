@@ -13,6 +13,7 @@ import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.domain.repository.TimerRepository
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -82,6 +83,47 @@ class TimerRestorerTest {
         }
 
     @Test
+    fun `a loop goes on with its next round if the phone restarted during an alarm`() =
+        runTest {
+            restartAfter(1.minutes, loopAlarm(rounds = 0))
+
+            val restored = slot<TimerState>()
+            verify(exactly = 1) { serviceController.restoreTimer(capture(restored)) }
+            val next = restored.captured
+            assertThat(next.status).isEqualTo(TimerStatus.RUNNING)
+            assertThat(next.roundCount).isEqualTo(4)
+            assertThat(next.targetDuration).isAtLeast(next.config.minSeconds.seconds)
+            assertThat(next.targetDuration).isAtMost(next.config.maxSeconds.seconds)
+            assertThat(next.remainingDuration).isEqualTo(next.targetDuration)
+        }
+
+    @Test
+    fun `a loop on its last round does not start another after a restart`() =
+        runTest {
+            val repository = restartAfter(1.minutes, loopAlarm(rounds = 3))
+
+            verify(exactly = 0) { serviceController.restoreTimer(any()) }
+            assertThat(repository.getActiveTimer().first()).isNull()
+        }
+
+    @Test
+    fun `an alarm that is not a loop does not come back after a restart`() =
+        runTest {
+            val alarm = loopAlarm(rounds = 0)
+            restartAfter(1.minutes, alarm.copy(config = alarm.config.copy(repeatEnabled = false)))
+
+            verify(exactly = 0) { serviceController.restoreTimer(any()) }
+        }
+
+    @Test
+    fun `a loop left off for a long time does not start by itself`() =
+        runTest {
+            restartAfter(SavedTimer.MISSED_ALARM_LIMIT + 1.seconds, loopAlarm(rounds = 0))
+
+            verify(exactly = 0) { serviceController.restoreTimer(any()) }
+        }
+
+    @Test
     fun `nothing happens when no timer was active`() =
         runTest {
             TimerRestorer(createRepository(), serviceController).restore()
@@ -114,6 +156,14 @@ class TimerRestorerTest {
 
             verify(exactly = 1) { serviceController.restoreTimer(pro) }
         }
+
+    /** Round 3 of a loop, with its alarm sounding. No limit if [rounds] is 0. */
+    private fun loopAlarm(rounds: Int) =
+        running.copy(
+            config = TimerConfig.DEFAULT.copy(repeatEnabled = true, repeatRounds = rounds),
+            remainingDuration = Duration.ZERO,
+            status = TimerStatus.ALARM,
+        )
 
     /** Saves [state], then restores it as if the phone came back [off] later. */
     private suspend fun TestScope.restartAfter(

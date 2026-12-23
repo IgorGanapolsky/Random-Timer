@@ -109,6 +109,48 @@ final class AlarmReliabilityTests: XCTestCase {
         await manager.cancelTimer()
     }
 
+    // MARK: - Quitting the app while paused
+
+    func testAPausedTimerIsStillPausedAfterTheAppIsQuit() async {
+        let storage = makeRealStorage()
+        await pauseAndQuit(with: storage)
+
+        let (reopened, notifications) = makeManager(storage: storage)
+        await waitUntil { reopened.timerState != nil }
+
+        XCTAssertEqual(reopened.timerState?.status, .paused)
+        XCTAssertEqual(reopened.timerState?.remainingDuration ?? -1, 50, accuracy: 0.001)
+        XCTAssertEqual(notifications.scheduledAlarmDates, [], "a paused timer must not get an alarm")
+        await reopened.cancelTimer()
+    }
+
+    func testATimerPausedBeforeTheAppWasQuitResumesWithTheSameTimeLeft() async {
+        let storage = makeRealStorage()
+        await pauseAndQuit(with: storage)
+        let (reopened, notifications) = makeManager(storage: storage)
+        await waitUntil { reopened.timerState != nil }
+
+        reopened.resumeTimer()
+        await waitUntil { !notifications.scheduledAlarmDates.isEmpty }
+
+        XCTAssertEqual(reopened.timerState?.status, .running)
+        XCTAssertEqual(notifications.scheduledAlarmDates.first?.timeIntervalSinceNow ?? -1, 50, accuracy: tolerance)
+        await reopened.cancelTimer()
+    }
+
+    func testATimerStoppedRightAfterAPauseDoesNotComeBack() async {
+        let storage = makeRealStorage()
+        let (manager, _) = makeManager(storage: storage)
+        manager._setTimerStateForTesting(makeState(target: 60, startedSecondsAgo: 10, remaining: 50))
+
+        manager.pauseTimer()
+        await manager.cancelTimer()
+        try? await Task.sleep(for: .milliseconds(500))
+
+        let saved = await storage.loadTimerState()
+        XCTAssertNil(saved)
+    }
+
     // MARK: - Loop limit
 
     func testLoopStopsAtItsRoundLimitWhenTheLastRoundEndsInTheBackground() async {
@@ -146,10 +188,41 @@ final class AlarmReliabilityTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeManager() -> (TimerManager, FakeNotifications) {
+    /// The app's own storage, in a place that only this test uses.
+    private func makeRealStorage() -> StorageService {
+        let suite = "AlarmReliabilityTests.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        return Self.storage(inSuite: suite)
+    }
+
+    private nonisolated static func storage(inSuite suite: String) -> StorageService {
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            preconditionFailure("could not create test storage")
+        }
+        return StorageService(defaults: defaults)
+    }
+
+    /// 10 of 60 seconds ran, but the clock says the timer started long ago.
+    private func pauseAndQuit(with storage: StorageService) async {
+        let running = makeState(target: 60, startedSecondsAgo: 300, remaining: 50)
+        await storage.saveTimerState(running)
+        let (manager, _) = makeManager(storage: SavingOnly(storage: storage))
+        manager._setTimerStateForTesting(running)
+
+        manager.pauseTimer()
+        try? await Task.sleep(for: .milliseconds(500))
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<50 where !condition() {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    private func makeManager(storage: TimerStorage = EmptyStorage()) -> (TimerManager, FakeNotifications) {
         let notifications = FakeNotifications()
         let manager = TimerManager(
-            storageService: EmptyStorage(),
+            storageService: storage,
             notificationService: notifications,
             liveActivityService: NoLiveActivity(),
             backgroundVoiceKeepAliveService: NoKeepAlive()
@@ -225,7 +298,7 @@ private final class FakeNotifications: TimerNotificationHandling {
     func clearNotificationTapFlag() {}
     func scheduleReengagementReminder() {}
     func cancelReengagementReminders() {}
-    func scheduleMonthlyContentReminder(releaseMonth: String) {}
+    func scheduleMonthlyContentReminder(releaseMonth: String, now: Date) {}
     func cancelMonthlyContentReminder() {}
 }
 
@@ -235,6 +308,20 @@ private struct EmptyStorage: TimerStorage {
     func saveTimerState(_ state: RandomTimer.TimerState) async {}
     func loadTimerState() async -> RandomTimer.TimerState? { nil }
     func clearTimerState() async {}
+    func loadConfigSync() -> RandomTimer.TimerConfig? { nil }
+    func loadTimerStateSync() -> RandomTimer.TimerState? { nil }
+    func clearTimerStateSync() {}
+}
+
+/// Writes for real, but starts empty, so the manager being tested doesn't restore anything itself.
+private struct SavingOnly: TimerStorage {
+    let storage: StorageService
+
+    func saveConfig(_ config: RandomTimer.TimerConfig) async {}
+    func loadConfig() async -> RandomTimer.TimerConfig? { nil }
+    func saveTimerState(_ state: RandomTimer.TimerState) async { await storage.saveTimerState(state) }
+    func loadTimerState() async -> RandomTimer.TimerState? { nil }
+    func clearTimerState() async { await storage.clearTimerState() }
     func loadConfigSync() -> RandomTimer.TimerConfig? { nil }
     func loadTimerStateSync() -> RandomTimer.TimerState? { nil }
     func clearTimerStateSync() {}

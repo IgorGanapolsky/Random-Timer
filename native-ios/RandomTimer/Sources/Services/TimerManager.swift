@@ -281,9 +281,15 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         guard var state = timerState, state.status != .paused else { return }
         AnalyticsService.shared.track(AnalyticsEvents.timerPaused)
         stopCountdown()
-        Task { await notificationService.cancelPendingNotifications() }
         state.status = .paused
         timerState = state
+        Task { [state] in
+            // Not if the timer was stopped or resumed before this ran: that would bring it back.
+            if timerState == state {
+                await storageService.saveTimerState(state)
+            }
+            await notificationService.cancelPendingNotifications()
+        }
         updateBackgroundVoiceKeepAliveIfNeeded()
     }
 
@@ -300,12 +306,12 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         timerState = state
         updateBackgroundVoiceKeepAliveIfNeeded()
         Task {
+            await storageService.saveTimerState(state)
             await notificationService.scheduleAlarmNotification(
                 at: Date().addingTimeInterval(state.remainingDuration),
                 soundType: state.config.soundType
             )
             await scheduleBackgroundVoiceNotificationsIfNeeded(for: state)
-            await storageService.saveTimerState(state)
         }
         startCountdown()
     }
@@ -326,7 +332,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         await startTimer(roundCount: currentRound + 1)
     }
 
-    /// Schedules or clears the monthly Pro audio reminder based on entitlement and hosted manifest.
+    /// Announces a coming Pro audio pack, or clears the reminder, based on entitlement and hosted manifest.
     func configureMonthlyContentReminderIfNeeded() async {
         guard ProManager.shared.isPro else {
             notificationService.cancelMonthlyContentReminder()
@@ -335,7 +341,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         guard let releaseMonth = await ProMonthlyContentManifestProvider.shared.fetchReleaseMonth() else {
             return
         }
-        notificationService.scheduleMonthlyContentReminder(releaseMonth: releaseMonth)
+        notificationService.scheduleMonthlyContentReminder(releaseMonth: releaseMonth, now: Date())
     }
 
     /// Call synchronously when app enters background to prevent AVAudioPlayer auto-resume.
@@ -674,6 +680,13 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
             AnalyticsService.shared.trackFirstTimerCompletedIfNeeded()
             await storageService.clearTimerState()
             timerState = nil
+            return
+        }
+
+        // Time doesn't pass for a paused timer, so it comes back as it was.
+        if saved.status == .paused {
+            timerState = saved
+            await startLiveActivity(state: saved)
             return
         }
 

@@ -37,7 +37,6 @@ import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.domain.model.VoiceGender
-import com.iganapolsky.randomtimer.domain.model.pickRandomDurationMillisInclusive
 import com.iganapolsky.randomtimer.notifications.ReengagementScheduler
 import com.iganapolsky.randomtimer.receiver.ScreenOffReceiver
 import com.iganapolsky.randomtimer.review.StoreReviewManager
@@ -534,9 +533,7 @@ class TimerForegroundService : Service() {
 
                     val currentState = _timerState.value
                     if (currentState?.config?.repeatEnabled == true) {
-                        val shouldContinue =
-                            currentState.config.repeatRounds == 0 || currentState.roundCount < currentState.config.repeatRounds
-                        if (shouldContinue) {
+                        if (currentState.hasNextRound) {
                             // Auto-restart timer
                             restartTimerInternal()
                         } else {
@@ -568,33 +565,17 @@ class TimerForegroundService : Service() {
 
     private fun restartTimerInternal() {
         val currentState = _timerState.value ?: return
-        val currentConfig = currentState.config
-        val currentRound = currentState.roundCount
 
         // Track loop round completion before restarting
         analyticsService.track(
             AnalyticsEvents.LOOP_ROUND_COMPLETED,
             mapOf(
-                "round_number" to currentRound,
+                "round_number" to currentState.roundCount,
                 "round_duration_seconds" to currentState.targetDuration.inWholeSeconds,
             ),
         )
 
-        // Generate new random duration
-        val minMs = currentConfig.minSeconds * 1000L
-        val maxMs = currentConfig.maxSeconds * 1000L
-        val randomMs = pickRandomDurationMillisInclusive(minMs, maxMs, kotlin.random.Random.Default)
-
-        val newState =
-            TimerState(
-                config = currentConfig,
-                targetDuration = randomMs.milliseconds,
-                remainingDuration = randomMs.milliseconds,
-                status = TimerStatus.RUNNING,
-                roundCount = currentRound + 1,
-            )
-
-        startTimer(newState)
+        startTimer(currentState.nextRound())
     }
 
     private fun acquireTimerWakeLock() {
@@ -670,16 +651,15 @@ class TimerForegroundService : Service() {
     }
 
     /**
-     * Creates Material Design 3 styled timer notification with chronometer countdown.
+     * Creates Material Design 3 styled timer notification.
      *
      * Features:
-     * - No countdown displayed (random timer)
+     * - Shows the range, never the time left (random timer)
      * - Material3 color scheme
      * - Interactive action buttons (pause/resume, reset, stop)
-     * - Battery optimized (updates only every 1 second via chronometer)
      *
      * @param state Current timer state
-     * @return Configured notification with chronometer and MD3 styling
+     * @return Configured notification with MD3 styling
      */
     private fun createTimerNotification(state: TimerState): Notification {
         val pendingIntent = createMainActivityIntent()
@@ -716,20 +696,12 @@ class TimerForegroundService : Service() {
                 .setContentIntent(pendingIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setShowWhen(false)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 // Material Design 3 - Color accent for notification
                 .setColor(getColor(R.color.accent_primary))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (!isPaused && !isComplete && !isSilencedAlarm) {
-            val endTime = System.currentTimeMillis() + state.remainingDuration.inWholeMilliseconds
-            builder.setWhen(endTime)
-            builder.setUsesChronometer(true)
-            builder.setChronometerCountDown(true)
-        } else {
-            builder.setShowWhen(false)
-        }
 
         if (isComplete || isSilencedAlarm) {
             // Complete or silenced alarm: Stop and Reset only

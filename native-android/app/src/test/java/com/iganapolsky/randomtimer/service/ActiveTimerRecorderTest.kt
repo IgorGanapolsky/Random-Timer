@@ -84,7 +84,7 @@ class ActiveTimerRecorderTest {
         }
 
     @Test
-    fun `a timer is not kept once its alarm sounds, and a new loop round is saved`() =
+    fun `a sounding alarm and the loop round after it are saved`() =
         runTest(UnconfinedTestDispatcher()) {
             record()
             val alarm = running.copy(status = TimerStatus.ALARM, remainingDuration = Duration.ZERO)
@@ -96,8 +96,27 @@ class ActiveTimerRecorderTest {
 
             coVerifyOrder {
                 repository.saveActiveTimer(running)
-                repository.clearActiveTimer()
+                repository.saveActiveTimer(alarm)
                 repository.saveActiveTimer(nextRound)
+            }
+        }
+
+    @Test
+    fun `a timer is not kept once its alarm is dismissed or has finished`() =
+        runTest(UnconfinedTestDispatcher()) {
+            record()
+            val alarm = running.copy(status = TimerStatus.ALARM, remainingDuration = Duration.ZERO)
+
+            timer.value = alarm
+            timer.value = null
+            timer.value = alarm
+            timer.value = alarm.copy(status = TimerStatus.COMPLETE)
+
+            coVerifyOrder {
+                repository.saveActiveTimer(alarm)
+                repository.clearActiveTimer()
+                repository.saveActiveTimer(alarm)
+                repository.clearActiveTimer()
             }
         }
 

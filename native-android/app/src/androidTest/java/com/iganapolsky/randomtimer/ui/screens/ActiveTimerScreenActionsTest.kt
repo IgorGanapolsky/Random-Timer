@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
@@ -24,6 +25,7 @@ import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.ui.theme.RandomTimerTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,11 +48,11 @@ class ActiveTimerScreenActionsTest {
     private val loopChanges = mutableListOf<Boolean>()
 
     /** A 360 x 640 dp phone with large text, minus the system bars. */
-    private fun showOnSmallPhone() {
+    private fun showOnSmallPhone(size: DpSize = DpSize(360.dp, 568.dp)) {
         composeRule.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.3f)) {
-                Box(modifier = Modifier.requiredSize(360.dp, 568.dp)) { Screen() }
+                Box(modifier = Modifier.requiredSize(size)) { Screen() }
             }
         }
     }
@@ -107,11 +109,29 @@ class ActiveTimerScreenActionsTest {
     fun buttonsKeepTheirSizeOnASmallPhoneWithLargeText() {
         showOnSmallPhone()
 
-        listOf("Reset", "Stop").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(48.dp) }
+        listOf("Reset", "Stop").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(56.dp) }
 
         state = state.copy(status = TimerStatus.ALARM, alarmTimeRemaining = 10.seconds)
 
-        listOf("Silence", "Stop", "Reset").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(48.dp) }
+        listOf("Silence", "Stop", "Reset").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(56.dp) }
+    }
+
+    @Test
+    fun alarmTextStaysClearOfTheButtonsOnASmallPhone() {
+        state = state.copy(status = TimerStatus.ALARM, alarmTimeRemaining = 10.seconds)
+        showOnSmallPhone()
+
+        val badge = composeRule.onNodeWithText("Loop Off").getUnclippedBoundsInRoot()
+        val silence = composeRule.onNodeWithText("Silence").getUnclippedBoundsInRoot()
+        assertTrue("Loop badge ends at ${badge.bottom}, Silence starts at ${silence.top}", badge.bottom <= silence.top)
+    }
+
+    @Test
+    fun alarmButtonsKeepTheirSizeInShortLandscape() {
+        state = state.copy(status = TimerStatus.ALARM, alarmTimeRemaining = 10.seconds)
+        showOnSmallPhone(DpSize(640.dp, 300.dp))
+
+        listOf("Silence", "Stop", "Reset").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(56.dp) }
     }
 
     @Test
