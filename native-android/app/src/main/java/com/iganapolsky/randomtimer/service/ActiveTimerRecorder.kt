@@ -48,9 +48,12 @@ class ActiveTimerRecorder
         private suspend fun write(state: TimerState?) {
             try {
                 when (state?.status) {
-                    TimerStatus.RUNNING, TimerStatus.PAUSED, TimerStatus.WARNING, TimerStatus.DANGER ->
+                    TimerStatus.RUNNING, TimerStatus.PAUSED, TimerStatus.WARNING, TimerStatus.DANGER,
+                    // For loops, which go on after the alarm.
+                    TimerStatus.ALARM,
+                    ->
                         repository.saveActiveTimer(state)
-                    TimerStatus.IDLE, TimerStatus.ALARM, TimerStatus.COMPLETE, null ->
+                    TimerStatus.IDLE, TimerStatus.COMPLETE, null ->
                         repository.clearActiveTimer()
                 }
             } catch (error: IOException) {
