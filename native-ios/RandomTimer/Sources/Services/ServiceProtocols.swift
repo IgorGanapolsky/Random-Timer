@@ -24,7 +24,7 @@ protocol TimerNotificationHandling {
     func clearNotificationTapFlag()
     func scheduleReengagementReminder()
     func cancelReengagementReminders()
-    func scheduleMonthlyContentReminder(releaseMonth: String)
+    func scheduleMonthlyContentReminder(releaseMonth: String, now: Date)
     func cancelMonthlyContentReminder()
 }
 
