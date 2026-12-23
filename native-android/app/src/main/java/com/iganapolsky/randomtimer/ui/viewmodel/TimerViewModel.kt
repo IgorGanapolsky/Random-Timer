@@ -217,15 +217,7 @@ class TimerViewModel
 
         fun resetTimer() {
             analyticsService.track(AnalyticsEvents.TIMER_RESET)
-            _timerState.value?.let { current ->
-                _timerState.value =
-                    current.copy(
-                        remainingDuration = current.targetDuration,
-                        status = TimerStatus.RUNNING,
-                        alarmTimeRemaining = kotlin.time.Duration.ZERO,
-                        startedAt = System.currentTimeMillis(),
-                    )
-            }
+            _timerState.value = _timerState.value?.restartedFromFullDuration()
             serviceController.resetTimer()
         }
 

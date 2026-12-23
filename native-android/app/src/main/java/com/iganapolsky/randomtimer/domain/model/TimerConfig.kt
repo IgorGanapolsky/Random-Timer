@@ -258,6 +258,15 @@ data class TimerState(
     /** Total time in seconds */
     val totalTimeSeconds: Int
         get() = targetDuration.inWholeSeconds.toInt()
+
+    /** The same timer, running again from its full duration. */
+    fun restartedFromFullDuration(nowMillis: Long = System.currentTimeMillis()): TimerState =
+        copy(
+            remainingDuration = targetDuration,
+            status = TimerStatus.RUNNING,
+            alarmTimeRemaining = Duration.ZERO,
+            startedAt = nowMillis,
+        )
 }
 
 enum class TimerStatus {
