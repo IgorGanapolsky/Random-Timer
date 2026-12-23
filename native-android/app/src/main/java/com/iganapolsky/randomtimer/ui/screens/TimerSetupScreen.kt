@@ -11,14 +11,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,19 +43,17 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Card
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -85,7 +81,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -98,10 +93,15 @@ import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import com.iganapolsky.randomtimer.domain.model.activationLegacyRangePresetIfEligible
 import com.iganapolsky.randomtimer.domain.model.sanitizedStoredRange
 import com.iganapolsky.randomtimer.domain.model.toggleExtendedRange
+import com.iganapolsky.randomtimer.ui.components.DrillPresetSection
+import com.iganapolsky.randomtimer.ui.components.FullHeightSheet
 import com.iganapolsky.randomtimer.ui.components.GlassCard
 import com.iganapolsky.randomtimer.ui.components.IconLabel
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
 import com.iganapolsky.randomtimer.ui.components.ProLockChip
+import com.iganapolsky.randomtimer.ui.components.ProUpsellCard
+import com.iganapolsky.randomtimer.ui.components.RangeSummaryCard
+import com.iganapolsky.randomtimer.ui.components.SecondaryButton
 import com.iganapolsky.randomtimer.ui.components.TacticalSlider
 import com.iganapolsky.randomtimer.ui.components.tacticalSwitchColors
 import com.iganapolsky.randomtimer.ui.theme.RandomTimerTheme
@@ -190,7 +190,9 @@ fun TimerSetupScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasFirstCompleted by remember(context) { mutableStateOf(readHasFirstCompleted(context)) }
     val haptic = LocalHapticFeedback.current
-    var showArsenal by remember { mutableStateOf(!isPro) }
+    var showArsenal by remember { mutableStateOf(true) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showCustomRange by rememberSaveable { mutableStateOf(false) }
     var storedFreeMinSeconds by rememberSaveable { mutableIntStateOf(TimerConfig.DEFAULT.minSeconds) }
     var storedFreeMaxSeconds by rememberSaveable { mutableIntStateOf(TimerConfig.DEFAULT.maxSeconds) }
     var storedExtendedMinSeconds by rememberSaveable { mutableIntStateOf(TimerConfig.DEFAULT.minSeconds) }
@@ -280,18 +282,569 @@ fun TimerSetupScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isCompactHeight = TimerSetupLayoutPolicy.isCompactHeightViewport(maxHeight.value.toInt())
+        val showTitle = TimerSetupLayoutPolicy.showsTitleBar(maxHeight.value.toInt())
         val spacing = if (isCompactHeight) SetupSpacing.compact else SetupSpacing.regular
-        var showArsenalSheet by remember(isCompactHeight) { mutableStateOf(false) }
+
+        @Composable
+        fun ExtendedRangeLock() {
+            Text(
+                text = "PRO: 1H \uD83D\uDD12",
+                style = MaterialTheme.typography.labelSmall,
+                color = TimerColors.AccentText,
+                modifier =
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            onUpgradeTap("extended_range")
+                        },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSecretUnlock()
+                        },
+                    ),
+            )
+        }
+
+        @Composable
+        fun TimerRangeCard() {
+            GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconLabel(
+                            text = "Timer Range",
+                            icon = Icons.Outlined.Timer,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TimerColors.TextPrimary,
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (!isPro) {
+                            ExtendedRangeLock()
+                        } else {
+                            FilterChip(
+                                selected = config.useExtendedRange,
+                                onClick = {
+                                    val result =
+                                        toggleExtendedRange(
+                                            current = config,
+                                            profiles =
+                                                RangeToggleProfiles(
+                                                    freeMinSeconds = storedFreeMinSeconds,
+                                                    freeMaxSeconds = storedFreeMaxSeconds,
+                                                    extendedMinSeconds = storedExtendedMinSeconds,
+                                                    extendedMaxSeconds = storedExtendedMaxSeconds,
+                                                ),
+                                        )
+                                    storedFreeMinSeconds = result.profiles.freeMinSeconds
+                                    storedFreeMaxSeconds = result.profiles.freeMaxSeconds
+                                    storedExtendedMinSeconds = result.profiles.extendedMinSeconds
+                                    storedExtendedMaxSeconds = result.profiles.extendedMaxSeconds
+                                    onConfigChange(result.config)
+                                },
+                                label = {
+                                    Text(
+                                        text = if (config.useExtendedRange) "1H" else "5m",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (config.useExtendedRange) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                colors =
+                                    FilterChipDefaults.filterChipColors(
+                                        containerColor = TimerColors.GlassBackground,
+                                        selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.3f),
+                                        labelColor = TimerColors.TextSecondary,
+                                        selectedLabelColor = TimerColors.AccentText,
+                                    ),
+                                border =
+                                    FilterChipDefaults.filterChipBorder(
+                                        borderColor = TimerColors.GlassBorder,
+                                        selectedBorderColor = TimerColors.AccentPrimary,
+                                        enabled = true,
+                                        selected = config.useExtendedRange,
+                                    ),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(spacing.headerToContent))
+                    Text(
+                        text = "Each timer picks a random duration in your range \u2014 stay ready for anything.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(spacing.headerToContent))
+
+                    val maxRange =
+                        if (isPro &&
+                            config.useExtendedRange
+                        ) {
+                            TimerConfig.MAX_SECONDS_PRO
+                        } else {
+                            TimerConfig.MAX_SECONDS_FREE
+                        }
+                    TimeRangeSliders(
+                        minValue = config.minSeconds,
+                        maxValue = config.maxSeconds,
+                        maxSliderRange = maxRange.toFloat(),
+                        compactMode = isCompactHeight,
+                        onMinChange = { newMin ->
+                            val (min, max) =
+                                TimeRangeAdjuster.adjustForMinChange(
+                                    currentMinSeconds = config.minSeconds,
+                                    currentMaxSeconds = config.maxSeconds,
+                                    newMinSeconds = newMin,
+                                    maxSecondsLimit = maxRange,
+                                )
+                            updateConfig(minSeconds = min, maxSeconds = max)
+                        },
+                        onMaxChange = { newMax ->
+                            val (adjMin, adjMax) =
+                                TimeRangeAdjuster.adjustForMaxChange(
+                                    currentMinSeconds = config.minSeconds,
+                                    currentMaxSeconds = config.maxSeconds,
+                                    newMaxSeconds = newMax,
+                                    maxSecondsLimit = maxRange,
+                                )
+                            updateConfig(minSeconds = adjMin, maxSeconds = adjMax)
+                        },
+                    )
+                }
+            }
+        }
+
+        @Composable
+        fun AlarmSoundCard() {
+            GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
+                Column {
+                    IconLabel(
+                        text = "Alarm Sound",
+                        icon = Icons.Filled.Notifications,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.TextPrimary,
+                    )
+
+                    Spacer(modifier = Modifier.height(spacing.headerToContent))
+
+                    // Duration Chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.chipGap),
+                    ) {
+                        TimerConfig.ALARM_DURATION_OPTIONS.forEach { duration ->
+                            FilterChip(
+                                selected = config.alarmDuration == duration,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    updateConfig(alarmDuration = duration)
+                                },
+                                label = {
+                                    Text(
+                                        text = "${duration}s",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color =
+                                            if (config.alarmDuration ==
+                                                duration
+                                            ) {
+                                                TimerColors.AccentText
+                                            } else {
+                                                TimerColors.TextSecondary
+                                            },
+                                    )
+                                },
+                                colors =
+                                    FilterChipDefaults.filterChipColors(
+                                        containerColor = TimerColors.GlassBackground,
+                                        selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.2f),
+                                    ),
+                                border =
+                                    FilterChipDefaults.filterChipBorder(
+                                        borderColor = TimerColors.GlassBorder,
+                                        selectedBorderColor = TimerColors.AccentPrimary,
+                                        enabled = true,
+                                        selected = config.alarmDuration == duration,
+                                    ),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // AI Voice Callouts (Elite Feature)
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                IconLabel(
+                                    text = "Voice Callouts",
+                                    icon = Icons.Filled.GraphicEq,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
+                                )
+                                Text(
+                                    text = "Time checks and command cues that keep you sharp under pressure",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TimerColors.TextMuted,
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            if (isPro) {
+                                Switch(
+                                    checked = config.voiceEnabled,
+                                    onCheckedChange = { updateConfig(voiceEnabled = it) },
+                                    colors = tacticalSwitchColors(),
+                                )
+                            } else {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onCommandCuePreview(config.voiceGender)
+                                        },
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = TimerColors.AccentPrimary.copy(alpha = 0.1f),
+                                    ) {
+                                        Text(
+                                            text = "PREVIEW",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TimerColors.AccentText,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                    ProLockChip(
+                                        onClick = {
+                                            onUpgradeTap("voice_callouts")
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (config.voiceEnabled || !isPro) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                VoiceGender.entries.forEach { gender ->
+                                    FilterChip(
+                                        selected = config.voiceGender == gender,
+                                        onClick = {
+                                            updateConfig(voiceGender = gender)
+                                            onVoiceGenderSelected(gender)
+                                            onCommandCuePreview(gender)
+                                        },
+                                        label = {
+                                            Text(
+                                                text =
+                                                    if (gender == VoiceGender.MALE) {
+                                                        "Male"
+                                                    } else {
+                                                        "Female"
+                                                    },
+                                            )
+                                        },
+                                        colors =
+                                            FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.2f),
+                                                selectedLabelColor = TimerColors.AccentText,
+                                            ),
+                                        border =
+                                            FilterChipDefaults.filterChipBorder(
+                                                selectedBorderColor = TimerColors.AccentPrimary,
+                                                enabled = true,
+                                                selected = config.voiceGender == gender,
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Core Sounds
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SoundTypeButton(
+                            label = "Fire Alarm",
+                            icon = Icons.Filled.LocalFireDepartment,
+                            selected = config.soundType == SoundType.INTENSE,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                updateConfig(soundType = SoundType.INTENSE)
+                                onSoundPreview(SoundType.INTENSE)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SoundTypeButton(
+                            label = "Gentle",
+                            icon = Icons.Filled.WaterDrop,
+                            selected = config.soundType == SoundType.GENTLE,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                updateConfig(soundType = SoundType.GENTLE)
+                                onSoundPreview(SoundType.GENTLE)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // Volume
+                    VolumeSlider(
+                        value = config.volume,
+                        onValueChange = {
+                            updateConfig(volume = it)
+                            onVolumePreview(it)
+                        },
+                        onValueChangeFinished = { },
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Vibration
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Vibration",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TimerColors.TextSecondary,
+                        )
+                        Switch(
+                            checked = config.vibrationEnabled,
+                            onCheckedChange = { newValue ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onConfigChange(
+                                    config.copy(vibrationEnabled = newValue),
+                                )
+                            },
+                            colors = tacticalSwitchColors(),
+                        )
+                    }
+                }
+            }
+        }
+
+        @Composable
+        fun RepeatLoopCard() {
+            GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconLabel(
+                            text = "Repeat Loop",
+                            icon = Icons.Filled.Repeat,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+
+                        Switch(
+                            checked = config.repeatEnabled,
+                            onCheckedChange = { updateConfig(repeatEnabled = it) },
+                            colors = tacticalSwitchColors(),
+                        )
+                    }
+
+                    if (config.repeatEnabled) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = repeatLoopDetailTitle(isPro = isPro),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
+                                )
+                                Text(
+                                    text =
+                                        repeatLoopDetailSummary(
+                                            isPro = isPro,
+                                            repeatRounds = config.repeatRounds,
+                                        ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TimerColors.AccentText,
+                                )
+                            }
+
+                            if (isPro) {
+                                IconButton(
+                                    onClick = {
+                                        if (config.repeatRounds > 0) {
+                                            updateConfig(repeatRounds = config.repeatRounds - 1)
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Default.Remove,
+                                        contentDescription = "Decrease Rounds",
+                                        tint = TimerColors.TextPrimary,
+                                    )
+                                }
+                                Text(
+                                    text = config.repeatRounds.toString(),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = TimerColors.TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
+                                IconButton(
+                                    onClick = {
+                                        if (config.repeatRounds < 100) {
+                                            updateConfig(repeatRounds = config.repeatRounds + 1)
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = "Increase Rounds",
+                                        tint = TimerColors.TextPrimary,
+                                    )
+                                }
+                            } else {
+                                ProLockChip(
+                                    onClick = {
+                                        onUpgradeTap("repeat_loop")
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        @Composable
+        fun SoundArsenalSection() {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Sound Arsenal",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
+                        modifier =
+                            Modifier.pointerInput(isPro) {
+                                detectTapGestures(
+                                    onTap = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showArsenal = !showArsenal
+                                    },
+                                    onPress = {
+                                        val released = withTimeoutOrNull(8000L) { tryAwaitRelease() }
+                                        if (released == null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onSecretUnlock()
+                                        }
+                                    },
+                                )
+                            },
+                    )
+
+                    if (!isPro) {
+                        ProLockChip(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onUpgradeTap("pro_sounds")
+                            },
+                            modifier =
+                                Modifier.semantics { contentDescription = "Unlock Sound Arsenal" },
+                        )
+                    }
+                }
+
+                val actionLabel =
+                    when {
+                        showArsenal -> "Hide Sound Arsenal"
+                        isPro -> "View Sound Arsenal"
+                        else -> "Preview Sounds"
+                    }
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TimerColors.AccentText,
+                    fontWeight = FontWeight.Bold,
+                    modifier =
+                        Modifier.clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showArsenal = !showArsenal
+                        },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showArsenal,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                SoundArsenalCard(
+                    config = config,
+                    isPro = isPro,
+                    proSoundTrialActive = proSoundTrialActive,
+                    showRewardedAdOffer = showRewardedAdOffer,
+                    padding = spacing.cardContent,
+                    headerToContent = spacing.headerToContent,
+                    onSelectSound = { sound ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        updateConfig(soundType = sound)
+                        onSoundPreview(sound)
+                    },
+                    onPreviewSound = onSoundPreview,
+                    onUpgradeTap = onUpgradeTap,
+                    onWatchRewardedAd = onWatchRewardedAd,
+                )
+            }
+        }
 
         Scaffold(
             topBar = {
-                if (!isCompactHeight) {
-                    TopAppBar(
+                if (showTitle) {
+                    CenterAlignedTopAppBar(
                         title = {
                             Text(
                                 text = "Random Tactical Timer",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = TimerColors.TextPrimary,
                             )
                         },
@@ -342,6 +895,8 @@ fun TimerSetupScreen(
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        .semantics { testTagsAsResourceId = true }
+                        .testTag("setup_home")
                         .padding(paddingValues)
                         .padding(horizontal = spacing.outerHorizontal),
                 verticalArrangement = Arrangement.spacedBy(spacing.listItem),
@@ -373,589 +928,54 @@ fun TimerSetupScreen(
                     }
                 }
 
-                // 1. Timer Range Card
                 item {
-                    GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconLabel(
-                                    text = "Timer Range",
-                                    icon = Icons.Outlined.Timer,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TimerColors.TextPrimary,
-                                )
-                                Spacer(modifier = Modifier.weight(1f))
-                                if (!isPro) {
-                                    Text(
-                                        text = "PRO: 1H \uD83D\uDD12",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TimerColors.AccentText,
-                                        modifier =
-                                            Modifier.combinedClickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = {
-                                                    onUpgradeTap("extended_range")
-                                                },
-                                                onLongClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onSecretUnlock()
-                                                },
-                                            ),
-                                    )
-                                } else {
-                                    FilterChip(
-                                        selected = config.useExtendedRange,
-                                        onClick = {
-                                            val result =
-                                                toggleExtendedRange(
-                                                    current = config,
-                                                    profiles =
-                                                        RangeToggleProfiles(
-                                                            freeMinSeconds = storedFreeMinSeconds,
-                                                            freeMaxSeconds = storedFreeMaxSeconds,
-                                                            extendedMinSeconds = storedExtendedMinSeconds,
-                                                            extendedMaxSeconds = storedExtendedMaxSeconds,
-                                                        ),
-                                                )
-                                            storedFreeMinSeconds = result.profiles.freeMinSeconds
-                                            storedFreeMaxSeconds = result.profiles.freeMaxSeconds
-                                            storedExtendedMinSeconds = result.profiles.extendedMinSeconds
-                                            storedExtendedMaxSeconds = result.profiles.extendedMaxSeconds
-                                            onConfigChange(result.config)
-                                        },
-                                        label = {
-                                            Text(
-                                                text = if (config.useExtendedRange) "1H" else "5m",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (config.useExtendedRange) FontWeight.Bold else FontWeight.Normal,
-                                            )
-                                        },
-                                        colors =
-                                            FilterChipDefaults.filterChipColors(
-                                                containerColor = TimerColors.GlassBackground,
-                                                selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.3f),
-                                                labelColor = TimerColors.TextSecondary,
-                                                selectedLabelColor = TimerColors.AccentText,
-                                            ),
-                                        border =
-                                            FilterChipDefaults.filterChipBorder(
-                                                borderColor = TimerColors.GlassBorder,
-                                                selectedBorderColor = TimerColors.AccentPrimary,
-                                                enabled = true,
-                                                selected = config.useExtendedRange,
-                                            ),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(spacing.headerToContent))
-                            Text(
-                                text = "Each timer picks a random duration in your range \u2014 stay ready for anything.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(spacing.headerToContent))
-
-                            val maxRange =
-                                if (isPro &&
-                                    config.useExtendedRange
-                                ) {
-                                    TimerConfig.MAX_SECONDS_PRO
-                                } else {
-                                    TimerConfig.MAX_SECONDS_FREE
-                                }
-                            TimeRangeSliders(
-                                minValue = config.minSeconds,
-                                maxValue = config.maxSeconds,
-                                maxSliderRange = maxRange.toFloat(),
-                                compactMode = isCompactHeight,
-                                onMinChange = { newMin ->
-                                    val (min, max) =
-                                        TimeRangeAdjuster.adjustForMinChange(
-                                            currentMinSeconds = config.minSeconds,
-                                            currentMaxSeconds = config.maxSeconds,
-                                            newMinSeconds = newMin,
-                                            maxSecondsLimit = maxRange,
-                                        )
-                                    updateConfig(minSeconds = min, maxSeconds = max)
-                                },
-                                onMaxChange = { newMax ->
-                                    val (adjMin, adjMax) =
-                                        TimeRangeAdjuster.adjustForMaxChange(
-                                            currentMinSeconds = config.minSeconds,
-                                            currentMaxSeconds = config.maxSeconds,
-                                            newMaxSeconds = newMax,
-                                            maxSecondsLimit = maxRange,
-                                        )
-                                    updateConfig(minSeconds = adjMin, maxSeconds = adjMax)
-                                },
-                            )
-                        }
-                    }
-                }
-
-                // 2. Alarm Sound (Unified: Duration, Sounds, Volume, Vibration)
-                item {
-                    GlassCard(modifier = Modifier.fillMaxWidth(), padding = spacing.cardContent) {
-                        Column {
-                            IconLabel(
-                                text = "Alarm Sound",
-                                icon = Icons.Filled.Notifications,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TimerColors.TextPrimary,
-                            )
-
-                            Spacer(modifier = Modifier.height(spacing.headerToContent))
-
-                            // Duration Chips
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.chipGap),
-                            ) {
-                                TimerConfig.ALARM_DURATION_OPTIONS.forEach { duration ->
-                                    FilterChip(
-                                        selected = config.alarmDuration == duration,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            updateConfig(alarmDuration = duration)
-                                        },
-                                        label = {
-                                            Text(
-                                                text = "${duration}s",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color =
-                                                    if (config.alarmDuration ==
-                                                        duration
-                                                    ) {
-                                                        TimerColors.AccentText
-                                                    } else {
-                                                        TimerColors.TextSecondary
-                                                    },
-                                            )
-                                        },
-                                        colors =
-                                            FilterChipDefaults.filterChipColors(
-                                                containerColor = TimerColors.GlassBackground,
-                                                selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.2f),
-                                            ),
-                                        border =
-                                            FilterChipDefaults.filterChipBorder(
-                                                borderColor = TimerColors.GlassBorder,
-                                                selectedBorderColor = TimerColors.AccentPrimary,
-                                                enabled = true,
-                                                selected = config.alarmDuration == duration,
-                                            ),
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // AI Voice Callouts (Elite Feature)
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top,
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        IconLabel(
-                                            text = "Voice Callouts",
-                                            icon = Icons.Filled.GraphicEq,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
-                                        )
-                                        Text(
-                                            text = "Time checks and command cues that keep you sharp under pressure",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TimerColors.TextMuted,
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    if (isPro) {
-                                        Switch(
-                                            checked = config.voiceEnabled,
-                                            onCheckedChange = { updateConfig(voiceEnabled = it) },
-                                            colors = tacticalSwitchColors(),
-                                        )
-                                    } else {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Surface(
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onCommandCuePreview(config.voiceGender)
-                                                },
-                                                shape = RoundedCornerShape(4.dp),
-                                                color = TimerColors.AccentPrimary.copy(alpha = 0.1f),
-                                            ) {
-                                                Text(
-                                                    text = "PREVIEW",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = TimerColors.AccentText,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                )
-                                            }
-                                            ProLockChip(
-                                                onClick = {
-                                                    onUpgradeTap("voice_callouts")
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (config.voiceEnabled || !isPro) {
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        VoiceGender.entries.forEach { gender ->
-                                            FilterChip(
-                                                selected = config.voiceGender == gender,
-                                                onClick = {
-                                                    updateConfig(voiceGender = gender)
-                                                    onVoiceGenderSelected(gender)
-                                                    onCommandCuePreview(gender)
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text =
-                                                            if (gender == VoiceGender.MALE) {
-                                                                "Male"
-                                                            } else {
-                                                                "Female"
-                                                            },
-                                                    )
-                                                },
-                                                colors =
-                                                    FilterChipDefaults.filterChipColors(
-                                                        selectedContainerColor = TimerColors.AccentPrimary.copy(alpha = 0.2f),
-                                                        selectedLabelColor = TimerColors.AccentText,
-                                                    ),
-                                                border =
-                                                    FilterChipDefaults.filterChipBorder(
-                                                        selectedBorderColor = TimerColors.AccentPrimary,
-                                                        enabled = true,
-                                                        selected = config.voiceGender == gender,
-                                                    ),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Core Sounds
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                SoundTypeButton(
-                                    label = "Fire Alarm",
-                                    icon = Icons.Filled.LocalFireDepartment,
-                                    selected = config.soundType == SoundType.INTENSE,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        updateConfig(soundType = SoundType.INTENSE)
-                                        onSoundPreview(SoundType.INTENSE)
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                SoundTypeButton(
-                                    label = "Gentle",
-                                    icon = Icons.Filled.WaterDrop,
-                                    selected = config.soundType == SoundType.GENTLE,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        updateConfig(soundType = SoundType.GENTLE)
-                                        onSoundPreview(SoundType.GENTLE)
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            // Volume
-                            VolumeSlider(
-                                value = config.volume,
-                                onValueChange = {
-                                    updateConfig(volume = it)
-                                    onVolumePreview(it)
-                                },
-                                onValueChangeFinished = { },
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Vibration
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Vibration",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TimerColors.TextSecondary,
-                                )
-                                Switch(
-                                    checked = config.vibrationEnabled,
-                                    onCheckedChange = { newValue ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onConfigChange(
-                                            config.copy(vibrationEnabled = newValue),
-                                        )
-                                    },
-                                    colors = tacticalSwitchColors(),
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(spacing.listItem))
-
-                    // 3. Loop & Rounds (Pro)
-                    GlassCard {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconLabel(
-                                    text = "Repeat Loop",
-                                    icon = Icons.Filled.Repeat,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-
-                                Switch(
-                                    checked = config.repeatEnabled,
-                                    onCheckedChange = { updateConfig(repeatEnabled = it) },
-                                    colors = tacticalSwitchColors(),
-                                )
-                            }
-
-                            if (config.repeatEnabled) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = repeatLoopDetailTitle(isPro = isPro),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
-                                        )
-                                        Text(
-                                            text =
-                                                repeatLoopDetailSummary(
-                                                    isPro = isPro,
-                                                    repeatRounds = config.repeatRounds,
-                                                ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TimerColors.AccentText,
-                                        )
-                                    }
-
-                                    if (isPro) {
-                                        IconButton(
-                                            onClick = {
-                                                if (config.repeatRounds > 0) {
-                                                    updateConfig(repeatRounds = config.repeatRounds - 1)
-                                                }
-                                            },
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Remove,
-                                                contentDescription = "Decrease Rounds",
-                                                tint = TimerColors.TextPrimary,
-                                            )
-                                        }
-                                        Text(
-                                            text = config.repeatRounds.toString(),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = TimerColors.TextPrimary,
-                                            modifier = Modifier.padding(horizontal = 8.dp),
-                                        )
-                                        IconButton(
-                                            onClick = {
-                                                if (config.repeatRounds < 100) {
-                                                    updateConfig(repeatRounds = config.repeatRounds + 1)
-                                                }
-                                            },
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Add,
-                                                contentDescription = "Increase Rounds",
-                                                tint = TimerColors.TextPrimary,
-                                            )
-                                        }
-                                    } else {
-                                        ProLockChip(
-                                            onClick = {
-                                                onUpgradeTap("repeat_loop")
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 3. Sound Arsenal
-                item {
-                    Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Sound Arsenal",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isPro) TimerColors.TextPrimary else TimerColors.TextMuted,
-                                modifier =
-                                    Modifier.pointerInput(isPro, isCompactHeight) {
-                                        detectTapGestures(
-                                            onTap = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                if (isCompactHeight) {
-                                                    showArsenalSheet = true
-                                                } else {
-                                                    showArsenal = !showArsenal
-                                                }
-                                            },
-                                            onPress = {
-                                                val released = withTimeoutOrNull(8000L) { tryAwaitRelease() }
-                                                if (released == null) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onSecretUnlock()
-                                                }
-                                            },
-                                        )
-                                    },
-                            )
-
-                            if (!isPro) {
-                                ProLockChip(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onUpgradeTap("pro_sounds")
-                                    },
-                                    modifier =
-                                        Modifier.semantics { contentDescription = "Unlock Sound Arsenal" },
-                                )
-                            }
-                        }
-
-                        val actionLabel =
-                            when {
-                                isCompactHeight && isPro -> "Open Sound Arsenal"
-                                isCompactHeight -> "Preview Sounds"
-                                showArsenal -> "Hide Sound Arsenal"
-                                isPro -> "View Sound Arsenal"
-                                else -> "Preview Sounds"
-                            }
-                        Text(
-                            text = actionLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.AccentText,
-                            fontWeight = FontWeight.Bold,
-                            modifier =
-                                Modifier.clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (isCompactHeight) {
-                                        showArsenalSheet = true
-                                    } else {
-                                        showArsenal = !showArsenal
-                                    }
-                                },
-                        )
-                    }
-                }
-
-                // Sound Arsenal
-                item {
-                    if (!isCompactHeight) {
-                        AnimatedVisibility(
-                            visible = showArsenal,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically(),
-                        ) {
-                            SoundArsenalCard(
-                                config = config,
-                                isPro = isPro,
-                                proSoundTrialActive = proSoundTrialActive,
-                                showRewardedAdOffer = showRewardedAdOffer,
-                                padding = spacing.cardContent,
-                                headerToContent = spacing.headerToContent,
-                                onSelectSound = { sound ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    updateConfig(soundType = sound)
-                                    onSoundPreview(sound)
-                                },
-                                onPreviewSound = onSoundPreview,
-                                onUpgradeTap = onUpgradeTap,
-                                onWatchRewardedAd = onWatchRewardedAd,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (isCompactHeight && showArsenalSheet) {
-                ModalBottomSheet(
-                    onDismissRequest = { showArsenalSheet = false },
-                    containerColor = TimerColors.BackgroundDark,
-                    contentColor = TimerColors.TextPrimary,
-                ) {
-                    SoundArsenalCard(
+                    DrillPresetSection(
                         config = config,
-                        isPro = isPro,
-                        proSoundTrialActive = proSoundTrialActive,
-                        showRewardedAdOffer = showRewardedAdOffer,
-                        padding = spacing.cardContent,
-                        headerToContent = spacing.headerToContent,
-                        onSelectSound = { sound ->
+                        formatSeconds = ::formatTime,
+                        onPresetTap = { preset ->
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            updateConfig(soundType = sound)
-                            onSoundPreview(sound)
+                            onConfigChange(preset.applyTo(config))
                         },
-                        onPreviewSound = onSoundPreview,
-                        onUpgradeTap = onUpgradeTap,
-                        onWatchRewardedAd = onWatchRewardedAd,
+                        onCustomTap = { showCustomRange = true },
                     )
                 }
+
+                item {
+                    RangeSummaryCard(
+                        minText = formatTime(config.minSeconds),
+                        maxText = formatTime(config.maxSeconds),
+                        onAdjust = { showCustomRange = true },
+                        proBadge = { if (!isPro) ExtendedRangeLock() },
+                    )
+                }
+
+                if (!isPro) {
+                    item {
+                        ProUpsellCard(onUnlock = { onUpgradeTap("setup_upgrade_cta") })
+                    }
+                }
+
+                item {
+                    SecondaryButton(
+                        text = "Settings",
+                        onClick = { showSettings = true },
+                        modifier = Modifier.testTag("open_settings"),
+                    )
+                }
+            }
+        }
+
+        if (showCustomRange) {
+            FullHeightSheet(title = "Custom Range", onDismiss = { showCustomRange = false }) {
+                TimerRangeCard()
+            }
+        }
+
+        if (showSettings) {
+            FullHeightSheet(title = "Settings", onDismiss = { showSettings = false }) {
+                AlarmSoundCard()
+                RepeatLoopCard()
+                SoundArsenalSection()
             }
         }
     }

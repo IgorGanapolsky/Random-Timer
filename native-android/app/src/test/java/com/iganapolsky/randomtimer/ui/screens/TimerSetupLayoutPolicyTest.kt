@@ -22,4 +22,10 @@ class TimerSetupLayoutPolicyTest {
     fun `compact mode disabled for large screens`() {
         assertThat(TimerSetupLayoutPolicy.isCompactHeightViewport(900)).isFalse()
     }
+
+    @Test
+    fun `title shows on every upright phone but not on its side`() {
+        assertThat(TimerSetupLayoutPolicy.showsTitleBar(640)).isTrue()
+        assertThat(TimerSetupLayoutPolicy.showsTitleBar(360)).isFalse()
+    }
 }

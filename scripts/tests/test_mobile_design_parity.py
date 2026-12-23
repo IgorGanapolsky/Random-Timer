@@ -55,3 +55,40 @@ def test_android_red_text_uses_the_readable_red() -> None:
         source = (ANDROID / f"ui/screens/{screen}.kt").read_text(encoding="utf-8")
         for call in re.findall(r"\bText\((?:[^()]|\([^()]*\))*\)", source):
             assert "TimerColors.AccentPrimary" not in call, f"{screen}: {call}"
+
+
+def test_home_offers_the_same_drills() -> None:
+    android = re.findall(
+        r'\("(\w+)", minSeconds = (\d+), maxSeconds = (\d+)\)',
+        (ANDROID / "domain/model/DrillPreset.kt").read_text(encoding="utf-8"),
+    )
+    ios = re.findall(
+        r'name: "(\w+)", minSeconds: (\d+), maxSeconds: (\d+)',
+        (IOS_UI / "Screens/TimerSetupScreen.swift").read_text(encoding="utf-8"),
+    )
+
+    assert ios
+    assert android == ios
+
+
+def test_home_has_the_same_sections() -> None:
+    android = "".join(
+        (ANDROID / path).read_text(encoding="utf-8")
+        for path in ("ui/screens/TimerSetupScreen.kt", "ui/components/HomeSections.kt")
+    )
+    ios = (IOS_UI / "Screens/TimerSetupScreen.swift").read_text(encoding="utf-8")
+
+    for label in (
+        "PICK A DRILL",
+        "Custom",
+        "Fine-tune",
+        "Timer Range",
+        "Adjust range",
+        "Train like a Pro",
+        "Unlock Pro",
+        "Settings",
+        "Custom Range",
+        "Done",
+    ):
+        assert f'"{label}"' in ios, label
+        assert f'"{label}"' in android, label
