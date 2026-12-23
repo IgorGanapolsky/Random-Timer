@@ -1,0 +1,80 @@
+name: Capture iOS store screenshots
+# Temporary: lives only on this branch. Captures simulator screens and commits them here.
+on:
+  push:
+    branches: [claude/ios-store-shots-capture]
+    paths: ['.github/workflows/capture-store-shots.yml', 'scripts/generate_ios_store_creatives.py']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pick simulators
+        run: |
+          pick() { xcrun simctl list devices available | grep -E "$1" | grep -oE '[0-9A-F-]{36}' | head -1; }
+          PHONE=$(pick 'iPhone 1[67] Pro Max'); PAD=$(pick 'iPad Pro 13-inch')
+          xcrun simctl list devices available | grep -E 'Pro Max|13-inch'
+          test -n "$PHONE" && test -n "$PAD"
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"; echo "PAD=$PAD" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: native-ios
+        run: |
+          xcodebuild build -project RandomTimer.xcodeproj -scheme RandomTimer \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath build/shots -quiet \
+            CODE_SIGNING_ALLOWED=NO POSTHOG_API_KEY=phc_ci_dummy_key_not_real
+      - name: Install Maestro
+        run: |
+          curl -Ls https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Capture
+        env:
+          MAESTRO_DISABLE_ANALYTICS: "true"
+        run: |
+          set -euo pipefail
+          APP=native-ios/build/shots/Build/Products/Debug-iphonesimulator/RandomTimer.app
+          ID=com.igorganapolsky.randomtimer
+          OUT=native-ios/fastlane/screenshots/en-US/originals/_backup/20261222_220000
+          mkdir -p "$OUT"
+          cat > /tmp/settings.yaml <<'Y'
+          appId: com.igorganapolsky.randomtimer
+          ---
+          - launchApp
+          - tapOn: "Settings"
+          - extendedWaitUntil:
+              visible: "Alarm Sound"
+              timeout: 15000
+          - waitForAnimationToEnd
+          Y
+          for pair in "iphone:$PHONE" "ipad:$PAD"; do
+            name=${pair%%:*}; sim=${pair#*:}
+            xcrun simctl boot "$sim" || true
+            xcrun simctl bootstatus "$sim" -b
+            xcrun simctl ui "$sim" appearance dark
+            xcrun simctl status_bar "$sim" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+            xcrun simctl install "$sim" "$APP"
+            xcrun simctl privacy "$sim" grant notifications "$ID" || true
+            shot() { xcrun simctl io "$sim" screenshot --type=png "$OUT/${name}_$1_raw.png"; }
+            xcrun simctl launch "$sim" "$ID"; sleep 15; shot setup
+            for state in running paused; do
+              xcrun simctl terminate "$sim" "$ID" || true
+              xcrun simctl launch "$sim" "$ID" -ui-test-state "$state"; sleep 8; shot "$state"
+            done
+            xcrun simctl terminate "$sim" "$ID" || true
+            maestro test -p ios --device "$sim" /tmp/settings.yaml
+            sleep 2; shot sound
+            xcrun simctl shutdown "$sim"
+          done
+      - name: Build store images
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
+          /tmp/v/bin/python scripts/generate_ios_store_creatives.py
+      - name: Commit to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add native-ios/fastlane/screenshots
+          git commit -m "chore(store): capture iOS store screenshots"
+          git push origin HEAD:claude/ios-store-shots-capture
