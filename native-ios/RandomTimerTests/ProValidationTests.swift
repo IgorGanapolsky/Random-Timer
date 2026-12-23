@@ -146,6 +146,25 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertEqual(freshResult, .restored)
     }
 
+    @MainActor
+    func testRestoreGivesUpOnAStuckLookupAndTheNextTapStartsFresh() async {
+        let lookup = PurchaseRestoreLookup()
+        let stuck: @MainActor () async -> ProRestoreResult = {
+            // Ignores cancellation, like a StoreKit read that never answers in time.
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { continuation.resume() }
+            }
+            return .notFound
+        }
+        _ = lookup.start(stuck)
+
+        let first = await lookup.result(within: .milliseconds(100), stuck)
+        XCTAssertEqual(first, .timedOut)
+
+        let second = await lookup.result(within: .seconds(10)) { .restored }
+        XCTAssertEqual(second, .restored)
+    }
+
     func testUiTestProLaunchArgumentOverridesEntitlementToBase() {
         XCTAssertEqual(
             ProManager.entitlementOverride(forLaunchArguments: ["-ui-test-pro", "true"]),

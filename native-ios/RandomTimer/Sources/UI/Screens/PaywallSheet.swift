@@ -166,6 +166,7 @@ struct PaywallSheet: View {
     @State private var hasTrackedDismiss = false
     @State private var purchaseError: String?
     @State private var showEmptyRestore = false
+    @State private var restoreTimedOut = false
     @State private var isRestoring = false
     @State private var selectedPlan: PaywallPlanSelection
     @State private var introOfferEligibleProductIDs: Set<String> = []
@@ -466,11 +467,15 @@ struct PaywallSheet: View {
                     .font(.headline)
             } else if showEmptyRestore {
                 // Keep the result in the pinned area until it is acknowledged.
-                Text("No previous purchase was found for this Apple ID.")
+                Text(restoreTimedOut
+                    ? "We couldn't finish checking your purchases."
+                    : "No previous purchase was found for this Apple ID.")
                     .font(.headline)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("If you bought Pro with a different Apple ID, sign in with it and try again.")
+                Text(restoreTimedOut
+                    ? "Check your connection, then tap Restore purchase again."
+                    : "If you bought Pro with a different Apple ID, sign in with it and try again.")
                     .font(.footnote)
                     .foregroundColor(.textSecondary)
                     .multilineTextAlignment(.center)
@@ -568,7 +573,7 @@ struct PaywallSheet: View {
         guard !isRestoring && !showEmptyRestore else { return }
         isRestoring = true
         defer { isRestoring = false }
-        let result = await proManager.restorePurchases()
+        let result = await proManager.restorePurchases(timeout: .seconds(20))
         AnalyticsService.shared.track(AnalyticsEvents.paywallRestoreResult, properties: [
             AnalyticsProperties.entryPoint: entryPoint.rawValue,
             AnalyticsProperties.result: result.rawValue,
@@ -578,6 +583,7 @@ struct PaywallSheet: View {
             hasTrackedDismiss = true
             dismiss()
         } else {
+            restoreTimedOut = result == .timedOut
             showEmptyRestore = true
         }
     }

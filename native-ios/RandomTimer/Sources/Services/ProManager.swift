@@ -168,6 +168,11 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         await restoreLookup.start { await self.readCurrentEntitlements() }.value
     }
 
+    /// Restore for a waiting user. StoreKit can take minutes or never answer, so this gives up after `timeout`.
+    func restorePurchases(timeout: Duration) async -> ProRestoreResult {
+        await restoreLookup.result(within: timeout) { await self.readCurrentEntitlements() }
+    }
+
     private func readCurrentEntitlements() async -> ProRestoreResult {
         if let launchOverrideEntitlementLevel {
             entitlementLevel = launchOverrideEntitlementLevel
@@ -186,6 +191,9 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
                 }
             }
         }
+
+        // An abandoned read may be cut short, so it must not downgrade a paying user.
+        guard !Task.isCancelled else { return .timedOut }
 
         let wasPro = isPro
         guard !debugOverrideActive else { return wasPro ? .alreadyUnlocked : .notFound }
@@ -316,20 +324,69 @@ enum ProRestoreResult: String {
     case restored = "restored"
     case alreadyUnlocked = "already_unlocked"
     case notFound = "not_found"
+    case timedOut = "timed_out"
 }
 
 /// A tap during the launch check shares that check. A later tap always reads StoreKit again.
 @MainActor
 final class PurchaseRestoreLookup {
     private var active: Task<ProRestoreResult, Never>?
+    private var activeID = 0
 
     func start(_ operation: @escaping @MainActor () async -> ProRestoreResult) -> Task<ProRestoreResult, Never> {
         if let active { return active }
+        activeID += 1
+        let id = activeID
         let lookup = Task {
-            defer { self.active = nil }
-            return await operation()
+            let result = await operation()
+            self.clear(id)
+            return result
         }
         active = lookup
         return lookup
+    }
+
+    /// Waits for the shared check, but never longer than `timeout`.
+    /// On timeout the stuck check is dropped, so the next tap asks StoreKit again.
+    func result(
+        within timeout: Duration,
+        _ operation: @escaping @MainActor () async -> ProRestoreResult
+    ) async -> ProRestoreResult {
+        let lookup = start(operation)
+        let id = activeID
+        return await withCheckedContinuation { continuation in
+            let answer = FirstRestoreAnswer(continuation)
+            let timer = Task {
+                try? await Task.sleep(for: timeout)
+                guard !Task.isCancelled else { return }
+                lookup.cancel()
+                self.clear(id)
+                answer.send(.timedOut)
+            }
+            Task {
+                let result = await lookup.value
+                timer.cancel()
+                answer.send(result)
+            }
+        }
+    }
+
+    private func clear(_ id: Int) {
+        if id == activeID { active = nil }
+    }
+}
+
+/// Resumes a continuation once, with whichever answer arrives first.
+@MainActor
+private final class FirstRestoreAnswer {
+    private var continuation: CheckedContinuation<ProRestoreResult, Never>?
+
+    init(_ continuation: CheckedContinuation<ProRestoreResult, Never>) {
+        self.continuation = continuation
+    }
+
+    func send(_ result: ProRestoreResult) {
+        continuation?.resume(returning: result)
+        continuation = nil
     }
 }
