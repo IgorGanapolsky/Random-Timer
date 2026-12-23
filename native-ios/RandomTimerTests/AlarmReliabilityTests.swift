@@ -192,7 +192,14 @@ final class AlarmReliabilityTests: XCTestCase {
     private func makeRealStorage() -> StorageService {
         let suite = "AlarmReliabilityTests.\(UUID().uuidString)"
         addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        return StorageService(defaults: UserDefaults(suiteName: suite) ?? .standard)
+        return Self.storage(inSuite: suite)
+    }
+
+    private nonisolated static func storage(inSuite suite: String) -> StorageService {
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            preconditionFailure("could not create test storage")
+        }
+        return StorageService(defaults: defaults)
     }
 
     /// 10 of 60 seconds ran, but the clock says the timer started long ago.
