@@ -1,5 +1,6 @@
 package com.iganapolsky.randomtimer.domain.repository
 
+import com.iganapolsky.randomtimer.domain.model.SavedTimer
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import kotlinx.coroutines.flow.Flow
@@ -19,9 +20,9 @@ interface TimerRepository {
     suspend fun saveTimerConfig(config: TimerConfig)
 
     /**
-     * Get the current active timer state, if any.
+     * Get the active timer as it was last saved, if any.
      */
-    fun getActiveTimer(): Flow<TimerState?>
+    fun getActiveTimer(): Flow<SavedTimer?>
 
     /**
      * Save the active timer state for recovery after app restart.

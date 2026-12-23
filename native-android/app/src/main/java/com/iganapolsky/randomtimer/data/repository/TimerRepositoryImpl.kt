@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.iganapolsky.randomtimer.billing.ProManager
 import com.iganapolsky.randomtimer.domain.model.EntitlementLevel
+import com.iganapolsky.randomtimer.domain.model.SavedTimer
 import com.iganapolsky.randomtimer.domain.model.SoundType
 import com.iganapolsky.randomtimer.domain.model.TimeRangeAdjuster
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
@@ -62,7 +63,7 @@ class TimerRepositoryImpl
             )
         }
 
-        private fun Preferences.toTimerConfig(): TimerConfig =
+        private fun Preferences.toStoredConfig(): TimerConfig =
             TimerConfig(
                 minSeconds = this[KEY_MIN_SECONDS] ?: TimerConfig.DEFAULT.minSeconds,
                 maxSeconds = this[KEY_MAX_SECONDS] ?: 30,
@@ -90,9 +91,9 @@ class TimerRepositoryImpl
                         }
                     } ?: VoiceGender.MALE,
                 repeatRounds = this[KEY_REPEAT_ROUNDS] ?: 0,
-            ).clampedForPro()
+            )
 
-        override fun getTimerConfig(): Flow<TimerConfig> = dataStore.data.map { preferences -> preferences.toTimerConfig() }
+        override fun getTimerConfig(): Flow<TimerConfig> = dataStore.data.map { preferences -> preferences.toStoredConfig().clampedForPro() }
 
         override suspend fun saveTimerConfig(config: TimerConfig) {
             dataStore.edit { preferences ->
@@ -111,23 +112,29 @@ class TimerRepositoryImpl
             }
         }
 
-        override fun getActiveTimer(): Flow<TimerState?> {
+        override fun getActiveTimer(): Flow<SavedTimer?> {
             return dataStore.data.map { preferences ->
                 val targetMs = preferences[KEY_ACTIVE_TARGET] ?: return@map null
                 val remainingMs = preferences[KEY_ACTIVE_REMAINING] ?: return@map null
                 val statusStr = preferences[KEY_ACTIVE_STATUS] ?: return@map null
                 val startedAt = preferences[KEY_ACTIVE_STARTED_AT] ?: return@map null
                 val roundCount = preferences[KEY_ACTIVE_ROUND_COUNT] ?: 1
+                // Missing in timers saved by older versions, which never removed finished ones.
+                val savedAt = preferences[KEY_ACTIVE_SAVED_AT] ?: return@map null
 
-                val config = preferences.toTimerConfig()
-
-                TimerState(
-                    config = config,
-                    targetDuration = targetMs.milliseconds,
-                    remainingDuration = remainingMs.milliseconds,
-                    status = TimerStatus.valueOf(statusStr),
-                    startedAt = startedAt,
-                    roundCount = roundCount,
+                SavedTimer(
+                    state =
+                        TimerState(
+                            // Not clamped: Pro status isn't known yet right after a restart, and
+                            // this timer was already allowed when it started.
+                            config = preferences.toStoredConfig(),
+                            targetDuration = targetMs.milliseconds,
+                            remainingDuration = remainingMs.milliseconds,
+                            status = TimerStatus.valueOf(statusStr),
+                            startedAt = startedAt,
+                            roundCount = roundCount,
+                        ),
+                    savedAtMillis = savedAt,
                 )
             }
         }
@@ -139,6 +146,7 @@ class TimerRepositoryImpl
                 preferences[KEY_ACTIVE_STATUS] = state.status.name
                 preferences[KEY_ACTIVE_STARTED_AT] = state.startedAt
                 preferences[KEY_ACTIVE_ROUND_COUNT] = state.roundCount
+                preferences[KEY_ACTIVE_SAVED_AT] = System.currentTimeMillis()
             }
         }
 
@@ -148,6 +156,8 @@ class TimerRepositoryImpl
                 preferences.remove(KEY_ACTIVE_REMAINING)
                 preferences.remove(KEY_ACTIVE_STATUS)
                 preferences.remove(KEY_ACTIVE_STARTED_AT)
+                preferences.remove(KEY_ACTIVE_ROUND_COUNT)
+                preferences.remove(KEY_ACTIVE_SAVED_AT)
             }
         }
 
@@ -172,5 +182,6 @@ class TimerRepositoryImpl
             private val KEY_ACTIVE_STATUS = stringPreferencesKey("active_status")
             private val KEY_ACTIVE_STARTED_AT = longPreferencesKey("active_started_at")
             private val KEY_ACTIVE_ROUND_COUNT = intPreferencesKey("active_round_count")
+            private val KEY_ACTIVE_SAVED_AT = longPreferencesKey("active_saved_at")
         }
     }
