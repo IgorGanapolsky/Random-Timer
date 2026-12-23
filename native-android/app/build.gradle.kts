@@ -47,8 +47,8 @@ android {
         applicationId = "com.iganapolsky.randomtimer"
         minSdk = 26
         targetSdk = ciTargetSdk ?: 36
-        versionCode = ciVersionCode ?: 1778679363
-        versionName = "1.3.61"
+        versionCode = ciVersionCode ?: 1778679364
+        versionName = "1.3.62"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
