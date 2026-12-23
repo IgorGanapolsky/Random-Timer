@@ -137,6 +137,11 @@ jobs:
         if: always()
         run: |
           # Any app crash report on the runner during the flows fails the job.
+          for f in ~/Library/Logs/DiagnosticReports/RandomTimer*.ips; do
+            [ -f "$f" ] || continue
+            echo "=== $f"
+            tail -n +2 "$f" | jq -r '.asi, .exception, (.usedImages as $i | .threads[] | select(.triggered) | .queue, (.frames[] | "\($i[.imageIndex].name) \(.symbol) \(.sourceFile // ""):\(.sourceLine // "")"))' || true
+          done
           if ls ~/Library/Logs/DiagnosticReports/RandomTimer* 2>/dev/null | grep -q .; then
             echo "::error::RandomTimer crash report found"; ls ~/Library/Logs/DiagnosticReports/RandomTimer*; exit 1
           fi
