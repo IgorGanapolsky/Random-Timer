@@ -1,6 +1,8 @@
 package com.iganapolsky.randomtimer.service
 
+import android.util.Log
 import com.iganapolsky.randomtimer.domain.model.TimerState
+import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.domain.repository.TimerRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -8,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +46,15 @@ class ActiveTimerRecorder
         }
 
         private suspend fun write(state: TimerState?) {
-            // TODO: save it, or remove it once it is over
+            try {
+                when (state?.status) {
+                    TimerStatus.RUNNING, TimerStatus.PAUSED, TimerStatus.WARNING, TimerStatus.DANGER ->
+                        repository.saveActiveTimer(state)
+                    TimerStatus.IDLE, TimerStatus.ALARM, TimerStatus.COMPLETE, null ->
+                        repository.clearActiveTimer()
+                }
+            } catch (error: IOException) {
+                Log.w("ActiveTimerRecorder", "Could not save the active timer", error)
+            }
         }
     }
