@@ -42,7 +42,7 @@ final class MonthlyContentReminderTests: XCTestCase {
         _ = NotificationService()
 
         let after = await monthlyReminders(settlingAt: 0)
-        XCTAssertEqual(after.map(\.content.title), [])
+        XCTAssertEqual(after.map(\.title), [])
     }
 
     func testNoReminderWhenThePackIsFromAnEarlierMonth() async {
@@ -52,7 +52,7 @@ final class MonthlyContentReminderTests: XCTestCase {
 
         try? await Task.sleep(for: .seconds(1))
         let reminders = await monthlyReminders(settlingAt: 0)
-        XCTAssertEqual(reminders.map(\.content.title), [])
+        XCTAssertEqual(reminders.map(\.title), [])
     }
 
     func testNoReminderForAPackThatIsAlreadyOut() async throws {
@@ -64,7 +64,7 @@ final class MonthlyContentReminderTests: XCTestCase {
 
         try? await Task.sleep(for: .seconds(1))
         let reminders = await monthlyReminders(settlingAt: 0)
-        XCTAssertEqual(reminders.map(\.content.title), [])
+        XCTAssertEqual(reminders.map(\.title), [])
     }
 
     func testAPackForTheComingMonthIsAnnouncedOnceOnThe1st() async throws {
@@ -75,9 +75,9 @@ final class MonthlyContentReminderTests: XCTestCase {
         service.scheduleMonthlyContentReminder(releaseMonth: month(of: nextFirst), now: midMonth)
 
         let reminders = await monthlyReminders(settlingAt: 1)
-        let trigger = try XCTUnwrap(reminders.first?.trigger as? UNCalendarNotificationTrigger)
-        XCTAssertFalse(trigger.repeats, "a repeating reminder would name the same month again and again")
-        XCTAssertEqual(trigger.nextTriggerDate(), nextFirst)
+        let reminder = try XCTUnwrap(reminders.first)
+        XCTAssertFalse(reminder.repeats, "a repeating reminder would name the same month again and again")
+        XCTAssertEqual(reminder.nextDate, nextFirst)
     }
 
     // MARK: - Helpers
@@ -96,14 +96,37 @@ final class MonthlyContentReminderTests: XCTestCase {
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
 
+    /// What the tests need from a notification request, which itself can't leave the callback.
+    private struct Reminder: Sendable {
+        let title: String
+        let repeats: Bool
+        let nextDate: Date?
+    }
+
     /// iOS applies changes a moment later, so wait up to 5 seconds for the expected count.
-    private func monthlyReminders(settlingAt count: Int = 1) async -> [UNNotificationRequest] {
-        var found: [UNNotificationRequest] = []
+    private func monthlyReminders(settlingAt count: Int = 1) async -> [Reminder] {
+        var found: [Reminder] = []
         for _ in 0..<50 {
-            found = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix("monthly_content") }
+            found = await scheduledMonthlyReminders()
             if found.count == count { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
         return found
+    }
+
+    private func scheduledMonthlyReminders() async -> [Reminder] {
+        await withCheckedContinuation { continuation in
+            center.getPendingNotificationRequests { @Sendable requests in
+                continuation.resume(returning: requests
+                    .filter { $0.identifier.hasPrefix("monthly_content") }
+                    .map {
+                        Reminder(
+                            title: $0.content.title,
+                            repeats: $0.trigger?.repeats ?? false,
+                            nextDate: ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
+                        )
+                    })
+            }
+        }
     }
 }
