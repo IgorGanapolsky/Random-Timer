@@ -73,6 +73,6 @@ sh("wm size 720x1280"); sh("wm density 320"); sh("settings put system font_scale
 sh("input swipe 360 900 360 300 400"); shot("small-home-2")
 tap("open_settings"); shot("small-settings"); tap("sheet_done"); tap("Start*"); shot("small-timer"); tap("Stop"); time.sleep(1); tap("Start*"); time.sleep(33); shot("small-alarm"); tap("Stop"); time.sleep(1)
 sh("wm size reset"); sh("wm density 420"); sh("settings put system font_scale 1.0")
-sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); time.sleep(2); launch(); shot("side-home"); tap("Start*"); shot("side-timer"); tap("Stop")
+sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); time.sleep(2); launch(); shot("side-home"); tap("Start*"); shot("side-timer"); wait("Silence", 45); shot("side-alarm"); tap("Stop")
 sh("settings put system user_rotation 0")
 print(sh(f"logcat -d -b crash")[-3000:])
