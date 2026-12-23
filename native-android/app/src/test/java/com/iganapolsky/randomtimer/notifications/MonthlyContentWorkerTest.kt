@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
+import androidx.work.testing.TestListenableWorkerBuilder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -32,6 +33,14 @@ class MonthlyContentWorkerTest {
     @After
     fun tearDown() {
         unmockkStatic(Calendar::class)
+    }
+
+    @Test
+    fun `Android can create the worker by itself`() = runBlocking {
+        // WorkManager only looks for a (Context, WorkerParameters) constructor.
+        val worker = TestListenableWorkerBuilder.from(context, MonthlyContentWorker::class.java).build()
+
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
     }
 
     @Test
