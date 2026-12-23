@@ -123,7 +123,7 @@ jobs:
       - name: Mobile Security Framework (MobSF)
         if: matrix.scan-type == 'mobile'
         continue-on-error: true
-        uses: MobSF/mobsfscan@4645ea70bc093268502fe9f6df93e41bb482254a # main
+        uses: MobSF/mobsfscan@e48f780d04c4fdd38ec07c1de3d2210513f48ecd # main
         with:
           args: ". --json --output mobile-security-results.json"
 
