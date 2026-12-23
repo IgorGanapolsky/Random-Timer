@@ -206,7 +206,7 @@ class XcodeCloudTests(unittest.TestCase):
         data = payload["data"]
         self.assertEqual(data["type"], "ciWorkflows")
         self.assertEqual(data["attributes"]["containerFilePath"], "native-ios/RandomTimer.xcodeproj")
-        self.assertEqual(data["attributes"]["actions"][0]["buildDistributionAudience"], "INTERNAL_TESTING")
+        self.assertEqual(data["attributes"]["actions"][0]["buildDistributionAudience"], "INTERNAL_ONLY")
         self.assertEqual(data["attributes"]["branchStartCondition"]["source"]["patterns"][0]["pattern"], "develop")
         self.assertEqual(data["relationships"]["repository"]["data"]["type"], "scmRepositories")
 

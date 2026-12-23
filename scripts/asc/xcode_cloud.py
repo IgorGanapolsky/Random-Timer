@@ -199,7 +199,7 @@ def build_workflow_payload(
                 "platform": "IOS",
                 "scheme": scheme,
                 "isRequiredToPass": True,
-                "buildDistributionAudience": "INTERNAL_TESTING",
+                "buildDistributionAudience": "INTERNAL_ONLY",
                 "testConfiguration": None,
             }
         ],
