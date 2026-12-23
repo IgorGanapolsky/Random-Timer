@@ -765,19 +765,18 @@ class TimerForegroundService : Service() {
         }
 
     private fun createAlarmNotification(): Notification {
-        val alarmTapIntent = createAlarmTapIntent()
-
         return NotificationCompat
             .Builder(this, CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle("Time's Up!")
             .setContentText("Your random timer has finished")
-            .setContentIntent(alarmTapIntent)
+            .setContentIntent(createAlarmTapIntent())
             .setOngoing(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setFullScreenIntent(alarmTapIntent, true)
+            // Android launches this by itself on a locked phone, so it must not silence like a tap.
+            .setFullScreenIntent(createMainActivityIntent(), true)
             .addAction(
                 R.drawable.ic_stop,
                 "Silence",
