@@ -33,17 +33,15 @@ final class ProMonthlyContentMessagingTests: XCTestCase {
 /// Checks what iOS itself holds as scheduled, so a reminder can't claim new audio that isn't there.
 @MainActor
 final class MonthlyContentReminderTests: XCTestCase {
-    private let center = UNUserNotificationCenter.current()
-
     override func setUp() async throws {
         // Provisional permission is granted without a prompt. iOS refuses requests without permission.
-        let granted = try await center.requestAuthorization(options: [.alert, .sound, .provisional])
+        let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .provisional])
         XCTAssertTrue(granted)
-        center.removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
 
     override func tearDown() async throws {
-        center.removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
 
     func testOpeningTheUpdatedAppCancelsTheRepeatingReminderFromOlderVersions() async throws {
@@ -51,7 +49,7 @@ final class MonthlyContentReminderTests: XCTestCase {
         let content = UNMutableNotificationContent()
         content.title = "New Audio Drops for July 2026"
         let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(day: 1, hour: 10), repeats: true)
-        try await center.add(UNNotificationRequest(identifier: "monthly_content", content: content, trigger: trigger))
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "monthly_content", content: content, trigger: trigger))
         let before = await monthlyReminders()
         XCTAssertEqual(before.count, 1, "the old reminder must be scheduled for this test to mean anything")
 
@@ -132,7 +130,7 @@ final class MonthlyContentReminderTests: XCTestCase {
 
     private func scheduledMonthlyReminders() async -> [Reminder] {
         await withCheckedContinuation { continuation in
-            center.getPendingNotificationRequests { @Sendable requests in
+            UNUserNotificationCenter.current().getPendingNotificationRequests { @Sendable requests in
                 continuation.resume(returning: requests
                     .filter { $0.identifier.hasPrefix("monthly_content") }
                     .map {
