@@ -1,4 +1,5 @@
 import XCTest
+import UserNotifications
 @testable import RandomTimer
 
 final class ProMonthlyContentMessagingTests: XCTestCase {
@@ -10,5 +11,99 @@ final class ProMonthlyContentMessagingTests: XCTestCase {
         let copy = ProMonthlyContentMessaging.notificationCopy(releaseMonth: "2026-05")
         XCTAssertEqual(copy.title, "New Audio Drops for May 2026")
         XCTAssertTrue(copy.body.contains("Sound Arsenal"))
+    }
+}
+
+/// Checks what iOS itself holds as scheduled, so a reminder can't claim new audio that isn't there.
+@MainActor
+final class MonthlyContentReminderTests: XCTestCase {
+    private let center = UNUserNotificationCenter.current()
+
+    override func setUp() async throws {
+        // Provisional permission is granted without a prompt. iOS refuses requests without permission.
+        let granted = try await center.requestAuthorization(options: [.alert, .sound, .provisional])
+        XCTAssertTrue(granted)
+        center.removeAllPendingNotificationRequests()
+    }
+
+    override func tearDown() async throws {
+        center.removeAllPendingNotificationRequests()
+    }
+
+    func testOpeningTheUpdatedAppCancelsTheRepeatingReminderFromOlderVersions() async throws {
+        // What 1.3.62 scheduled.
+        let content = UNMutableNotificationContent()
+        content.title = "New Audio Drops for July 2026"
+        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(day: 1, hour: 10), repeats: true)
+        try await center.add(UNNotificationRequest(identifier: "monthly_content", content: content, trigger: trigger))
+        let before = await monthlyReminders()
+        XCTAssertEqual(before.count, 1, "the old reminder must be scheduled for this test to mean anything")
+
+        _ = NotificationService()
+
+        let after = await monthlyReminders(settlingAt: 0)
+        XCTAssertEqual(after.map(\.content.title), [])
+    }
+
+    func testNoReminderWhenThePackIsFromAnEarlierMonth() async {
+        let service = NotificationService()
+
+        service.scheduleMonthlyContentReminder(releaseMonth: "2026-07", now: Date())
+
+        try? await Task.sleep(for: .seconds(1))
+        let reminders = await monthlyReminders(settlingAt: 0)
+        XCTAssertEqual(reminders.map(\.content.title), [])
+    }
+
+    func testNoReminderForAPackThatIsAlreadyOut() async throws {
+        let service = NotificationService()
+        // The next 1st is in another month, so this pack would be old news by then.
+        let midMonth = try date(monthsFromNow: 0, day: 15)
+
+        service.scheduleMonthlyContentReminder(releaseMonth: month(of: midMonth), now: midMonth)
+
+        try? await Task.sleep(for: .seconds(1))
+        let reminders = await monthlyReminders(settlingAt: 0)
+        XCTAssertEqual(reminders.map(\.content.title), [])
+    }
+
+    func testAPackForTheComingMonthIsAnnouncedOnceOnThe1st() async throws {
+        let service = NotificationService()
+        let midMonth = try date(monthsFromNow: 0, day: 15)
+        let nextFirst = try date(monthsFromNow: 1, day: 1)
+
+        service.scheduleMonthlyContentReminder(releaseMonth: month(of: nextFirst), now: midMonth)
+
+        let reminders = await monthlyReminders(settlingAt: 1)
+        let trigger = try XCTUnwrap(reminders.first?.trigger as? UNCalendarNotificationTrigger)
+        XCTAssertFalse(trigger.repeats, "a repeating reminder would name the same month again and again")
+        XCTAssertEqual(trigger.nextTriggerDate(), nextFirst)
+    }
+
+    // MARK: - Helpers
+
+    private var calendar: Calendar { Calendar(identifier: .gregorian) }
+
+    /// 10 AM on `day`, counted from the current month so that iOS still has the 1st ahead of it.
+    private func date(monthsFromNow months: Int, day: Int) throws -> Date {
+        let thisMonth = calendar.dateComponents([.year, .month], from: Date())
+        let parts = DateComponents(year: thisMonth.year, month: (thisMonth.month ?? 0) + months, day: day, hour: 10)
+        return try XCTUnwrap(calendar.date(from: parts))
+    }
+
+    private func month(of date: Date) -> String {
+        let parts = calendar.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
+    }
+
+    /// iOS applies changes a moment later, so wait up to 5 seconds for the expected count.
+    private func monthlyReminders(settlingAt count: Int = 1) async -> [UNNotificationRequest] {
+        var found: [UNNotificationRequest] = []
+        for _ in 0..<50 {
+            found = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix("monthly_content") }
+            if found.count == count { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return found
     }
 }

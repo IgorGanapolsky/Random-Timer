@@ -335,7 +335,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         guard let releaseMonth = await ProMonthlyContentManifestProvider.shared.fetchReleaseMonth() else {
             return
         }
-        notificationService.scheduleMonthlyContentReminder(releaseMonth: releaseMonth)
+        notificationService.scheduleMonthlyContentReminder(releaseMonth: releaseMonth, now: Date())
     }
 
     /// Call synchronously when app enters background to prevent AVAudioPlayer auto-resume.

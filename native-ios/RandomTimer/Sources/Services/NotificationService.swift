@@ -567,7 +567,7 @@ final class NotificationService: NSObject, TimerNotificationHandling {
     }
 
     /// Schedules a recurring notification for the 1st of every month to highlight new Pro audio.
-    func scheduleMonthlyContentReminder(releaseMonth: String) {
+    func scheduleMonthlyContentReminder(releaseMonth: String, now: Date) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ["monthly_content"])
 
