@@ -11,17 +11,28 @@ appId: com.iganapolsky.randomtimer
       notVisible: "PRO: 1H"
     commands:
       - scrollUntilVisible:
+          element:
+            id: "open_settings"
+          direction: DOWN
+      - tapOn:
+          id: "open_settings"
+      - scrollUntilVisible:
           element: "Sound Arsenal"
           direction: DOWN
           timeout: 20000
       - longPressOn: "Sound Arsenal"
-      - swipe:
-          direction: DOWN
-          duration: 400
+      - tapOn:
+          id: "sheet_done"
       - extendedWaitUntil:
           visible: "PRO: 1H"
           timeout: 10000
 - assertVisible: "PRO: 1H"
+- scrollUntilVisible:
+    element:
+      id: "open_settings"
+    direction: DOWN
+- tapOn:
+    id: "open_settings"
 - scrollUntilVisible:
     element: "Voice Callouts"
     direction: DOWN
