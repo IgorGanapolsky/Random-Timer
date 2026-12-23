@@ -12,12 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from apple_ads_launch import (
+    _extract_result,
     api_get,
     api_headers,
     api_put,
     generate_jwt_token,
     get_access_token,
     load_env,
+    resolve_ad_account_id,
 )
 
 
@@ -33,39 +35,30 @@ def _ensure_private_key_path() -> None:
     os.environ["APPLE_ADS_PRIVATE_KEY_PATH"] = path
 
 
-def _pause_campaign(headers: dict[str, str], campaign_id: int, org_id: int) -> dict[str, Any]:
-    before = api_get(f"/campaigns/{campaign_id}", headers).get("data", {})
+def _pause_campaign(headers: dict[str, str], campaign_id: int) -> dict[str, Any]:
+    before = _extract_result(api_get(f"/campaigns/{campaign_id}", headers)) or {}
     before_status = str(before.get("status", "UNKNOWN"))
+    before_display = str(before.get("displayStatus") or before.get("systemStatus") or "UNKNOWN")
 
     if before_status.upper() == "PAUSED":
         return {
             "campaign_id": campaign_id,
             "status_before": before_status,
             "status_after": before_status,
-            "serving_after": str(before.get("servingStatus", "UNKNOWN")),
+            "serving_after": before_display,
             "changed": False,
         }
 
-    attempts = [
-        {"status": "PAUSED"},
-        {"id": campaign_id, "status": "PAUSED"},
-        {"orgId": org_id, "id": campaign_id, "status": "PAUSED"},
-    ]
-    last_error: str | None = None
-    for payload in attempts:
-        try:
-            api_put(f"/campaigns/{campaign_id}", headers, payload)
-            after = api_get(f"/campaigns/{campaign_id}", headers).get("data", {})
-            return {
-                "campaign_id": campaign_id,
-                "status_before": before_status,
-                "status_after": str(after.get("status", "UNKNOWN")),
-                "serving_after": str(after.get("servingStatus", "UNKNOWN")),
-                "changed": True,
-            }
-        except Exception as exc:  # noqa: BLE001
-            last_error = str(exc)
-    raise RuntimeError(f"Unable to pause campaign {campaign_id}: {last_error}")
+    # Platform API v1 PUT /campaigns/{id} expects only changed fields, unwrapped.
+    api_put(f"/campaigns/{campaign_id}", headers, {"status": "PAUSED"})
+    after = _extract_result(api_get(f"/campaigns/{campaign_id}", headers)) or {}
+    return {
+        "campaign_id": campaign_id,
+        "status_before": before_status,
+        "status_after": str(after.get("status", "UNKNOWN")),
+        "serving_after": str(after.get("displayStatus") or after.get("systemStatus") or "UNKNOWN"),
+        "changed": True,
+    }
 
 
 def _update_paid_campaigns_json(
@@ -138,10 +131,10 @@ def main() -> int:
 
     client_secret = generate_jwt_token()
     access_token = get_access_token(client_secret)
-    org_id = int(os.getenv("APPLE_ADS_ORG_ID", "20617940"))
-    headers = api_headers(access_token, org_id)
+    ad_account_id = resolve_ad_account_id()
+    headers = api_headers(access_token, ad_account_id)
 
-    pause_result = _pause_campaign(headers, campaign_id, org_id)
+    pause_result = _pause_campaign(headers, campaign_id)
     status_after = str(pause_result["status_after"]).upper()
     if status_after != "PAUSED":
         raise SystemExit(f"Pause request completed but campaign status is {status_after}")
