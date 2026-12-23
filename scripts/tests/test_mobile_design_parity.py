@@ -49,11 +49,29 @@ def test_android_system_bar_icons_stay_light() -> None:
     assert "navigationBarStyle = SystemBarStyle.dark(" in source
 
 
+def _calls(name: str, source: str) -> list[str]:
+    """Every `name(...)` call in the source, however deeply its arguments are nested."""
+    calls = []
+    for match in re.finditer(rf"\b{name}\(", source):
+        depth, end = 1, match.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(source[end], 0)
+            end += 1
+        calls.append(source[match.start() : end])
+    return calls
+
+
+def test_call_search_includes_nested_arguments() -> None:
+    call = "Text(modifier = Modifier.clickable(onClick = { open(a(b())) }), color = Red)"
+
+    assert _calls("Text", f"Row {{ {call} }}") == [call]
+
+
 def test_android_red_text_uses_the_readable_red() -> None:
     """AccentPrimary is for fills and strokes. As text on the dark background it is too dim."""
     for screen in ("ActiveTimerScreen", "PaywallSheet", "TimerSetupScreen"):
         source = (ANDROID / f"ui/screens/{screen}.kt").read_text(encoding="utf-8")
-        for call in re.findall(r"\bText\((?:[^()]|\([^()]*\))*\)", source):
+        for call in _calls("Text", source):
             assert "TimerColors.AccentPrimary" not in call, f"{screen}: {call}"
 
 
@@ -92,3 +110,24 @@ def test_home_has_the_same_sections() -> None:
     ):
         assert f'"{label}"' in ios, label
         assert f'"{label}"' in android, label
+
+
+def test_timer_screen_offers_the_same_buttons() -> None:
+    android = (ANDROID / "ui/screens/ActiveTimerScreen.kt").read_text(encoding="utf-8")
+    ios = (IOS_UI / "Screens/ActiveTimerScreen.swift").read_text(encoding="utf-8")
+
+    for kind, label in (
+        ("SecondaryButton", "Silence"),
+        ("SecondaryButton", "Reset"),
+        ("DangerButton", "Stop"),
+    ):
+        android_count = len(re.findall(rf'{kind}\(\s*text = "{label}"', android))
+        assert android_count == ios.count(f'{kind}(title: "{label}")'), label
+    assert "minHeight = 72.dp" in android
+    assert "minHeight: 72" in ios
+
+
+def test_android_silence_button_is_connected() -> None:
+    source = (ANDROID / "ui/navigation/Navigation.kt").read_text(encoding="utf-8")
+
+    assert "onSilence = viewModel::silenceAlarm" in source

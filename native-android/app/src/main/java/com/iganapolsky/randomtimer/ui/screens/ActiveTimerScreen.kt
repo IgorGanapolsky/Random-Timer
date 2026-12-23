@@ -48,11 +48,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
@@ -78,6 +81,7 @@ fun ActiveTimerScreen(
     onLoopToggle: (Boolean) -> Unit,
     onVoiceToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onSilence: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val isComplete = state.status == TimerStatus.COMPLETE || state.status == TimerStatus.ALARM
@@ -126,46 +130,43 @@ fun ActiveTimerScreen(
                     .padding(24.dp),
         ) {
             val isLandscape = maxWidth > maxHeight
-            val circleSize = if (isLandscape) 220.dp else 280.dp
+            val isCompact = ActiveTimerLayoutPolicy.usesCompactSpacing(maxHeight.value)
+            val isShort = isLandscape || isCompact
+            val statusGap = if (isShort) 12.dp else 16.dp
+            val circleGap = if (isShort) 16.dp else 32.dp
+
+            val resetTimer = {
+                resetFeedbackCounter += 1
+                onReset()
+            }
 
             @Composable
             fun ActionButtons(modifier: Modifier = Modifier) {
-                if (isComplete) {
-                    DangerButton(
-                        text = "Stop",
-                        onClick = onDismissAlarm,
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = "Reset",
-                        onClick = {
-                            resetFeedbackCounter += 1
-                            onReset()
-                        },
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                } else {
-                    PrimaryButton(
-                        text = if (isPaused) "Resume" else "Pause",
-                        onClick = if (isPaused) onResume else onPause,
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = "Reset",
-                        onClick = {
-                            resetFeedbackCounter += 1
-                            onReset()
-                        },
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = "Stop",
-                        onClick = onStop,
-                        modifier = modifier.fillMaxWidth(),
-                    )
+                Column(
+                    modifier = modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (isComplete) {
+                        if (state.shouldShowAlarmNotification) {
+                            SecondaryButton(text = "Silence", onClick = onSilence)
+                        }
+                        if (isShort) {
+                            // Three stacked buttons don't fit on a short screen.
+                            ResetBesideStop(onReset = resetTimer, onStop = onDismissAlarm)
+                        } else {
+                            DangerButton(text = "Stop", onClick = onDismissAlarm)
+                            SecondaryButton(text = "Reset", onClick = resetTimer)
+                        }
+                    } else {
+                        // One large target that is easy to hit mid-drill.
+                        PrimaryButton(
+                            text = if (isPaused) "Resume" else "Pause",
+                            onClick = if (isPaused) onResume else onPause,
+                            minHeight = 72.dp,
+                            textStyle = MaterialTheme.typography.titleLarge,
+                        )
+                        ResetBesideStop(onReset = resetTimer, onStop = onStop)
+                    }
                 }
             }
 
@@ -185,20 +186,21 @@ fun ActiveTimerScreen(
                     Text(
                         text = text,
                         style = MaterialTheme.typography.titleLarge,
-                        color = TimerColors.TextSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.TextPrimary,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
 
             @Composable
-            fun TimerCircle() {
+            fun TimerCircle(size: Dp) {
                 CircularTimer(
                     progress = state.progress,
                     status = state.status,
                     modifier =
                         Modifier
-                            .size(circleSize)
+                            .size(size)
                             .then(
                                 if (isComplete) {
                                     Modifier.clickable(
@@ -288,28 +290,60 @@ fun ActiveTimerScreen(
                 }
             }
 
+            // Everything above the buttons. The circle takes the height the text leaves free.
+            @Composable
+            fun TimerInfo(
+                preferredCircleDp: Float,
+                topWeight: Float,
+                modifier: Modifier = Modifier,
+            ) {
+                BoxWithConstraints(modifier = modifier) {
+                    // The badges and status text are empty during the alarm, so a short screen gives up their space.
+                    val showsStatus = !(isShort && isComplete)
+                    val statusHeight = if (showsStatus) 36.dp + statusGap else 0.dp
+                    val textHeight = with(LocalDensity.current) { (if (showsStatus) 56.sp else 28.sp).toDp() }
+                    val alarmBadgeHeight = if (state.status == TimerStatus.ALARM) 48.dp else 0.dp
+                    val reserved = statusHeight + circleGap * 2 + textHeight + 12.dp + alarmBadgeHeight
+                    val circleSize =
+                        ActiveTimerLayoutPolicy
+                            .circleSizeDp(
+                                availableHeightDp = maxHeight.value,
+                                reservedHeightDp = reserved.value,
+                                preferredDp = preferredCircleDp,
+                            ).dp
+
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Spacer(modifier = Modifier.weight(topWeight))
+                        if (showsStatus) {
+                            ControlBadges()
+                            Spacer(modifier = Modifier.height(statusGap))
+                            StatusText()
+                        }
+                        Spacer(modifier = Modifier.height(circleGap))
+                        TimerCircle(circleSize)
+                        Spacer(modifier = Modifier.height(circleGap))
+                        InfoMessage()
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AlarmLoopBadge()
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
             if (isLandscape) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
+                    TimerInfo(
+                        preferredCircleDp = ActiveTimerLayoutPolicy.LANDSCAPE_CIRCLE_DP,
+                        topWeight = 1f,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        ControlBadges()
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        StatusText()
-                        Spacer(modifier = Modifier.height(16.dp))
-                        TimerCircle()
-                        Spacer(modifier = Modifier.height(16.dp))
-                        InfoMessage()
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AlarmLoopBadge()
-                    }
+                    )
 
                     Column(
                         modifier =
@@ -323,28 +357,28 @@ fun ActiveTimerScreen(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(modifier = Modifier.weight(0.15f))
-
-                    ControlBadges()
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    StatusText()
-                    Spacer(modifier = Modifier.height(32.dp))
-                    TimerCircle()
-                    Spacer(modifier = Modifier.height(32.dp))
-                    InfoMessage()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AlarmLoopBadge()
-                    Spacer(modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TimerInfo(
+                        preferredCircleDp = ActiveTimerLayoutPolicy.PORTRAIT_CIRCLE_DP,
+                        topWeight = 0.15f,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
                     ActionButtons()
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 32.dp))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ResetBesideStop(
+    onReset: () -> Unit,
+    onStop: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SecondaryButton(text = "Reset", onClick = onReset, modifier = Modifier.weight(1f))
+        DangerButton(text = "Stop", onClick = onStop, modifier = Modifier.weight(1f))
     }
 }
 

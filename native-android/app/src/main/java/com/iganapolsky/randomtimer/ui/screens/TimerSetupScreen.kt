@@ -19,9 +19,11 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -601,7 +603,7 @@ fun TimerSetupScreen(
 
                     // Core Sounds
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         SoundTypeButton(
@@ -613,7 +615,7 @@ fun TimerSetupScreen(
                                 updateConfig(soundType = SoundType.INTENSE)
                                 onSoundPreview(SoundType.INTENSE)
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                         SoundTypeButton(
                             label = "Gentle",
@@ -624,7 +626,7 @@ fun TimerSetupScreen(
                                 updateConfig(soundType = SoundType.GENTLE)
                                 onSoundPreview(SoundType.GENTLE)
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
 

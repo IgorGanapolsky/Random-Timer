@@ -13,6 +13,7 @@ chmod +x gradlew
 # Stable order: RangeSlider first (fresh emulator), then isolated screens, service, notification last.
 TEST_CLASSES="
 com.iganapolsky.randomtimer.ui.RangeSliderUiTest
+com.iganapolsky.randomtimer.ui.screens.ActiveTimerScreenActionsTest
 com.iganapolsky.randomtimer.ui.screens.ActiveTimerScreenLandscapeLayoutTest
 com.iganapolsky.randomtimer.ui.screens.ActiveTimerScreenTapCircleTest
 com.iganapolsky.randomtimer.ui.TimerSetupSmokeTest
