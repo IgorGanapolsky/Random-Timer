@@ -44,6 +44,10 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         super.init()
         UNUserNotificationCenter.current().delegate = self
         registerNotificationActions()
+        // Here, not with the network check later, so that it also happens offline.
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: [MonthlyReminderID.repeating]
+        )
         prepareHapticEngine()
         // Notification permission deferred to first timer start (not on launch)
     }
@@ -566,14 +570,12 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         Logger.notification.debug("Cancelled re-engagement reminders")
     }
 
-    /// Schedules a recurring notification for the 1st of every month to highlight new Pro audio.
+    /// Announces a Pro audio pack once, on the 1st of its own month. Does nothing for a pack that is already out.
     func scheduleMonthlyContentReminder(releaseMonth: String, now: Date) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["monthly_content"])
-
-        var dateComponents = DateComponents()
-        dateComponents.day = 1
-        dateComponents.hour = 10
+        cancelMonthlyContentReminder()
+        guard let fireDate = ProMonthlyContentMessaging.reminderDate(releaseMonth: releaseMonth, now: now) else {
+            return
+        }
 
         let messaging = ProMonthlyContentMessaging.notificationCopy(releaseMonth: releaseMonth)
         let content = UNMutableNotificationContent()
@@ -581,20 +583,32 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         content.body = messaging.body
         content.sound = .default
 
-        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
-        let request = UNNotificationRequest(identifier: "monthly_content", content: content, trigger: trigger)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: fireDate, repeats: false)
+        let request = UNNotificationRequest(
+            identifier: MonthlyReminderID.once,
+            content: content,
+            trigger: trigger
+        )
 
-        center.add(request) { error in
+        UNUserNotificationCenter.current().add(request) { error in
             if let error = error {
                 Logger.notification.error("Failed to schedule monthly content reminder: \(error)")
             } else {
-                Logger.notification.debug("Scheduled monthly content reminder for the 1st of each month")
+                Logger.notification.debug("Scheduled monthly content reminder for \(releaseMonth)")
             }
         }
     }
 
     func cancelMonthlyContentReminder() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["monthly_content"])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: [MonthlyReminderID.once, MonthlyReminderID.repeating]
+        )
+    }
+
+    private enum MonthlyReminderID {
+        static let once = "monthly_content_once"
+        /// Up to 1.3.62 this one repeated on every 1st, naming the same old month each time.
+        static let repeating = "monthly_content"
     }
 
     /// Test-only hook for simulating notification tap.

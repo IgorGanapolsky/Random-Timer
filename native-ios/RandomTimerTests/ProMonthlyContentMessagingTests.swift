@@ -12,6 +12,22 @@ final class ProMonthlyContentMessagingTests: XCTestCase {
         XCTAssertEqual(copy.title, "New Audio Drops for May 2026")
         XCTAssertTrue(copy.body.contains("Sound Arsenal"))
     }
+
+    func testReminderIsOnlyForAPackFromTheMonthItFiresIn() throws {
+        let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        func reminderMonth(_ pack: String, at now: String) throws -> Int? {
+            let date = try XCTUnwrap(ISO8601DateFormatter().date(from: now))
+            return ProMonthlyContentMessaging.reminderDate(releaseMonth: pack, now: date, timeZone: utc)?.month
+        }
+
+        XCTAssertNil(try reminderMonth("2026-07", at: "2026-12-23T21:00:00Z"), "months old")
+        XCTAssertNil(try reminderMonth("2026-12", at: "2026-12-23T21:00:00Z"), "already out")
+        XCTAssertNil(try reminderMonth("2026-01", at: "2026-12-23T21:00:00Z"), "right month, wrong year")
+        XCTAssertEqual(try reminderMonth("2027-01", at: "2026-12-23T21:00:00Z"), 1)
+        XCTAssertEqual(try reminderMonth("2027-01", at: "2027-01-01T09:00:00Z"), 1, "out early on the 1st")
+        XCTAssertNil(try reminderMonth("2027-01", at: "2027-01-01T11:00:00Z"), "10 AM has passed")
+        XCTAssertNil(try reminderMonth("fallback", at: "2026-12-23T21:00:00Z"))
+    }
 }
 
 /// Checks what iOS itself holds as scheduled, so a reminder can't claim new audio that isn't there.

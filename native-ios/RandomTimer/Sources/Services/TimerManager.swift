@@ -326,7 +326,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         await startTimer(roundCount: currentRound + 1)
     }
 
-    /// Schedules or clears the monthly Pro audio reminder based on entitlement and hosted manifest.
+    /// Announces a coming Pro audio pack, or clears the reminder, based on entitlement and hosted manifest.
     func configureMonthlyContentReminderIfNeeded() async {
         guard ProManager.shared.isPro else {
             notificationService.cancelMonthlyContentReminder()
