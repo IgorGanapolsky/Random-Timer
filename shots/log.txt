@@ -1,0 +1,41 @@
+adb ('shell', 'pm grant com.iganapolsky.randomtimer android.permission.POST_NOTIFICATIONS 2>/dev/null') b'' b''
+shot before-home
+shot before-home-2
+shot before-home-3
+NOT FOUND 10s [('', '', 'android:id/content'), ('', '', 'setup_home'), ('Session #1', '', ''), ('PICK A DRILL', '', ''), ('', '', 'preset_shadow'), ('Shadow', '', ''), ('5s - 30s', '', ''), ('', '', 'preset_sparring'), ('Sparring', '', ''), ('15s - 1m', '', ''), ('', '', 'preset_rounds'), ('Rounds', '', ''), ('30s - 2m', '', ''), ('', '', 'preset_circuit'), ('Circuit', '', ''), ('1m - 3m', '', ''), ('Timer Range', '', ''), ('PRO: 1H &#128274;', '', ''), ('Each timer picks a random duration in your range — stay ready for anything.', '', ''), ('5s – 30s', 'Random window from 5s to 30s', 'range_summary'), ('', '', 'adjust_range'), ('Adjust range', '', ''), ('Train like a Pro', '', ''), ('60-minute random windows, combat voice callouts, round caps, and the full sound arsenal.', '', ''), ('', '', 'unlock_pro'), ('Unlock Pro', '', ''), ('', '', 'open_settings'), ('Settings', '', ''), ('Random Tactical Timer', '', ''), ('Quick start: the default drill fires in 5-30 seconds.', '', ''), ('', '', 'start_timer'), ('Start First Drill', '', '')]
+NOT FOUND + [('', '', 'android:id/content'), ('', '', 'setup_home'), ('Session #1', '', ''), ('PICK A DRILL', '', ''), ('', '', 'preset_shadow'), ('Shadow', '', ''), ('5s - 30s', '', ''), ('', '', 'preset_sparring'), ('Sparring', '', ''), ('15s - 1m', '', ''), ('', '', 'preset_rounds'), ('Rounds', '', ''), ('30s - 2m', '', ''), ('', '', 'preset_circuit'), ('Circuit', '', ''), ('1m - 3m', '', ''), ('Timer Range', '', ''), ('PRO: 1H &#128274;', '', ''), ('Each timer picks a random duration in your range — stay ready for anything.', '', ''), ('5s – 30s', 'Random window from 5s to 30s', 'range_summary'), ('', '', 'adjust_range'), ('Adjust range', '', ''), ('Train like a Pro', '', ''), ('60-minute random windows, combat voice callouts, round caps, and the full sound arsenal.', '', ''), ('', '', 'unlock_pro'), ('Unlock Pro', '', ''), ('', '', 'open_settings'), ('Settings', '', ''), ('Random Tactical Timer', '', ''), ('Quick start: the default drill fires in 5-30 seconds.', '', ''), ('', '', 'start_timer'), ('Start First Drill', '', '')]
+saved before []
+shot before-timer
+after upgrade ['Random window from 5s to 30s']
+shot after-upgrade-home
+CHECK FAIL custom range is kept after the update
+shot after-home
+CHECK PASS Rounds sets 30s to 2m
+shot after-home-rounds
+NOT FOUND open_custom_range [('', '', 'android:id/content'), ('', '', 'setup_home'), ('Session #1', '', ''), ('PICK A DRILL', '', ''), ('', '', 'preset_shadow'), ('Shadow', '', ''), ('5s - 30s', '', ''), ('', '', 'preset_sparring'), ('Sparring', '', ''), ('15s - 1m', '', ''), ('', '', 'preset_rounds'), ('Rounds', '', ''), ('30s - 2m', '', ''), ('', '', 'preset_circuit'), ('Circuit', '', ''), ('1m - 3m', '', ''), ('Timer Range', '', ''), ('PRO: 1H &#128274;', '', ''), ('Each timer picks a random duration in your range — stay ready for anything.', '', ''), ('30s – 2m', 'Random window from 30s to 2m', 'range_summary'), ('', '', 'adjust_range'), ('Adjust range', '', ''), ('Train like a Pro', '', ''), ('60-minute random windows, combat voice callouts, round caps, and the full sound arsenal.', '', ''), ('', '', 'unlock_pro'), ('Unlock Pro', '', ''), ('', '', 'open_settings'), ('Settings', '', ''), ('Random Tactical Timer', '', ''), ('Quick start: the default drill fires in 5-30 seconds.', '', ''), ('', '', 'start_timer'), ('Start First Drill', '', '')]
+shot after-custom-range
+CHECK PASS Back closes Custom Range
+shot after-settings
+shot after-settings-2
+shot after-settings-3
+shot after-paywall-over-settings
+CHECK PASS paywall opens over Settings
+CHECK PASS Back returns to Settings
+CHECK PASS Done closes Settings
+shot after-paywall
+shot after-timer
+shot after-timer-paused
+shot after-alarm
+CHECK PASS Silence shows on alarm
+CHECK PASS Silence goes away, Stop stays
+shot after-alarm-silenced
+CHECK PASS Stop goes home
+shot small-home
+shot small-home-2
+shot small-settings
+shot small-timer
+shot small-alarm
+shot side-home
+shot side-timer
+shot side-alarm
+
