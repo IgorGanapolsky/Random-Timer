@@ -1,6 +1,6 @@
 {
   "status": "success",
-  "generated_at": "2026-12-23T03:35:27.729784+00:00",
+  "generated_at": "2026-12-23T03:57:14.803319+00:00",
   "locale": "en-US",
   "written_files": [
     "native-ios/fastlane/screenshots/en-US/1_setup.png",
@@ -20,6 +20,6 @@
     "6_ipad_running.png": "native-ios/fastlane/screenshots/en-US/originals/_backup/20261222_220000/ipad_running_raw.png",
     "7_ipad_stopped.png": "native-ios/fastlane/screenshots/en-US/originals/_backup/20261222_220000/ipad_sound_raw.png"
   },
-  "backup_dir": "native-ios/fastlane/screenshots/en-US/_backup/20261223_033523",
+  "backup_dir": "native-ios/fastlane/screenshots/en-US/_backup/20261223_035712",
   "report_path": "native-ios/fastlane/screenshots/en-US/report.json"
 }
