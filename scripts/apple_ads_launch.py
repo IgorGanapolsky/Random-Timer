@@ -178,12 +178,15 @@ def list_campaigns(headers: Dict[str, str], page_size: int = 100) -> List[Dict[s
     return campaigns
 
 
-def create_campaign(headers: Dict[str, str], budget: float) -> int:
+def create_campaign(headers: Dict[str, str], budget: float, ad_account_id: Optional[int] = None) -> int:
     """Create a campaign via Platform API v1. Returns campaign ID."""
+    account_id = ad_account_id if ad_account_id is not None else resolve_ad_account_id()
     payload = {
+        "adAccountId": account_id,
         "name": "Random Tactical Timer - Search v1",
         "promotedObjectType": "APPSTORE_APP",
         "promotedObjectId": str(ADAM_ID),
+        "billingEvent": "TAPS",
         "dailyBudget": {"value": {"amount": str(budget), "currency": "USD"}},
         "targeting": {
             "supplySource": {"include": ["APPSTORE"]},
@@ -225,7 +228,7 @@ def create_ad_group(
         "startTime": start,
     }
     print(f"  Creating ad group: {name} (bid=${default_bid})...")
-    response = api_post(f"/campaigns/{campaign_id}/adgroups", headers, payload)
+    response = api_post("/adgroups", headers, payload)
     created = _extract_result(response) or {}
     ag_id = int(created["id"])
     print(f"    Ad group created: ID={ag_id}")
@@ -268,10 +271,10 @@ def add_keywords(
     """Add targeting keywords via Platform API v1 bulk-create. Returns count added."""
     apple_match = "EXACT" if match_type == "exact" else "BROAD"
     items = []
-    for idx, kw in enumerate(keywords):
+    for idx, kw in enumerate(keywords, start=1):
         items.append(
             {
-                "correlationId": f"kw-{campaign_id}-{ad_group_id}-{idx}",
+                "correlationId": idx,
                 "data": {
                     "campaignId": campaign_id,
                     "adGroupId": ad_group_id,
@@ -304,14 +307,14 @@ def add_negative_keywords(
     """Add campaign-level negative keywords via Platform API v1 bulk-create."""
     items = [
         {
-            "correlationId": f"neg-{campaign_id}-{idx}",
+            "correlationId": idx,
             "data": {
                 "campaignId": campaign_id,
                 "text": kw,
                 "matchType": "EXACT",
             },
         }
-        for idx, kw in enumerate(negatives)
+        for idx, kw in enumerate(negatives, start=1)
     ]
     response = api_post(
         "/negative-keywords/bulk-create",
@@ -423,7 +426,7 @@ def main() -> int:
             print(f"  Reusing existing campaign: ID={campaign_id} ({ec['name']})")
             break
     if campaign_id is None:
-        campaign_id = create_campaign(hdrs, budget)
+        campaign_id = create_campaign(hdrs, budget, ad_account_id=ad_account_id)
 
     # Create ad groups and keywords
     total_keywords = 0

@@ -79,10 +79,10 @@ def test_run_writes_metrics_snapshot(tmp_path: Path, monkeypatch) -> None:
         }
     }
 
-    seen_paths: list[str] = []
+    seen_calls: list[tuple[str, dict]] = []
 
-    def fake_post(path: str, _h: dict, _q: dict) -> _Resp:
-        seen_paths.append(path)
+    def fake_post(path: str, _h: dict, q: dict) -> _Resp:
+        seen_calls.append((path, q))
         if path == "/campaigns/query":
             return _Resp(200, campaigns_payload)
         if path == "/reports/apps/campaigns/query":
@@ -96,7 +96,8 @@ def test_run_writes_metrics_snapshot(tmp_path: Path, monkeypatch) -> None:
     assert result["campaign_count"] == 1
     assert result["active_campaign_count"] == 1
     assert result["taps_30d"] == 10
-    assert seen_paths == ["/campaigns/query", "/reports/apps/campaigns/query"]
+    assert [p for p, _ in seen_calls] == ["/campaigns/query", "/reports/apps/campaigns/query"]
+    assert seen_calls[1][1]["filters"] == [{"field": "id", "operator": "IN", "value": ["101"]}]
 
     output = repo_root / "marketing" / "data" / "apple_ads_live_metrics.json"
     payload = json.loads(output.read_text(encoding="utf-8"))
@@ -143,6 +144,40 @@ def test_run_handles_empty_platform_api_report_object(tmp_path: Path, monkeypatc
     assert result["campaign_count"] == 1
     assert result["active_campaign_count"] == 0
     assert result["taps_30d"] == 0
+
+
+def test_run_short_circuits_when_no_campaigns_match_adam_id(tmp_path: Path, monkeypatch) -> None:
+    repo_root = tmp_path
+    (repo_root / "marketing" / "data").mkdir(parents=True)
+    monkeypatch.setattr(aam, "load_env", lambda _: None)
+    monkeypatch.setattr(aam, "_oauth_access_token", lambda: ("token", ""))
+    monkeypatch.setattr(
+        aam,
+        "_ads_headers",
+        lambda _: ({"Authorization": "Bearer token", "X-AP-Context": "adAccountId=1"}, ""),
+    )
+
+    seen_paths: list[str] = []
+
+    def fake_post(path: str, _h: dict, _q: dict) -> _Resp:
+        seen_paths.append(path)
+        if path == "/campaigns/query":
+            return _Resp(
+                200,
+                {"result": [{"id": 777, "name": "Other App", "promotedObjectId": "999999999", "status": "ENABLED"}]},
+            )
+        raise AssertionError("Should not query unfiltered reports when 0 campaigns match adam_id")
+
+    monkeypatch.setattr(aam, "_api_post", fake_post)
+    result = aam.run(repo_root, window_days=30, adam_id=6758355312)
+    assert result["status"] == "ok"
+    assert result["campaign_count"] == 0
+    assert seen_paths == ["/campaigns/query"]
+
+
+def test_status_active_counts_limited_display_status() -> None:
+    assert aam._status_active("ENABLED", "LIMITED") is True
+    assert aam._status_active("PAUSED", "LIMITED") is False
 
 
 def test_ads_headers_requires_account_id(monkeypatch) -> None:

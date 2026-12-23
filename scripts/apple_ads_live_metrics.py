@@ -213,7 +213,7 @@ def _report_payload(window_days: int, campaign_ids: Optional[List[int]] = None) 
     }
     if campaign_ids:
         payload["filters"] = [
-            {"field": "id", "operator": "IN", "values": [str(cid) for cid in campaign_ids]}
+            {"field": "id", "operator": "IN", "value": [str(cid) for cid in campaign_ids]}
         ]
     return payload
 
@@ -221,7 +221,7 @@ def _report_payload(window_days: int, campaign_ids: Optional[List[int]] = None) 
 def _status_active(status: str, serving_status: str) -> bool:
     s = (status or "").upper()
     serving = (serving_status or "").upper()
-    return s in {"ENABLED", "ACTIVE"} and serving in {"RUNNING", "ELIGIBLE", "SERVING", ""}
+    return s in {"ENABLED", "ACTIVE"} and serving in {"RUNNING", "ELIGIBLE", "SERVING", "LIMITED", ""}
 
 
 def run(repo_root: Path, window_days: int = 30, adam_id: int = DEFAULT_ADAM_ID) -> Dict[str, Any]:
@@ -341,78 +341,81 @@ def run(repo_root: Path, window_days: int = 30, adam_id: int = DEFAULT_ADAM_ID) 
         int(c["id"]): c for c in matched_campaigns if c.get("id") is not None
     }
 
-    report_resp = _api_post(
-        "/reports/apps/campaigns/query",
-        headers,
-        _report_payload(window_days, sorted(campaigns_by_id.keys()) or None),
-    )
-    if report_resp.status_code >= 400:
-        payload = {
-            "generated_at": now,
-            "source": "apple_ads_api",
-            "status": "degraded",
-            "status_reason": f"report failed: HTTP {report_resp.status_code}",
-            "window_days": window_days,
-            "adam_id": adam_id,
-            "campaign_count": 0,
-            "active_campaign_count": 0,
-            "campaigns": [],
-            "metrics_30d": {
-                "impressions": 0,
-                "taps": 0,
-                "spend_usd": 0.0,
-                "installs": 0,
-                "avg_cpt_usd": 0.0,
-                "tap_install_cpi_usd": 0.0,
-                "ttr": 0.0,
-                "tap_install_rate": 0.0,
-            },
-            "finding": f"Apple Ads reporting API error: HTTP {report_resp.status_code}",
-            "snapshots": [],
-        }
-        output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        return {
-            "status": payload["status"],
-            "output": str(output_path),
-            "reason": payload["status_reason"],
-            "campaign_count": 0,
-            "active_campaign_count": 0,
-        }
+    if not campaigns_by_id:
+        report_payload: Dict[str, Any] = {"result": {}}
+    else:
+        report_resp = _api_post(
+            "/reports/apps/campaigns/query",
+            headers,
+            _report_payload(window_days, sorted(campaigns_by_id.keys())),
+        )
+        if report_resp.status_code >= 400:
+            payload = {
+                "generated_at": now,
+                "source": "apple_ads_api",
+                "status": "degraded",
+                "status_reason": f"report failed: HTTP {report_resp.status_code}",
+                "window_days": window_days,
+                "adam_id": adam_id,
+                "campaign_count": 0,
+                "active_campaign_count": 0,
+                "campaigns": [],
+                "metrics_30d": {
+                    "impressions": 0,
+                    "taps": 0,
+                    "spend_usd": 0.0,
+                    "installs": 0,
+                    "avg_cpt_usd": 0.0,
+                    "tap_install_cpi_usd": 0.0,
+                    "ttr": 0.0,
+                    "tap_install_rate": 0.0,
+                },
+                "finding": f"Apple Ads reporting API error: HTTP {report_resp.status_code}",
+                "snapshots": [],
+            }
+            output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            return {
+                "status": payload["status"],
+                "output": str(output_path),
+                "reason": payload["status_reason"],
+                "campaign_count": 0,
+                "active_campaign_count": 0,
+            }
 
-    try:
-        report_payload = _safe_json(report_resp, "Apple Ads report")
-    except RuntimeError as exc:
-        payload = {
-            "generated_at": now,
-            "source": "apple_ads_api",
-            "status": "degraded",
-            "status_reason": str(exc),
-            "window_days": window_days,
-            "adam_id": adam_id,
-            "campaign_count": 0,
-            "active_campaign_count": 0,
-            "campaigns": [],
-            "metrics_30d": {
-                "impressions": 0,
-                "taps": 0,
-                "spend_usd": 0.0,
-                "installs": 0,
-                "avg_cpt_usd": 0.0,
-                "tap_install_cpi_usd": 0.0,
-                "ttr": 0.0,
-                "tap_install_rate": 0.0,
-            },
-            "finding": f"Apple Ads reporting API error: {exc}",
-            "snapshots": [],
-        }
-        output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        return {
-            "status": payload["status"],
-            "output": str(output_path),
-            "reason": payload["status_reason"],
-            "campaign_count": 0,
-            "active_campaign_count": 0,
-        }
+        try:
+            report_payload = _safe_json(report_resp, "Apple Ads report")
+        except RuntimeError as exc:
+            payload = {
+                "generated_at": now,
+                "source": "apple_ads_api",
+                "status": "degraded",
+                "status_reason": str(exc),
+                "window_days": window_days,
+                "adam_id": adam_id,
+                "campaign_count": 0,
+                "active_campaign_count": 0,
+                "campaigns": [],
+                "metrics_30d": {
+                    "impressions": 0,
+                    "taps": 0,
+                    "spend_usd": 0.0,
+                    "installs": 0,
+                    "avg_cpt_usd": 0.0,
+                    "tap_install_cpi_usd": 0.0,
+                    "ttr": 0.0,
+                    "tap_install_rate": 0.0,
+                },
+                "finding": f"Apple Ads reporting API error: {exc}",
+                "snapshots": [],
+            }
+            output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            return {
+                "status": payload["status"],
+                "output": str(output_path),
+                "reason": payload["status_reason"],
+                "campaign_count": 0,
+                "active_campaign_count": 0,
+            }
     # Platform API v1 returns result: { rows: [...] } or result: {} when empty.
     raw_report = _extract_result(report_payload)
     if isinstance(raw_report, dict):
@@ -445,6 +448,8 @@ def run(repo_root: Path, window_days: int = 30, adam_id: int = DEFAULT_ADAM_ID) 
         )
 
         campaign_id = int(md.get("id") or md.get("campaignId") or 0)
+        if campaign_id not in campaigns_by_id:
+            continue
         seen_ids.add(campaign_id)
         from_list = campaigns_by_id.get(campaign_id, {})
         status = str(md.get("status") or md.get("campaignStatus") or from_list.get("status") or "")
