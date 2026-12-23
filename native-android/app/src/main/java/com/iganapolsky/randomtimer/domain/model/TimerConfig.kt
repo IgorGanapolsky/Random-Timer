@@ -1,6 +1,8 @@
 package com.iganapolsky.randomtimer.domain.model
 
+import kotlin.random.Random
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -268,6 +270,28 @@ data class TimerState(
             startedAt = nowMillis,
             isAlarmSilenced = false,
         )
+
+    /** Whether this is a loop that starts another round after the current one. */
+    val hasNextRound: Boolean
+        get() = config.repeatEnabled && (config.repeatRounds == 0 || roundCount < config.repeatRounds)
+
+    /** The loop's next round, with a new random duration. */
+    fun nextRound(nowMillis: Long = System.currentTimeMillis()): TimerState {
+        val duration =
+            pickRandomDurationMillisInclusive(
+                config.minSeconds * 1000L,
+                config.maxSeconds * 1000L,
+                Random.Default,
+            ).milliseconds
+        return TimerState(
+            config = config,
+            targetDuration = duration,
+            remainingDuration = duration,
+            status = TimerStatus.RUNNING,
+            startedAt = nowMillis,
+            roundCount = roundCount + 1,
+        )
+    }
 }
 
 enum class TimerStatus {
