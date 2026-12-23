@@ -1,15 +1,22 @@
 package com.iganapolsky.randomtimer.ui.screens
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
@@ -37,22 +44,35 @@ class ActiveTimerScreenActionsTest {
     )
     private var silenceTaps = 0
 
-    private fun showScreen() {
+    /** A 360 x 640 dp phone with large text, minus the system bars. */
+    private fun showOnSmallPhone() {
         composeRule.setContent {
-            RandomTimerTheme {
-                ActiveTimerScreen(
-                    state = state,
-                    isPro = false,
-                    onStop = {},
-                    onDismissAlarm = {},
-                    onPause = {},
-                    onResume = {},
-                    onReset = {},
-                    onLoopToggle = {},
-                    onVoiceToggle = {},
-                    onSilence = { silenceTaps += 1 },
-                )
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.3f)) {
+                Box(modifier = Modifier.requiredSize(360.dp, 568.dp)) { Screen() }
             }
+        }
+    }
+
+    private fun showScreen() {
+        composeRule.setContent { Screen() }
+    }
+
+    @Composable
+    private fun Screen() {
+        RandomTimerTheme {
+            ActiveTimerScreen(
+                state = state,
+                isPro = false,
+                onStop = {},
+                onDismissAlarm = {},
+                onPause = {},
+                onResume = {},
+                onReset = {},
+                onLoopToggle = {},
+                onVoiceToggle = {},
+                onSilence = { silenceTaps += 1 },
+            )
         }
     }
 
@@ -80,5 +100,16 @@ class ActiveTimerScreenActionsTest {
         composeRule.onNodeWithText("Silence").assertDoesNotExist()
         composeRule.onNodeWithText("Stop").assertIsDisplayed()
         composeRule.onNodeWithText("Reset").assertIsDisplayed()
+    }
+
+    @Test
+    fun buttonsKeepTheirSizeOnASmallPhoneWithLargeText() {
+        showOnSmallPhone()
+
+        listOf("Reset", "Stop").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(48.dp) }
+
+        state = state.copy(status = TimerStatus.ALARM, alarmTimeRemaining = 10.seconds)
+
+        listOf("Silence", "Stop", "Reset").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(48.dp) }
     }
 }

@@ -48,11 +48,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
@@ -127,7 +130,9 @@ fun ActiveTimerScreen(
                     .padding(24.dp),
         ) {
             val isLandscape = maxWidth > maxHeight
-            val circleSize = if (isLandscape) 220.dp else 280.dp
+            val isCompact = ActiveTimerLayoutPolicy.usesCompactSpacing(maxHeight.value)
+            val statusGap = if (isLandscape || isCompact) 12.dp else 16.dp
+            val circleGap = if (isLandscape || isCompact) 16.dp else 32.dp
 
             val resetTimer = {
                 resetFeedbackCounter += 1
@@ -194,13 +199,13 @@ fun ActiveTimerScreen(
             }
 
             @Composable
-            fun TimerCircle() {
+            fun TimerCircle(size: Dp) {
                 CircularTimer(
                     progress = state.progress,
                     status = state.status,
                     modifier =
                         Modifier
-                            .size(circleSize)
+                            .size(size)
                             .then(
                                 if (isComplete) {
                                     Modifier.clickable(
@@ -290,28 +295,55 @@ fun ActiveTimerScreen(
                 }
             }
 
+            // Everything above the buttons. The circle takes the height the text leaves free.
+            @Composable
+            fun TimerInfo(
+                preferredCircleDp: Float,
+                topWeight: Float,
+                modifier: Modifier = Modifier,
+            ) {
+                BoxWithConstraints(modifier = modifier) {
+                    val textHeight = with(LocalDensity.current) { 56.sp.toDp() }
+                    val alarmBadgeHeight = if (state.status == TimerStatus.ALARM) 48.dp else 0.dp
+                    val reserved = 36.dp + statusGap + circleGap * 2 + textHeight + 12.dp + alarmBadgeHeight
+                    val circleSize =
+                        ActiveTimerLayoutPolicy
+                            .circleSizeDp(
+                                availableHeightDp = maxHeight.value,
+                                reservedHeightDp = reserved.value,
+                                preferredDp = preferredCircleDp,
+                            ).dp
+
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Spacer(modifier = Modifier.weight(topWeight))
+                        ControlBadges()
+                        Spacer(modifier = Modifier.height(statusGap))
+                        StatusText()
+                        Spacer(modifier = Modifier.height(circleGap))
+                        TimerCircle(circleSize)
+                        Spacer(modifier = Modifier.height(circleGap))
+                        InfoMessage()
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AlarmLoopBadge()
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
             if (isLandscape) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
+                    TimerInfo(
+                        preferredCircleDp = ActiveTimerLayoutPolicy.LANDSCAPE_CIRCLE_DP,
+                        topWeight = 1f,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        ControlBadges()
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        StatusText()
-                        Spacer(modifier = Modifier.height(16.dp))
-                        TimerCircle()
-                        Spacer(modifier = Modifier.height(16.dp))
-                        InfoMessage()
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AlarmLoopBadge()
-                    }
+                    )
 
                     Column(
                         modifier =
@@ -325,25 +357,14 @@ fun ActiveTimerScreen(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(modifier = Modifier.weight(0.15f))
-
-                    ControlBadges()
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    StatusText()
-                    Spacer(modifier = Modifier.height(32.dp))
-                    TimerCircle()
-                    Spacer(modifier = Modifier.height(32.dp))
-                    InfoMessage()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AlarmLoopBadge()
-                    Spacer(modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TimerInfo(
+                        preferredCircleDp = ActiveTimerLayoutPolicy.PORTRAIT_CIRCLE_DP,
+                        topWeight = 0.15f,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
                     ActionButtons()
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 32.dp))
                 }
             }
         }
