@@ -22,6 +22,7 @@ object TimerColors {
     val TimerWarning = Color(0xFFF59E0B) // Amber - < 30 seconds
     val TimerDanger = Color(0xFFEF4444) // Rose red - < 10 seconds
     val TimerComplete = Color(0xFFDC2626) // Crimson red - complete/alarm
+    val TimerDestructive = Color(0xFFB91C1C) // Deep red - destructive fill, white text on it is 6.5:1
 
     // Glassmorphism
     val GlassBackground = Color(0x1AFFFFFF) // 10% white
@@ -31,11 +32,14 @@ object TimerColors {
     // Text
     val TextPrimary = Color(0xFFF8FAFC) // Near white
     val TextSecondary = Color(0xFFA1A1AA) // Muted gray
-    val TextMuted = Color(0xFF71717A) // Dim gray
+    val TextMuted = Color(0xFF8E8E96) // Dim gray - readable on BackgroundDark (WCAG AA)
 
     // Accent
     val AccentPrimary = Color(0xFFDC2626) // Crimson red
     val AccentSecondary = Color(0xFFEF4444) // Bright red
+
+    /** Red for text and icons on dark backgrounds (WCAG AA). Use [AccentPrimary] for fills and strokes. */
+    val AccentText = Color(0xFFF87171)
 
     // Slider
     val SliderTrack = Color(0xFF3F3F46)

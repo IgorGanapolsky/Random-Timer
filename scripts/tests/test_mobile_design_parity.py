@@ -1,0 +1,57 @@
+"""The two apps share one design. A redesign of only one platform must fail here."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ANDROID = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer"
+IOS_UI = ROOT / "native-ios/RandomTimer/Sources/UI"
+
+SHARED_COLORS = (
+    "backgroundDark",
+    "timerActive",
+    "timerComplete",
+    "timerDestructive",
+    "textPrimary",
+    "textSecondary",
+    "textMuted",
+    "accentPrimary",
+    "accentSecondary",
+    "accentText",
+)
+
+
+def _android_colors() -> dict[str, str]:
+    source = (ANDROID / "ui/theme/Color.kt").read_text(encoding="utf-8")
+    pairs = re.findall(r"val (\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)", source)
+    return {name[0].lower() + name[1:]: value.upper() for name, value in pairs}
+
+
+def _ios_colors() -> dict[str, str]:
+    source = (IOS_UI / "Theme/Colors.swift").read_text(encoding="utf-8")
+    pairs = re.findall(r'static let (\w+) = Color\(hex: "([0-9A-Fa-f]{6})"\)', source)
+    return {name: value.upper() for name, value in pairs}
+
+
+def test_shared_colors_match() -> None:
+    android, ios = _android_colors(), _ios_colors()
+
+    for name in SHARED_COLORS:
+        assert android.get(name) == ios[name], name
+
+
+def test_android_system_bar_icons_stay_light() -> None:
+    source = (ANDROID / "MainActivity.kt").read_text(encoding="utf-8")
+
+    assert "statusBarStyle = SystemBarStyle.dark(" in source
+    assert "navigationBarStyle = SystemBarStyle.dark(" in source
+
+
+def test_android_red_text_uses_the_readable_red() -> None:
+    """AccentPrimary is for fills and strokes. As text on the dark background it is too dim."""
+    for screen in ("ActiveTimerScreen", "PaywallSheet", "TimerSetupScreen"):
+        source = (ANDROID / f"ui/screens/{screen}.kt").read_text(encoding="utf-8")
+        for call in re.findall(r"\bText\((?:[^()]|\([^()]*\))*\)", source):
+            assert "TimerColors.AccentPrimary" not in call, f"{screen}: {call}"
