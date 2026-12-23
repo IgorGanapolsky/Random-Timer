@@ -43,6 +43,7 @@ class ActiveTimerScreenActionsTest {
         ),
     )
     private var silenceTaps = 0
+    private val loopChanges = mutableListOf<Boolean>()
 
     /** A 360 x 640 dp phone with large text, minus the system bars. */
     private fun showOnSmallPhone() {
@@ -69,7 +70,7 @@ class ActiveTimerScreenActionsTest {
                 onPause = {},
                 onResume = {},
                 onReset = {},
-                onLoopToggle = {},
+                onLoopToggle = { loopChanges += it },
                 onVoiceToggle = {},
                 onSilence = { silenceTaps += 1 },
             )
@@ -111,5 +112,15 @@ class ActiveTimerScreenActionsTest {
         state = state.copy(status = TimerStatus.ALARM, alarmTimeRemaining = 10.seconds)
 
         listOf("Silence", "Stop", "Reset").forEach { composeRule.onNodeWithText(it).assertHeightIsAtLeast(48.dp) }
+    }
+
+    @Test
+    fun loopBadgeSwitchesTheLoop() {
+        showScreen()
+
+        composeRule.onNodeWithText("Loop Off").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf(true), loopChanges) }
+        composeRule.onNodeWithText("Loop Off").assertDoesNotExist()
     }
 }
