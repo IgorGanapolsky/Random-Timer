@@ -1,5 +1,7 @@
-• Upgraded Sound Arsenal — gong, siren, bell, whistle regenerated at studio quality
-• Added voice callout and feature usage analytics
-• Fixed timer progress indicator for true unpredictability
-• Improved alarm response tracking
-• Bug fixes and performance improvements
+Ein übersichtlicherer, schnellerer Timer.
+
+• Neuer Startbildschirm: Voreinstellungen zuerst, dazu eine große Start-Taste
+• Während der Runde besser lesbar: größere Anzeige, mehr Kontrast, größere Tasten für Pause und Stopp
+• Eigener Bereich und Einstellungen haben jetzt getrennte Bildschirme
+• Alarmtöne passen jetzt zu ihren Namen, und Sprachvorschauen werden zuverlässig abgespielt
+• „Kauf wiederherstellen“ gibt jetzt immer eine Rückmeldung, statt endlos zu laden

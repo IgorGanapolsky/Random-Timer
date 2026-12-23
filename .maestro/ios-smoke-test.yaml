@@ -1,7 +1,10 @@
 appId: com.igorganapolsky.randomtimer
 ---
 # iOS Smoke test: verify launch and the primary start action.
-- launchApp
+# Start clean: the unit tests that run first can mark the first drill as completed,
+# which changes the button to 'Start Timer'.
+- launchApp:
+    clearState: true
 
 # Verify main screen elements are visible
 - assertVisible: 'Random Tactical Timer'

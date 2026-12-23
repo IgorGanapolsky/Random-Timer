@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Tuple
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 
 
 Color = Tuple[int, int, int]
@@ -28,7 +28,6 @@ class CreativeSpec:
     subtitle: str
     badge: str
     source_candidates: Tuple[str, ...]
-    centering: Tuple[float, float] = (0.5, 0.08)
 
 
 CREATIVE_COPY: Dict[str, CreativeSpec] = {
@@ -42,7 +41,6 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
             "originals/1_setup.png",
             "1_setup.png",
         ),
-        centering=(0.5, 0.16),
     ),
     "2_active.png": CreativeSpec(
         eyebrow="KILL ANTICIPATION",
@@ -54,7 +52,6 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
             "originals/2_active.png",
             "2_active.png",
         ),
-        centering=(0.5, 0.18),
     ),
     "3_alarm.png": CreativeSpec(
         eyebrow="CUT THROUGH FATIGUE",
@@ -67,7 +64,6 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
             "originals/_backup/*/3_alarm.png",
             "3_alarm.png",
         ),
-        centering=(0.5, 0.42),
     ),
     "4_running.png": CreativeSpec(
         eyebrow="BETWEEN ROUNDS",
@@ -81,7 +77,6 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
             "4_running.png",
             "2_active.png",
         ),
-        centering=(0.5, 0.20),
     ),
     "5_ipad_setup.png": CreativeSpec(
         eyebrow="COACH MODE",
@@ -93,7 +88,6 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
             "originals/1_setup.png",
             "5_ipad_setup.png",
         ),
-        centering=(0.5, 0.16),
     ),
     "6_ipad_running.png": CreativeSpec(
         eyebrow="VISIBLE AT DISTANCE",
@@ -105,7 +99,6 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
             "originals/2_active.png",
             "6_ipad_running.png",
         ),
-        centering=(0.5, 0.18),
     ),
     "7_ipad_stopped.png": CreativeSpec(
         eyebrow="BETWEEN ROUNDS",
@@ -113,11 +106,11 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
         subtitle="Change settings in seconds and get right back to work.",
         badge="ZERO FRICTION",
         source_candidates=(
+            "originals/_backup/*/ipad_sound_raw.png",
             "originals/_backup/*/ipad_setup_raw.png",
             "originals/1_setup.png",
             "7_ipad_stopped.png",
         ),
-        centering=(0.5, 0.42),
     ),
 }
 
@@ -132,7 +125,7 @@ def _load_font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont | Ima
             return ImageFont.truetype(path, size=size)
         except OSError:
             continue
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def _mix_color(start: Color, end: Color, ratio: float) -> Color:
@@ -186,7 +179,8 @@ def _draw_multiline(
 
 def _resolve_source_path(screenshots_dir: Path, candidates: Tuple[str, ...]) -> Path:
     for candidate in candidates:
-        for match in sorted(screenshots_dir.glob(candidate)):
+        # Capture folders are named by date, so the newest one wins.
+        for match in sorted(screenshots_dir.glob(candidate), reverse=True):
             if match.is_file():
                 return match
     raise FileNotFoundError(f"Source screenshot not found. Tried: {candidates}")
@@ -243,7 +237,6 @@ def _render_one(source: Image.Image, spec: CreativeSpec) -> Image.Image:
     content_width = int(w * 0.8)
 
     eyebrow_font = _load_font(max(28, int(h * 0.014)), bold=True)
-    title_font = _load_font(max(78, int(h * 0.05)), bold=True)
     subtitle_font = _load_font(max(32, int(h * 0.018)), bold=False)
     badge_font = _load_font(max(28, int(h * 0.014)), bold=True)
 
@@ -251,7 +244,14 @@ def _render_one(source: Image.Image, spec: CreativeSpec) -> Image.Image:
     draw.text((content_left, current_y), spec.eyebrow, font=eyebrow_font, fill=(255, 143, 107))
     current_y += int(h * 0.038)
 
+    # Shrink long titles to two lines so the badge always clears the app screen.
+    title_size = max(78, int(h * 0.05))
+    title_font = _load_font(title_size, bold=True)
     title_lines = _wrapped_lines(draw, spec.title, title_font, content_width)
+    while len(title_lines) > 2 and title_size > 40:
+        title_size -= 4
+        title_font = _load_font(title_size, bold=True)
+        title_lines = _wrapped_lines(draw, spec.title, title_font, content_width)
     current_y = _draw_multiline(
         draw,
         title_lines,
@@ -286,9 +286,13 @@ def _render_one(source: Image.Image, spec: CreativeSpec) -> Image.Image:
     draw.text((content_left + 24, badge_y + 10), spec.badge, font=badge_font, fill=(255, 255, 255))
 
     panel_top = int(h * 0.34)
-    panel_left = int(w * 0.05)
-    panel_right = int(w * 0.95)
     panel_bottom = int(h * 0.965)
+    # Show the whole app screen: the main buttons sit at the bottom, so never crop it.
+    inner_margin = int(w * 0.018)
+    target_h = (panel_bottom - panel_top) - (inner_margin * 2)
+    target_w = round(target_h * source.width / source.height)
+    panel_left = (w - target_w) // 2 - inner_margin
+    panel_right = panel_left + target_w + (inner_margin * 2)
     panel_radius = max(28, int(w * 0.03))
 
     shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -309,15 +313,7 @@ def _render_one(source: Image.Image, spec: CreativeSpec) -> Image.Image:
         width=3,
     )
 
-    inner_margin = int(w * 0.018)
-    target_w = (panel_right - panel_left) - (inner_margin * 2)
-    target_h = (panel_bottom - panel_top) - (inner_margin * 2)
-    ui_frame = ImageOps.fit(
-        source,
-        (target_w, target_h),
-        method=Image.Resampling.LANCZOS,
-        centering=spec.centering,
-    )
+    ui_frame = source.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
     mask = Image.new("L", (target_w, target_h), 0)
     ImageDraw.Draw(mask).rounded_rectangle(
