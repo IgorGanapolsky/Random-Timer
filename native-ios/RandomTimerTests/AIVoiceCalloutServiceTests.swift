@@ -540,11 +540,6 @@ final class AIVoiceCalloutServiceTests: XCTestCase {
 final class PreviewPlaybackTests: XCTestCase {
     private let audibleThreshold: Float = -45
 
-    override func tearDown() async throws {
-        AIVoiceCalloutService.shared.resetSession()
-        try await super.tearDown()
-    }
-
     /// Samples the player until it is audible, returning the loudest peak in dBFS.
     private func loudestPeak(of player: AVAudioPlayer) async throws -> Float {
         player.isMeteringEnabled = true
@@ -574,6 +569,7 @@ final class PreviewPlaybackTests: XCTestCase {
     func testVoicePreviewIsAudibleRightAfterAlarmPreviewStops() async throws {
         let service = NotificationService()
         let voice = AIVoiceCalloutService.shared
+        defer { voice.resetSession() }
 
         for gender in [RandomTimer.VoiceGender.male, .female] {
             service.playPreviewSound(type: .intense, volume: 1.0)
