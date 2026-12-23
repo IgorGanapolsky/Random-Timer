@@ -41,7 +41,11 @@ jobs:
           cat > /tmp/settings.yaml <<'Y'
           appId: com.igorganapolsky.randomtimer
           ---
-          - launchApp
+          - launchApp:
+              clearState: true
+          - extendedWaitUntil:
+              visible: "Settings"
+              timeout: 30000
           - tapOn: "Settings"
           - extendedWaitUntil:
               visible: "Alarm Sound"
@@ -72,6 +76,7 @@ jobs:
           python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
           /tmp/v/bin/python scripts/generate_ios_store_creatives.py
       - name: Commit to this branch
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
