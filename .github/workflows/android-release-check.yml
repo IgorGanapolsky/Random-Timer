@@ -17,9 +17,30 @@ concurrency:
 jobs:
   play-tracks:
     name: Read Google Play tracks
+    # Manual only: opening a Play edit invalidates any edit a release has open with the same key.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
+      - name: Stop if a workflow that writes to Google Play is running
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in native-release internal-distribution play-promote-to-production \
+            play-mirror-production-to-internal play-data-safety-upload android-metadata-sync; do
+            for status in in_progress queued; do
+              count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}.yml/runs?status=${status}&per_page=1" --jq .total_count)"
+              if [ "$count" != "0" ]; then
+                echo "::error::${workflow} is ${status}. Reading the tracks now could break its Play edit; try again later."
+                exit 1
+              fi
+            done
+          done
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:

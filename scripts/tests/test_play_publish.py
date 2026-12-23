@@ -76,11 +76,13 @@ class PlayPublishTests(unittest.TestCase):
     def test_release_notes_prefer_version_file_then_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             changelogs = Path(tmp)
-            self.assertEqual(_read_release_notes(changelogs, 42), "")
+            self.assertEqual(_read_release_notes(changelogs, 42, "production"), "")
             (changelogs / "default.txt").write_text("default notes\n", encoding="utf-8")
-            self.assertEqual(_read_release_notes(changelogs, 42), "default notes")
+            self.assertEqual(_read_release_notes(changelogs, 42, "production"), "default notes")
+            self.assertEqual(_read_release_notes(changelogs, 42, "beta"), "")
             (changelogs / "42.txt").write_text("notes for 42\n", encoding="utf-8")
-            self.assertEqual(_read_release_notes(changelogs, 42), "notes for 42")
+            self.assertEqual(_read_release_notes(changelogs, 42, "production"), "notes for 42")
+            self.assertEqual(_read_release_notes(changelogs, 42, "beta"), "notes for 42")
 
     def test_detects_manual_review_required_marker(self):
         self.assertTrue(
