@@ -92,3 +92,24 @@ def test_home_has_the_same_sections() -> None:
     ):
         assert f'"{label}"' in ios, label
         assert f'"{label}"' in android, label
+
+
+def test_timer_screen_offers_the_same_buttons() -> None:
+    android = (ANDROID / "ui/screens/ActiveTimerScreen.kt").read_text(encoding="utf-8")
+    ios = (IOS_UI / "Screens/ActiveTimerScreen.swift").read_text(encoding="utf-8")
+
+    for kind, label in (
+        ("SecondaryButton", "Silence"),
+        ("SecondaryButton", "Reset"),
+        ("DangerButton", "Stop"),
+    ):
+        android_count = len(re.findall(rf'{kind}\(\s*text = "{label}"', android))
+        assert android_count == ios.count(f'{kind}(title: "{label}")'), label
+    assert "minHeight = 72.dp" in android
+    assert "minHeight: 72" in ios
+
+
+def test_android_silence_button_is_connected() -> None:
+    source = (ANDROID / "ui/navigation/Navigation.kt").read_text(encoding="utf-8")
+
+    assert "onSilence = viewModel::silenceAlarm" in source

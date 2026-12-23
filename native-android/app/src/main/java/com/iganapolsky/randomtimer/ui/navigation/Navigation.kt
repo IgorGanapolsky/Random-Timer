@@ -264,6 +264,7 @@ fun RandomTimerNavHost(
                     },
                     onLoopToggle = viewModel::updateLoopSetting,
                     onVoiceToggle = viewModel::updateVoiceSetting,
+                    onSilence = viewModel::silenceAlarm,
                 )
             }
         }

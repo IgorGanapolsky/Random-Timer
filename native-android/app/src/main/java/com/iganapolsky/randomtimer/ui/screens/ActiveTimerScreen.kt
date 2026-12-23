@@ -78,6 +78,7 @@ fun ActiveTimerScreen(
     onLoopToggle: (Boolean) -> Unit,
     onVoiceToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onSilence: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val isComplete = state.status == TimerStatus.COMPLETE || state.status == TimerStatus.ALARM
@@ -128,44 +129,44 @@ fun ActiveTimerScreen(
             val isLandscape = maxWidth > maxHeight
             val circleSize = if (isLandscape) 220.dp else 280.dp
 
+            val resetTimer = {
+                resetFeedbackCounter += 1
+                onReset()
+            }
+
             @Composable
             fun ActionButtons(modifier: Modifier = Modifier) {
-                if (isComplete) {
-                    DangerButton(
-                        text = "Stop",
-                        onClick = onDismissAlarm,
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = "Reset",
-                        onClick = {
-                            resetFeedbackCounter += 1
-                            onReset()
-                        },
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                } else {
-                    PrimaryButton(
-                        text = if (isPaused) "Resume" else "Pause",
-                        onClick = if (isPaused) onResume else onPause,
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = "Reset",
-                        onClick = {
-                            resetFeedbackCounter += 1
-                            onReset()
-                        },
-                        modifier = modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = "Stop",
-                        onClick = onStop,
-                        modifier = modifier.fillMaxWidth(),
-                    )
+                Column(
+                    modifier = modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (isComplete) {
+                        if (state.shouldShowAlarmNotification) {
+                            SecondaryButton(text = "Silence", onClick = onSilence)
+                        }
+                        DangerButton(text = "Stop", onClick = onDismissAlarm)
+                        SecondaryButton(text = "Reset", onClick = resetTimer)
+                    } else {
+                        // One large target that is easy to hit mid-drill.
+                        PrimaryButton(
+                            text = if (isPaused) "Resume" else "Pause",
+                            onClick = if (isPaused) onResume else onPause,
+                            minHeight = 72.dp,
+                            textStyle = MaterialTheme.typography.titleLarge,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SecondaryButton(
+                                text = "Reset",
+                                onClick = resetTimer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            DangerButton(
+                                text = "Stop",
+                                onClick = onStop,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -185,7 +186,8 @@ fun ActiveTimerScreen(
                     Text(
                         text = text,
                         style = MaterialTheme.typography.titleLarge,
-                        color = TimerColors.TextSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.TextPrimary,
                         textAlign = TextAlign.Center,
                     )
                 }
