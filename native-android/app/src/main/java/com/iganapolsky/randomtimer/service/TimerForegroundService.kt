@@ -37,7 +37,6 @@ import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.domain.model.VoiceGender
-import com.iganapolsky.randomtimer.domain.model.pickRandomDurationMillisInclusive
 import com.iganapolsky.randomtimer.notifications.ReengagementScheduler
 import com.iganapolsky.randomtimer.receiver.ScreenOffReceiver
 import com.iganapolsky.randomtimer.review.StoreReviewManager
@@ -534,9 +533,7 @@ class TimerForegroundService : Service() {
 
                     val currentState = _timerState.value
                     if (currentState?.config?.repeatEnabled == true) {
-                        val shouldContinue =
-                            currentState.config.repeatRounds == 0 || currentState.roundCount < currentState.config.repeatRounds
-                        if (shouldContinue) {
+                        if (currentState.hasNextRound) {
                             // Auto-restart timer
                             restartTimerInternal()
                         } else {
@@ -568,33 +565,17 @@ class TimerForegroundService : Service() {
 
     private fun restartTimerInternal() {
         val currentState = _timerState.value ?: return
-        val currentConfig = currentState.config
-        val currentRound = currentState.roundCount
 
         // Track loop round completion before restarting
         analyticsService.track(
             AnalyticsEvents.LOOP_ROUND_COMPLETED,
             mapOf(
-                "round_number" to currentRound,
+                "round_number" to currentState.roundCount,
                 "round_duration_seconds" to currentState.targetDuration.inWholeSeconds,
             ),
         )
 
-        // Generate new random duration
-        val minMs = currentConfig.minSeconds * 1000L
-        val maxMs = currentConfig.maxSeconds * 1000L
-        val randomMs = pickRandomDurationMillisInclusive(minMs, maxMs, kotlin.random.Random.Default)
-
-        val newState =
-            TimerState(
-                config = currentConfig,
-                targetDuration = randomMs.milliseconds,
-                remainingDuration = randomMs.milliseconds,
-                status = TimerStatus.RUNNING,
-                roundCount = currentRound + 1,
-            )
-
-        startTimer(newState)
+        startTimer(currentState.nextRound())
     }
 
     private fun acquireTimerWakeLock() {
