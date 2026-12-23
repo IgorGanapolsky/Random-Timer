@@ -44,6 +44,7 @@
 		4C7AAC0D5B84BD7DFA0ACEAB /* TimerSetupScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA529E7A224C8E8728DAE7A /* TimerSetupScreen.swift */; };
 		DEE000000000000000000002 /* DeepLinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE000000000000000000001 /* DeepLinkRouter.swift */; };
 		DEE000000000000000000004 /* DeepLinkRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE000000000000000000003 /* DeepLinkRouterTests.swift */; };
+		A1A2000000000000000000F4 /* AlarmReliabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A2000000000000000000F3 /* AlarmReliabilityTests.swift */; };
 		4E242D865279E0BFD5B9CF7B /* gentle-chime.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 91AD2CFB9AE9EF347F990B2F /* gentle-chime.mp3 */; };
 		4ED9D921707F80E1AC5501F3 /* RandomTimerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 368C8F93B37D3B244F271919 /* RandomTimerApp.swift */; };
 		4F4A683B236AE94216503707 /* Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9A84792F8E1380EF1A87461 /* Colors.swift */; };
@@ -240,6 +241,7 @@
 		PRIV001122334455AABB0001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = RandomTimer/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		PRVT001122334455AABB0001 /* ProValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProValidationTests.swift; sourceTree = "<group>"; };
 		DEE000000000000000000003 /* DeepLinkRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkRouterTests.swift; sourceTree = "<group>"; };
+		A1A2000000000000000000F3 /* AlarmReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmReliabilityTests.swift; sourceTree = "<group>"; };
 		CRSVC00112233445566778801 /* CrashReportingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashReportingService.swift; sourceTree = "<group>"; };
 		GSIPL00112233445566778801 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = RandomTimer/GoogleService-Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -287,6 +289,7 @@
 				AIPCC001122334455667788A4 /* AppleIntelligenceCoachTests.swift */,
 				A1B2C3D4E5F60718A1B2C3D5 /* CircularTimerViewTests.swift */,
 				DEE000000000000000000003 /* DeepLinkRouterTests.swift */,
+				A1A2000000000000000000F3 /* AlarmReliabilityTests.swift */,
 				PRVT001122334455AABB0001 /* ProValidationTests.swift */,
 				QTWP00112233445566778803 /* QualifiedTrainingPaywallPolicyTests.swift */,
 				RWAD00112233445566778803 /* RewardedAdSupportTests.swift */,
@@ -750,6 +753,7 @@
 				AIPCC001122334455667788A5 /* AppleIntelligenceCoachTests.swift in Sources */,
 				A1B2C3D4E5F60718A1B2C3D4 /* CircularTimerViewTests.swift in Sources */,
 				DEE000000000000000000004 /* DeepLinkRouterTests.swift in Sources */,
+				A1A2000000000000000000F4 /* AlarmReliabilityTests.swift in Sources */,
 				PRVT001122334455AABB0002 /* ProValidationTests.swift in Sources */,
 				QTWP00112233445566778804 /* QualifiedTrainingPaywallPolicyTests.swift in Sources */,
 				RWAD00112233445566778804 /* RewardedAdSupportTests.swift in Sources */,
