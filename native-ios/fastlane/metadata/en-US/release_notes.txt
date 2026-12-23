@@ -1,1 +1,7 @@
-Stability and store parity update. Faster timer reliability and entitlement fixes from the latest training build.
+A cleaner, faster timer.
+
+• New home screen: presets come first, with one big Start button
+• Easier to read mid-round: larger timer display, stronger contrast, bigger Pause and Stop
+• Custom Range and Settings now have their own screens
+• Alarm sounds now match their names, and voice previews play reliably
+• Restore purchase now always gives you an answer instead of loading forever
