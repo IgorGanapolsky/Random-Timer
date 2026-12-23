@@ -44,18 +44,35 @@ EXIT_POST_ACTION_REQUIRED = 4
 
 
 def _workflow_has_testflight_delivery(workflow_attrs: dict[str, Any]) -> bool:
-    """Return True only when the Xcode Cloud workflow has an explicit TestFlight distribution post-action."""
+    """Return True when the Xcode Cloud workflow delivers iOS archives to TestFlight.
+
+    Apple's public App Store Connect REST API does not include UI-configured
+    ``postActions`` on ``CiWorkflow.Attributes``. Instead, TestFlight-eligible
+    workflows expose an iOS ``ARCHIVE`` action whose ``buildDistributionAudience``
+    is ``INTERNAL_ONLY`` or ``APP_STORE_ELIGIBLE`` (and we also accept explicit
+    ``postActions`` if Apple exposes them).
+    """
     post_actions = workflow_attrs.get("postActions")
-    if not isinstance(post_actions, list):
-        return False
-    for post_action in post_actions:
-        if not isinstance(post_action, dict):
-            continue
-        if post_action.get("testFlightInternalTesting") or post_action.get("testFlightExternalTesting"):
-            return True
-        action_type = str(post_action.get("actionType") or post_action.get("type") or "").upper()
-        if "TESTFLIGHT" in action_type:
-            return True
+    if isinstance(post_actions, list):
+        for post_action in post_actions:
+            if not isinstance(post_action, dict):
+                continue
+            if post_action.get("testFlightInternalTesting") or post_action.get("testFlightExternalTesting"):
+                return True
+            action_type = str(post_action.get("actionType") or post_action.get("type") or "").upper()
+            if "TESTFLIGHT" in action_type:
+                return True
+
+    actions = workflow_attrs.get("actions")
+    if isinstance(actions, list):
+        for action in actions:
+            if not isinstance(action, dict):
+                continue
+            action_type = str(action.get("actionType") or "").upper()
+            platform = str(action.get("platform") or "").upper()
+            audience = str(action.get("buildDistributionAudience") or "").upper()
+            if action_type == "ARCHIVE" and platform == "IOS" and audience in {"INTERNAL_ONLY", "APP_STORE_ELIGIBLE"}:
+                return True
     return False
 
 
@@ -411,6 +428,27 @@ def bootstrap_workflow(
 
     existing = status["matching_workflow"]
     if existing:
+        if (
+            existing.get("is_enabled")
+            and existing.get("has_testflight_post_action")
+            and str(existing.get("container_file_path") or "") == container_file_path
+        ):
+            return (
+                EXIT_OK,
+                {
+                    "action": "verified",
+                    "bootstrapped": True,
+                    "ready_for_auto_delivery": True,
+                    "has_testflight_post_action": True,
+                    "workflow_id": existing.get("id"),
+                    "workflow_name": workflow_name,
+                    "branch": branch,
+                    "xcode_version": (xcode.get("attributes") or {}).get("name"),
+                    "macos_version": (macos.get("attributes") or {}).get("name"),
+                    "setup_url": status["setup_url"],
+                    "instructions": "",
+                },
+            )
         payload = build_workflow_payload(
             workflow_name=workflow_name,
             branch=branch,
@@ -591,6 +629,7 @@ def _verify_specific_run_build(
     app_id = distributor._get_app_id()
     app_groups = distributor._groups_for_app(app_id)
 
+    valid_since: Optional[float] = None
     while True:
         builds = client.get(
             f"/ciBuildRuns/{build_run_id}/builds",
@@ -614,9 +653,12 @@ def _verify_specific_run_build(
                 }
 
             if processing_state == "VALID":
+                if valid_since is None:
+                    valid_since = time.monotonic()
                 missing_groups: list[str] = []
                 missing_testers: list[str] = []
                 verified_groups: list[str] = []
+                pending_group_name: Optional[str] = None
                 for group_name in groups:
                     group = app_groups.get(group_name)
                     if not group:
@@ -624,21 +666,29 @@ def _verify_specific_run_build(
                         continue
                     group_id = str(group["id"])
                     if build_id not in distributor._group_build_ids(group_id):
-                        return {
-                            "passed": False,
-                            "status": "NOT_IN_GROUP",
-                            "build_id": build_id,
-                            "build_number": build_number,
-                            "details": (
-                                f"Xcode Cloud build {build_number} ({build_id}) is VALID "
-                                f"but missing from TestFlight group '{group_name}'."
-                            ),
-                        }
+                        pending_group_name = group_name
+                        break
                     testers = distributor._group_tester_emails(group_id)
                     missing = [e for e in required_testers if e.lower() not in testers]
                     if missing:
                         missing_testers.append(f"{group_name}: {', '.join(missing)}")
                     verified_groups.append(group_name)
+
+                if pending_group_name is not None:
+                    group_deadline = min(deadline, valid_since + 180)
+                    if poll_interval_seconds > 0 and time.monotonic() < group_deadline:
+                        time.sleep(poll_interval_seconds)
+                        continue
+                    return {
+                        "passed": False,
+                        "status": "NOT_IN_GROUP",
+                        "build_id": build_id,
+                        "build_number": build_number,
+                        "details": (
+                            f"Xcode Cloud build {build_number} ({build_id}) is VALID "
+                            f"but missing from TestFlight group '{pending_group_name}'."
+                        ),
+                    }
 
                 if missing_groups:
                     return {

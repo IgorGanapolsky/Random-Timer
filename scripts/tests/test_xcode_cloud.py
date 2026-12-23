@@ -138,7 +138,25 @@ class FakeASCClient:
         if path == "/ciProducts/prod-1/workflows":
             if not self.existing_workflow:
                 return []
-            post_actions = [{"testFlightInternalTesting": {"betaGroups": ["grp-1"]}}] if self.has_post_action else []
+            actions = (
+                [
+                    {
+                        "actionType": "ARCHIVE",
+                        "platform": "IOS",
+                        "scheme": "RandomTimer",
+                        "buildDistributionAudience": "INTERNAL_ONLY",
+                    }
+                ]
+                if self.has_post_action
+                else [
+                    {
+                        "actionType": "ARCHIVE",
+                        "platform": "IOS",
+                        "scheme": "RandomTimer",
+                        "buildDistributionAudience": "NONE",
+                    }
+                ]
+            )
             return [
                 {
                     "id": "wf-1",
@@ -146,7 +164,7 @@ class FakeASCClient:
                         "name": DEFAULT_WORKFLOW_NAME,
                         "isEnabled": True,
                         "containerFilePath": "native-ios/RandomTimer.xcodeproj",
-                        "postActions": post_actions,
+                        "actions": actions,
                     },
                 }
             ]
@@ -228,11 +246,18 @@ class XcodeCloudTests(unittest.TestCase):
         self.assertEqual(client.requests[0][0], "POST")
         self.assertEqual(client.requests[0][1], "/ciWorkflows")
 
-    def test_bootstrap_updates_existing_workflow_with_post_action_idempotently(self) -> None:
+    def test_bootstrap_verifies_existing_ready_workflow_without_destructive_patch(self) -> None:
         client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=True)
         code, result = bootstrap_workflow(client)  # type: ignore[arg-type]
         self.assertEqual(code, EXIT_OK)
         self.assertTrue(result["ready_for_auto_delivery"])
+        self.assertEqual(result["action"], "verified")
+        self.assertEqual(client.requests, [])
+
+    def test_bootstrap_patches_existing_workflow_missing_audience(self) -> None:
+        client = FakeASCClient(linked=True, existing_workflow=True, has_post_action=False)
+        code, result = bootstrap_workflow(client)  # type: ignore[arg-type]
+        self.assertEqual(code, EXIT_POST_ACTION_REQUIRED)
         self.assertEqual(result["action"], "updated")
         self.assertEqual(client.requests[0][0], "PATCH")
         self.assertEqual(client.requests[0][1], "/ciWorkflows/wf-1")
