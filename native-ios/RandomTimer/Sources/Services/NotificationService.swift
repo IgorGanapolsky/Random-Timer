@@ -590,7 +590,8 @@ final class NotificationService: NSObject, TimerNotificationHandling {
             trigger: trigger
         )
 
-        UNUserNotificationCenter.current().add(request) { error in
+        // iOS answers on a background thread. Without @Sendable, Swift 6 ties this to the main thread and crashes.
+        UNUserNotificationCenter.current().add(request) { @Sendable error in
             if let error = error {
                 Logger.notification.error("Failed to schedule monthly content reminder: \(error)")
             } else {
