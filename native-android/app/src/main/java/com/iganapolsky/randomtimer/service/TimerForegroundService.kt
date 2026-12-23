@@ -36,6 +36,7 @@ import com.iganapolsky.randomtimer.domain.model.SoundType
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
+import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import com.iganapolsky.randomtimer.domain.model.pickRandomDurationMillisInclusive
 import com.iganapolsky.randomtimer.notifications.ReengagementScheduler
 import com.iganapolsky.randomtimer.receiver.ScreenOffReceiver
@@ -225,6 +226,9 @@ class TimerForegroundService : Service() {
                 vibrationEnabled = intent.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true),
                 useExtendedRange = intent.getBooleanExtra(EXTRA_USE_EXTENDED_RANGE, false),
                 voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false),
+                voiceGender =
+                    VoiceGender.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VOICE_GENDER) }
+                        ?: VoiceGender.MALE,
                 repeatRounds = intent.getIntExtra(EXTRA_REPEAT_ROUNDS, 0),
             )
 
@@ -261,12 +265,11 @@ class TimerForegroundService : Service() {
         _timerState.value = initialState
         updateNotification(initialState)
         voiceCalloutManager.resetSession()
-        if (proManager.entitlementLevel.value.isPro && initialState.config.voiceEnabled) {
-            voiceCalloutManager.beginSession(
-                totalDurationSeconds = initialState.targetDuration.inWholeSeconds.toInt(),
-                gender = initialState.config.voiceGender,
-            )
-        }
+        // Even when callouts are off: they can be turned on, or Pro can finish loading, mid-timer.
+        voiceCalloutManager.beginSession(
+            totalDurationSeconds = initialState.targetDuration.inWholeSeconds.toInt(),
+            gender = initialState.config.voiceGender,
+        )
 
         timerJob?.cancel()
         timerJob =
@@ -1194,6 +1197,7 @@ class TimerForegroundService : Service() {
         const val EXTRA_VIBRATION_ENABLED = "vibration_enabled"
         const val EXTRA_USE_EXTENDED_RANGE = "use_extended_range"
         const val EXTRA_VOICE_ENABLED = "voice_enabled"
+        const val EXTRA_VOICE_GENDER = "voice_gender"
         const val EXTRA_REPEAT_ROUNDS = "repeat_rounds"
         const val EXTRA_ROUND_COUNT = "round_count"
         const val EXTRA_PAUSED = "paused"
