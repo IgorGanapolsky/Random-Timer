@@ -44,17 +44,17 @@ EXIT_POST_ACTION_REQUIRED = 4
 
 
 def _workflow_has_testflight_delivery(workflow_attrs: dict[str, Any]) -> bool:
-    """Return True only when the Xcode Cloud workflow has an explicit TestFlight distribution post-action."""
+    """Require evidence of internal delivery. An external-only post-action does not qualify."""
     post_actions = workflow_attrs.get("postActions")
     if not isinstance(post_actions, list):
         return False
     for post_action in post_actions:
         if not isinstance(post_action, dict):
             continue
-        if post_action.get("testFlightInternalTesting") or post_action.get("testFlightExternalTesting"):
+        if post_action.get("testFlightInternalTesting"):
             return True
         action_type = str(post_action.get("actionType") or post_action.get("type") or "").upper()
-        if "TESTFLIGHT" in action_type:
+        if action_type.replace("_", "") == "TESTFLIGHTINTERNALTESTING":
             return True
     return False
 
@@ -90,26 +90,15 @@ def _find_scm_repository(
     repo_name: str,
     ci_product_id: Optional[str] = None,
 ) -> Optional[dict[str, Any]]:
-    if ci_product_id:
-        try:
-            primary = client.get(f"/ciProducts/{ci_product_id}/primaryRepositories").get("data", [])
-            for item in primary:
-                attrs = item.get("attributes") or {}
-                if (
-                    str(attrs.get("ownerName") or "").lower() == owner.lower()
-                    and str(attrs.get("repositoryName") or "").lower() == repo_name.lower()
-                ):
-                    return item
-            if primary:
-                return primary[0]
-        except AscClientError:
-            pass
-
-    repos = client.get_all("/scmRepositories", params={"limit": 200})
+    # A repository visible to the team may be linked to a different app.
+    if not ci_product_id:
+        return None
+    repos = client.get_all(f"/ciProducts/{ci_product_id}/primaryRepositories", params={"limit": 50})
     for item in repos:
         attrs = item.get("attributes") or {}
         if (
-            str(attrs.get("ownerName") or "").lower() == owner.lower()
+            item.get("id")
+            and str(attrs.get("ownerName") or "").lower() == owner.lower()
             and str(attrs.get("repositoryName") or "").lower() == repo_name.lower()
         ):
             return item
@@ -232,6 +221,8 @@ def inspect_status(
     repo_owner: str = DEFAULT_REPO_OWNER,
     repo_name: str = DEFAULT_REPO_NAME,
     workflow_name: str = DEFAULT_WORKFLOW_NAME,
+    container_file_path: str = DEFAULT_CONTAINER_PATH,
+    scheme: str = DEFAULT_SCHEME,
 ) -> dict[str, Any]:
     app = _get_app(client, bundle_id)
     app_id = str(app["id"])
@@ -300,6 +291,7 @@ def inspect_status(
                 "is_enabled": bool(attrs.get("isEnabled")),
                 "container_file_path": attrs.get("containerFilePath"),
                 "has_testflight_post_action": _workflow_has_testflight_delivery(attrs),
+                "post_actions_reported": isinstance(attrs.get("postActions"), list),
             }
             workflows.append(entry)
             if str(attrs.get("name") or "").strip().lower() == workflow_name.strip().lower():
@@ -333,14 +325,24 @@ def inspect_status(
     )
 
     reason = "ready"
+    instructions = ""
     if not ci_product:
         reason = "ci_product_not_initialized_in_app_store_connect"
+        instructions = (
+            f"Open {container_file_path} in Xcode. In the Report navigator, choose Cloud > Get Started, "
+            f"select {scheme} and configure the first workflow for {repo_owner}/{repo_name}. "
+            "Check the product and repository link again before running bootstrap."
+        )
     elif not scm_repo:
         reason = "github_repository_not_linked_in_xcode_cloud"
+        instructions = f"Link {repo_owner}/{repo_name} as a primary repository for this Xcode Cloud product ({setup_url})."
     elif not matching_workflow:
         reason = "workflow_not_created_yet"
     elif not matching_workflow.get("is_enabled"):
         reason = "workflow_disabled"
+    elif not matching_workflow.get("post_actions_reported"):
+        reason = "testflight_distribution_post_action_unverified"
+        instructions = f"App Store Connect did not report post-actions. Verify internal testing in {setup_url}."
     elif not matching_workflow.get("has_testflight_post_action"):
         reason = "testflight_distribution_post_action_missing"
 
@@ -351,6 +353,7 @@ def inspect_status(
         "scm_linked": scm_linked,
         "xcode_cloud_ready": xcode_cloud_ready,
         "reason": reason,
+        "instructions": instructions,
         "ci_product": {"id": ci_product_id, "name": (ci_product.get("attributes") or {}).get("name")}
         if ci_product
         else None,
@@ -387,6 +390,8 @@ def bootstrap_workflow(
         repo_owner=repo_owner,
         repo_name=repo_name,
         workflow_name=workflow_name,
+        container_file_path=container_file_path,
+        scheme=scheme,
     )
     if not status["scm_linked"]:
         return (
@@ -396,10 +401,7 @@ def bootstrap_workflow(
                 "bootstrapped": False,
                 "reason": status["reason"],
                 "setup_url": status["setup_url"],
-                "instructions": (
-                    "Xcode Cloud requires a one-time GitHub App OAuth grant in App Store Connect "
-                    f"({status['setup_url']}). Once linked, re-run bootstrap to create the workflow automatically."
-                ),
+                "instructions": status["instructions"],
                 "status": status,
             },
         )
@@ -426,7 +428,12 @@ def bootstrap_workflow(
         updated = client.request("PATCH", f"/ciWorkflows/{existing['id']}", payload=payload)
         wf_data = updated.get("data") or existing
         wf_attrs = wf_data.get("attributes") or {}
-        has_tf_post_action = bool(existing.get("has_testflight_post_action")) or _workflow_has_testflight_delivery(wf_attrs)
+        # An explicit post-update result takes precedence over the previous setting.
+        has_tf_post_action = (
+            _workflow_has_testflight_delivery(wf_attrs)
+            if "postActions" in wf_attrs
+            else bool(existing.get("has_testflight_post_action"))
+        )
         return (
             EXIT_OK if has_tf_post_action else EXIT_POST_ACTION_REQUIRED,
             {

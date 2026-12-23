@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from scripts.asc.xcode_cloud import (
     DEFAULT_WORKFLOW_NAME,
@@ -125,16 +126,8 @@ class FakeASCClient:
             return [{"attributes": {"email": "iganapolsky@gmail.com"}}]
         if path == "/ciProducts":
             return []
-        if path == "/scmRepositories":
-            if not self.linked:
-                return []
-            return [
-                {
-                    "id": "repo-1",
-                    "type": "scmRepositories",
-                    "attributes": {"ownerName": "IgorGanapolsky", "repositoryName": "Random-Timer"},
-                }
-            ]
+        if path == "/ciProducts/prod-1/primaryRepositories":
+            return self.get(path)["data"]
         if path == "/ciProducts/prod-1/workflows":
             if not self.existing_workflow:
                 return []
@@ -216,6 +209,62 @@ class XcodeCloudTests(unittest.TestCase):
         self.assertEqual(code, EXIT_SCM_NOT_LINKED)
         self.assertFalse(result["bootstrapped"])
         self.assertIn("appstoreconnect.apple.com/apps/6740000001/ci/workflows", result["setup_url"])
+        self.assertEqual(result["reason"], "ci_product_not_initialized_in_app_store_connect")
+        self.assertIn("native-ios/RandomTimer.xcodeproj", result["instructions"])
+        self.assertIn("Cloud > Get Started", result["instructions"])
+        self.assertEqual(client.requests, [])
+
+    def test_bootstrap_requires_a_matching_primary_repository(self) -> None:
+        other = {"id": "other", "attributes": {"ownerName": "Other", "repositoryName": "Random-Timer"}}
+        for repos in ([], [other]):
+            with self.subTest(repos=repos):
+                client = FakeASCClient(existing_workflow=True)
+                original = client.get_all
+
+                def get_all(path: str, **kwargs: Any) -> list[dict[str, Any]]:
+                    if path.endswith("/primaryRepositories"):
+                        return repos
+                    return original(path, **kwargs)
+
+                with patch.object(client, "get_all", side_effect=get_all):
+                    code, result = bootstrap_workflow(client)  # type: ignore[arg-type]
+                self.assertEqual(code, EXIT_SCM_NOT_LINKED)
+                self.assertEqual(result["reason"], "github_repository_not_linked_in_xcode_cloud")
+                self.assertIn("IgorGanapolsky/Random-Timer", result["instructions"])
+                self.assertFalse(result["status"]["xcode_cloud_ready"])
+                self.assertEqual(client.requests, [])
+
+    def test_external_and_unreported_post_actions_do_not_prove_internal_delivery(self) -> None:
+        client = FakeASCClient(existing_workflow=True)
+        original = client.get_all
+        for actions, expected in (
+            ([{"testFlightExternalTesting": {"betaGroups": ["other"]}}], "missing"),
+            ([{"actionType": "TESTFLIGHT_EXTERNAL_TESTING"}], "missing"),
+            (None, "unverified"),
+        ):
+            with self.subTest(actions=actions):
+                def get_all(path: str, **kwargs: Any) -> list[dict[str, Any]]:
+                    result = original(path, **kwargs)
+                    if path.endswith("/workflows"):
+                        attrs = result[0]["attributes"]
+                        if actions is None:
+                            del attrs["postActions"]
+                        else:
+                            attrs["postActions"] = actions
+                    return result
+
+                with patch.object(client, "get_all", side_effect=get_all):
+                    status = inspect_status(client)  # type: ignore[arg-type]
+                self.assertFalse(status["xcode_cloud_ready"])
+                self.assertEqual(status["reason"], f"testflight_distribution_post_action_{expected}")
+
+    def test_bootstrap_does_not_reuse_a_removed_post_action(self) -> None:
+        client = FakeASCClient(existing_workflow=True)
+        response = {"data": {"id": "wf-1", "attributes": {"postActions": []}}}
+        with patch.object(client, "request", return_value=response):
+            code, result = bootstrap_workflow(client)  # type: ignore[arg-type]
+        self.assertEqual(code, EXIT_POST_ACTION_REQUIRED)
+        self.assertFalse(result["ready_for_auto_delivery"])
 
     def test_bootstrap_creates_workflow_and_requires_post_action(self) -> None:
         client = FakeASCClient(linked=True, existing_workflow=False)

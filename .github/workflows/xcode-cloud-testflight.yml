@@ -125,7 +125,7 @@ jobs:
               printf '%s\n' "$OUT"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            exit "$RC"
           fi
 
           set +e
