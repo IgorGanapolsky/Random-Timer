@@ -113,6 +113,7 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
         subtitle="Change settings in seconds and get right back to work.",
         badge="ZERO FRICTION",
         source_candidates=(
+            "originals/_backup/*/ipad_sound_raw.png",
             "originals/_backup/*/ipad_setup_raw.png",
             "originals/1_setup.png",
             "7_ipad_stopped.png",
@@ -186,7 +187,8 @@ def _draw_multiline(
 
 def _resolve_source_path(screenshots_dir: Path, candidates: Tuple[str, ...]) -> Path:
     for candidate in candidates:
-        for match in sorted(screenshots_dir.glob(candidate)):
+        # Capture folders are named by date, so the newest one wins.
+        for match in sorted(screenshots_dir.glob(candidate), reverse=True):
             if match.is_file():
                 return match
     raise FileNotFoundError(f"Source screenshot not found. Tried: {candidates}")

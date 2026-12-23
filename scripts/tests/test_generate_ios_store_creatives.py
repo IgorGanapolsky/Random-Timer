@@ -43,6 +43,20 @@ class GenerateIosStoreCreativesTests(unittest.TestCase):
             self.assertEqual(out.size, (300, 600))
             self.assertNotEqual(original_bytes, (shots_dir / "1_setup.png").read_bytes())
 
+    def test_generate_uses_the_newest_capture_folder(self):
+        with tempfile.TemporaryDirectory() as td:
+            shots_dir = self._seed_screenshots(Path(td))
+            for stamp in ("20260317_085115", "20261222_220000"):
+                folder = shots_dir / "originals" / "_backup" / stamp
+                folder.mkdir(parents=True)
+                Image.new("RGB", (300, 600)).save(folder / "iphone_setup_raw.png")
+
+            source = creatives._resolve_source_path(
+                shots_dir, creatives.CREATIVE_COPY["1_setup.png"].source_candidates
+            )
+
+            self.assertEqual(source.parent.name, "20261222_220000")
+
     def test_generate_fails_when_required_source_is_missing(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
