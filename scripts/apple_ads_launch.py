@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Launch Apple Search Ads campaign via API v5.
+"""Launch Apple Ads campaign via Apple Ads Platform API v1.
 
 Reads campaign config from marketing/data/paid_campaigns.json,
-authenticates via JWT, creates campaign + ad groups + keywords,
-and enables the campaign.
+authenticates via OAuth client_credentials JWT, creates campaign + ad groups +
+keywords against https://api.ads.apple.com/v1, and verifies the campaign.
 """
 
 from __future__ import annotations
@@ -23,8 +23,25 @@ except ImportError:
     sys.exit(1)
 
 
-BASE_URL = "https://api.searchads.apple.com/api/v5"
+BASE_URL = "https://api.ads.apple.com/v1"
 ADAM_ID = 6758355312  # iOS App Store ID
+
+
+def _extract_result(payload: Dict[str, Any]) -> Any:
+    """Return Platform API v1 ``result`` envelope (with legacy ``data`` fallback)."""
+    if "result" in payload:
+        return payload["result"]
+    return payload.get("data")
+
+
+def resolve_ad_account_id() -> int:
+    """Resolve Apple Ads Platform API adAccountId (fallback to legacy org id env var)."""
+    raw = (
+        os.environ.get("APPLE_ADS_AD_ACCOUNT_ID", "").strip()
+        or os.environ.get("APPLE_ADS_ORG_ID", "").strip()
+        or "20617940"
+    )
+    return int(raw)
 
 
 def _safe_json(resp: requests.Response, context: str) -> Dict[str, Any]:
@@ -54,7 +71,7 @@ def load_env():
 
 
 def generate_jwt_token() -> str:
-    """Generate ES256 JWT for Apple Search Ads API v4."""
+    """Generate ES256 client-secret JWT for Apple Ads Platform API OAuth."""
     key_id = os.environ["APPLE_ADS_KEY_ID"]
     client_id = os.environ["APPLE_ADS_CLIENT_ID"]
     team_id = os.environ["APPLE_ADS_TEAM_ID"]
@@ -102,10 +119,10 @@ def get_access_token(client_secret: str) -> str:
     return token
 
 
-def api_headers(access_token: str, org_id: int) -> Dict[str, str]:
+def api_headers(access_token: str, ad_account_id: int) -> Dict[str, str]:
     return {
         "Authorization": f"Bearer {access_token}",
-        "X-AP-Context": f"orgId={org_id}",
+        "X-AP-Context": f"adAccountId={ad_account_id}",
         "Content-Type": "application/json",
     }
 
@@ -135,23 +152,57 @@ def api_put(path: str, headers: Dict[str, str], payload: Any) -> Dict[str, Any]:
     return _safe_json(resp, f"PUT {path}")
 
 
-def create_campaign(headers: Dict[str, str], budget: float) -> int:
-    """Create a paused campaign. Returns campaign ID."""
+def list_campaigns(headers: Dict[str, str], page_size: int = 100) -> List[Dict[str, Any]]:
+    """List campaigns via Platform API v1 POST /campaigns/query until an empty page."""
+    campaigns: List[Dict[str, Any]] = []
+    offset = 0
+    while True:
+        response = api_post(
+            "/campaigns/query",
+            headers,
+            {"pagination": {"offset": offset, "pageSize": page_size}},
+        )
+        raw_page = _extract_result(response)
+        if isinstance(raw_page, dict):
+            page = raw_page.get("items") or raw_page.get("campaigns") or []
+        elif isinstance(raw_page, list):
+            page = raw_page
+        else:
+            page = []
+        if not page:
+            break
+        campaigns.extend(item for item in page if isinstance(item, dict))
+        if len(page) < page_size:
+            break
+        offset += len(page)
+    return campaigns
+
+
+def create_campaign(headers: Dict[str, str], budget: float, ad_account_id: Optional[int] = None) -> int:
+    """Create a campaign via Platform API v1. Returns campaign ID."""
+    account_id = ad_account_id if ad_account_id is not None else resolve_ad_account_id()
     payload = {
-        "orgId": int(os.environ.get("APPLE_ADS_ORG_ID", "20617940")),
+        "adAccountId": account_id,
         "name": "Random Tactical Timer - Search v1",
-        "budgetAmount": {"amount": str(budget), "currency": "USD"},
-        "dailyBudgetAmount": {"amount": str(budget), "currency": "USD"},
-        "adamId": ADAM_ID,
-        "countriesOrRegions": ["US"],
-        "status": "ENABLED",
-        "adChannelType": "SEARCH",
+        "promotedObjectType": "APPSTORE_APP",
+        "promotedObjectId": str(ADAM_ID),
         "billingEvent": "TAPS",
-        "supplySources": ["APPSTORE_SEARCH_RESULTS"],
+        "dailyBudget": {"value": {"amount": str(budget), "currency": "USD"}},
+        "targeting": {
+            "supplySource": {"include": ["APPSTORE"]},
+            "supplyPlacement": {"include": ["APPSTORE_SEARCH_RESULTS"]},
+            "countryOrRegion": {"include": ["US"]},
+        },
+        "bidStrategy": {
+            "bidStrategyType": "MANUAL_CPT",
+            "bidStrategyGoal": "TAP",
+        },
+        "status": "ENABLED",
     }
     print(f"Creating campaign with ${budget}/day budget...")
-    result = api_post("/campaigns", headers, payload)
-    campaign_id = result["data"]["id"]
+    response = api_post("/campaigns", headers, payload)
+    created = _extract_result(response) or {}
+    campaign_id = int(created["id"])
     print(f"  Campaign created: ID={campaign_id}")
     return campaign_id
 
@@ -163,23 +214,50 @@ def create_ad_group(
     default_bid: float,
     auto_keywords: bool = False,
 ) -> int:
-    """Create an ad group. Returns ad group ID."""
+    """Create an ad group via Platform API v1. Returns ad group ID."""
     import datetime as dt
-    start = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000")
+
+    start = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     payload = {
         "campaignId": campaign_id,
         "name": name,
-        "defaultBidAmount": {"amount": str(default_bid), "currency": "USD"},
+        "bidStrategy": {"bid": {"amount": str(default_bid), "currency": "USD"}},
         "automatedKeywordsOptIn": auto_keywords,
-        "pricingModel": "CPC",
+        "pricingModel": "CPT",
         "status": "ENABLED",
         "startTime": start,
     }
     print(f"  Creating ad group: {name} (bid=${default_bid})...")
-    result = api_post(f"/campaigns/{campaign_id}/adgroups", headers, payload)
-    ag_id = result["data"]["id"]
+    response = api_post("/adgroups", headers, payload)
+    created = _extract_result(response) or {}
+    ag_id = int(created["id"])
     print(f"    Ad group created: ID={ag_id}")
     return ag_id
+
+
+def _count_bulk_create_items(response: Dict[str, Any]) -> tuple[int, List[Any]]:
+    raw = _extract_result(response)
+    if isinstance(raw, dict):
+        items = raw.get("items") or []
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        items = []
+
+    created = 0
+    errors: List[Any] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        item_err = item.get("error")
+        if item_err:
+            errors.append(item_err)
+        else:
+            created += 1
+    top_error = response.get("error")
+    if top_error:
+        errors.append(top_error)
+    return created, errors
 
 
 def add_keywords(
@@ -190,24 +268,30 @@ def add_keywords(
     match_type: str,
     bid: float,
 ) -> int:
-    """Add keywords to an ad group. Returns count added."""
+    """Add targeting keywords via Platform API v1 bulk-create. Returns count added."""
     apple_match = "EXACT" if match_type == "exact" else "BROAD"
-    kw_payload = []
-    for kw in keywords:
-        kw_payload.append({
-            "text": kw["text"],
-            "matchType": apple_match,
-            "bidAmount": {"amount": str(bid), "currency": "USD"},
-            "status": "ACTIVE",
-        })
+    items = []
+    for idx, kw in enumerate(keywords, start=1):
+        items.append(
+            {
+                "correlationId": idx,
+                "data": {
+                    "campaignId": campaign_id,
+                    "adGroupId": ad_group_id,
+                    "text": kw["text"],
+                    "matchType": apple_match,
+                    "bid": {"amount": str(bid), "currency": "USD"},
+                    "status": "ENABLED",
+                },
+            }
+        )
 
-    result = api_post(
-        f"/campaigns/{campaign_id}/adgroups/{ad_group_id}/targetingkeywords/bulk",
+    response = api_post(
+        "/keywords/bulk-create",
         headers,
-        kw_payload,
+        {"items": items, "allowPartialSuccess": True},
     )
-    created = len(result.get("data", []))
-    errors = result.get("errors", [])
+    created, errors = _count_bulk_create_items(response)
     print(f"    Added {created} keywords ({apple_match}), {len(errors)} errors")
     if errors:
         for e in errors[:3]:
@@ -220,38 +304,51 @@ def add_negative_keywords(
     campaign_id: int,
     negatives: List[str],
 ) -> int:
-    """Add campaign-level negative keywords."""
-    payload = [{"text": kw, "matchType": "EXACT"} for kw in negatives]
-    result = api_post(
-        f"/campaigns/{campaign_id}/negativekeywords/bulk",
+    """Add campaign-level negative keywords via Platform API v1 bulk-create."""
+    items = [
+        {
+            "correlationId": idx,
+            "data": {
+                "campaignId": campaign_id,
+                "text": kw,
+                "matchType": "EXACT",
+            },
+        }
+        for idx, kw in enumerate(negatives, start=1)
+    ]
+    response = api_post(
+        "/negative-keywords/bulk-create",
         headers,
-        payload,
+        {"items": items, "allowPartialSuccess": True},
     )
-    created = len(result.get("data", []))
-    print(f"  Added {created} negative keywords")
+    created, errors = _count_bulk_create_items(response)
+    print(f"  Added {created} negative keywords ({len(errors)} errors)")
     return created
 
 
 def enable_campaign(headers: Dict[str, str], campaign_id: int) -> str:
     """Verify campaign is enabled (created with ENABLED status)."""
-    result = api_get(f"/campaigns/{campaign_id}", headers)
-    data = result.get("data", {})
+    response = api_get(f"/campaigns/{campaign_id}", headers)
+    data = _extract_result(response) or {}
     status = data.get("status", "UNKNOWN")
-    serving = data.get("servingStatus", "UNKNOWN")
-    print(f"  Campaign status: {status}, serving: {serving}")
+    display = data.get("displayStatus") or data.get("systemStatus") or "UNKNOWN"
+    print(f"  Campaign status: {status}, display: {display}")
     return status
 
 
 def verify_campaign(headers: Dict[str, str], campaign_id: int) -> Dict[str, Any]:
     """Read back campaign to verify it's live."""
-    result = api_get(f"/campaigns/{campaign_id}", headers)
-    data = result.get("data", {})
+    response = api_get(f"/campaigns/{campaign_id}", headers)
+    data = _extract_result(response) or {}
+    daily_budget = data.get("dailyBudget")
+    if isinstance(daily_budget, dict) and "value" in daily_budget:
+        daily_budget = daily_budget.get("value")
     return {
         "id": data.get("id"),
         "name": data.get("name"),
         "status": data.get("status"),
-        "servingStatus": data.get("servingStatus"),
-        "dailyBudget": data.get("dailyBudgetAmount"),
+        "displayStatus": data.get("displayStatus") or data.get("systemStatus"),
+        "dailyBudget": daily_budget,
     }
 
 
@@ -308,17 +405,16 @@ def main() -> int:
         return 1
 
     # Authenticate
-    print("Authenticating with Apple Search Ads API v4...")
+    print("Authenticating with Apple Ads Platform API v1...")
     client_secret = generate_jwt_token()
     access_token = get_access_token(client_secret)
-    org_id = int(os.environ.get("APPLE_ADS_ORG_ID", "20617940"))
-    hdrs = api_headers(access_token, org_id)
-    print(f"  Authenticated (org={org_id})")
+    ad_account_id = resolve_ad_account_id()
+    hdrs = api_headers(access_token, ad_account_id)
+    print(f"  Authenticated (adAccountId={ad_account_id})")
 
     # Check existing campaigns
     print("Checking existing campaigns...")
-    existing = api_get("/campaigns", hdrs)
-    existing_campaigns = existing.get("data", [])
+    existing_campaigns = list_campaigns(hdrs)
     print(f"  Found {len(existing_campaigns)} existing campaigns")
 
     # Reuse existing campaign or create new one
@@ -330,7 +426,7 @@ def main() -> int:
             print(f"  Reusing existing campaign: ID={campaign_id} ({ec['name']})")
             break
     if campaign_id is None:
-        campaign_id = create_campaign(hdrs, budget)
+        campaign_id = create_campaign(hdrs, budget, ad_account_id=ad_account_id)
 
     # Create ad groups and keywords
     total_keywords = 0
