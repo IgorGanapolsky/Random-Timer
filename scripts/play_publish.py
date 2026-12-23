@@ -62,6 +62,11 @@ def _read_text(path: Path) -> str:
     return ""
 
 
+def _read_release_notes(changelog_dir: Path, version_code: Any) -> str:
+    """Notes for this versionCode, else default.txt (CI codes are time-based and have no file)."""
+    return _read_text(changelog_dir / f"{version_code}.txt") or _read_text(changelog_dir / "default.txt")
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=True), encoding="utf-8")
@@ -319,8 +324,7 @@ def _publish_to_track(
                 ios_support_url_path=ios_support_url_path,
             )
 
-            notes_path = changelog_dir / f"{version_code}.txt"
-            release_notes = _read_text(notes_path)
+            release_notes = _read_release_notes(changelog_dir, version_code)
             release = _release_payload(
                 version_code=version_code,
                 release_status=release_status,
