@@ -444,14 +444,7 @@ class TimerForegroundService : Service() {
         stopAlarmSound()
         stopVibration()
         _timerState.value?.let { state ->
-            val resetState =
-                state.copy(
-                    remainingDuration = state.targetDuration,
-                    status = TimerStatus.RUNNING,
-                    alarmTimeRemaining = kotlin.time.Duration.ZERO,
-                    startedAt = System.currentTimeMillis(),
-                )
-            startTimer(resetState)
+            startTimer(state.restartedFromFullDuration())
         }
     }
 
