@@ -81,12 +81,14 @@ class TimerServiceRestoreTest {
     fun `a timer already started in the app is left alone`() {
         TimerServiceControllerImpl(app).startTimer(running.copy(targetDuration = 1.minutes, remainingDuration = 1.minutes))
         service.onStartCommand(shadowOf(app).nextStartedService, 0, 1)
+        assertThat(shadowOf(service).isForegroundStopped).isFalse()
 
         restore(running)
 
         assertThat(service.timerState.value?.targetDuration).isEqualTo(1.minutes)
-        // Android closes the app if a service started this way never shows a notification.
-        assertThat(shadowOf(service).lastForegroundNotification).isNotNull()
+        // Android closes the app if a service started this way never shows a notification,
+        // so it is shown and then hidden again because the app is open.
+        assertThat(shadowOf(service).isForegroundStopped).isTrue()
     }
 
     private fun restore(state: TimerState) {
