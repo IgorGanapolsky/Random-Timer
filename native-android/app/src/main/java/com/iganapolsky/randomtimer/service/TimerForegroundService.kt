@@ -651,16 +651,15 @@ class TimerForegroundService : Service() {
     }
 
     /**
-     * Creates Material Design 3 styled timer notification with chronometer countdown.
+     * Creates Material Design 3 styled timer notification.
      *
      * Features:
-     * - No countdown displayed (random timer)
+     * - Shows the range, never the time left (random timer)
      * - Material3 color scheme
      * - Interactive action buttons (pause/resume, reset, stop)
-     * - Battery optimized (updates only every 1 second via chronometer)
      *
      * @param state Current timer state
-     * @return Configured notification with chronometer and MD3 styling
+     * @return Configured notification with MD3 styling
      */
     private fun createTimerNotification(state: TimerState): Notification {
         val pendingIntent = createMainActivityIntent()
@@ -697,20 +696,12 @@ class TimerForegroundService : Service() {
                 .setContentIntent(pendingIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setShowWhen(false)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 // Material Design 3 - Color accent for notification
                 .setColor(getColor(R.color.accent_primary))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (!isPaused && !isComplete && !isSilencedAlarm) {
-            val endTime = System.currentTimeMillis() + state.remainingDuration.inWholeMilliseconds
-            builder.setWhen(endTime)
-            builder.setUsesChronometer(true)
-            builder.setChronometerCountDown(true)
-        } else {
-            builder.setShowWhen(false)
-        }
 
         if (isComplete || isSilencedAlarm) {
             // Complete or silenced alarm: Stop and Reset only
