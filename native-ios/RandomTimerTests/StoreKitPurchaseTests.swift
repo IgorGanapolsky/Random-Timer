@@ -72,7 +72,9 @@ final class StoreKitPurchaseTests: XCTestCase {
         XCTAssertEqual(failed, .failed)
         XCTAssertFalse(manager.isPro)
 
-        try await session.setSimulatedError(nil, forAPI: .purchase)
+        // Clearing the simulated error isn't enough: the test store keeps failing until it is reset.
+        session.resetToDefaultState()
+        session.disableDialogs = true
         let retried = await manager.purchase(productID: ProManager.baseProductID)
         XCTAssertEqual(retried, .success)
         XCTAssertTrue(manager.isPro)
