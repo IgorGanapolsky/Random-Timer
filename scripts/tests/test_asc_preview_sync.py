@@ -32,8 +32,8 @@ class FakeClient:
         if path == "/appAssetLibraries/lib1/videos":
             return {"data": list(self.videos.values())}
         if path == "/appAssetLibraryRefData":
-            mappings = [{"placementGroup": g, "specs": ["spec1"]} for g in self.groups]
-            types = [{"placementType": "APP_PREVIEW", "specMappings": mappings}]
+            mappings = [{"placementGroupId": g, "specs": ["spec1"]} for g in self.groups]
+            types = [{"placementTypeId": "APP_PREVIEW", "specMappings": mappings}]
             return {"data": [{"attributes": {"placementTypes": types}}]}
         if method == "POST" and path == "/appAssetLibraryVideos":
             attrs = dict(payload["data"]["attributes"], state="AWAITING_UPLOAD")

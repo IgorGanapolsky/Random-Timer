@@ -110,11 +110,11 @@ def _groups_accepting(client: AscClient, spec_id: str) -> List[str]:
     groups: List[str] = []
     for entry in payload["data"]:
         for placement_type in entry["attributes"]["placementTypes"]:
-            if placement_type.get("placementType") != PLACEMENT_TYPE:
+            if placement_type.get("placementTypeId") != PLACEMENT_TYPE:
                 continue
             for mapping in placement_type.get("specMappings") or []:
                 if spec_id in (mapping.get("specs") or []):
-                    groups.append(str(mapping.get("placementGroup")))
+                    groups.append(str(mapping.get("placementGroupId")))
     return groups
 
 
