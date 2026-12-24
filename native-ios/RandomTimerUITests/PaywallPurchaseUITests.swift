@@ -60,7 +60,7 @@ final class PaywallPurchaseUITests: XCTestCase {
 
     private func tapCTA(_ app: XCUIApplication, _ prefix: String) {
         let cta = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
-        XCTAssertTrue(cta.waitForExistence(timeout: 20), "\(prefix) button missing")
+        XCTAssertTrue(cta.waitForExistence(timeout: 20), "\(prefix) button missing, buttons: \(app.buttons.allElementsBoundByIndex.map(\.label))")
         attach(prefix)
         cta.tap()
     }
@@ -71,7 +71,12 @@ final class PaywallPurchaseUITests: XCTestCase {
         if plan != "Lifetime" {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", plan)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "\(plan) plan missing")
-            app.swipeUp()
+            let footer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Unlock Lifetime'")).firstMatch
+            XCTAssertTrue(footer.waitForExistence(timeout: 20))
+            for _ in 0..<4 where row.frame.maxY > footer.frame.minY - 60 {
+                let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                middle.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            }
             row.tap()
         }
         tapCTA(app, cta)

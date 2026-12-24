@@ -95,7 +95,7 @@ class ProManager
                     productDetailsFeatureSupported == false
         }
 
-        private val _entitlementLevel = MutableStateFlow(EntitlementLevel.NONE)
+        private val _entitlementLevel = MutableStateFlow(ProEntitlementSnapshot.readLevel(context))
         val entitlementLevel: StateFlow<EntitlementLevel> = _entitlementLevel.asStateFlow()
         private var debugOverrideActive = false
 
@@ -209,7 +209,7 @@ class ProManager
             source: String,
             entryPoint: String?,
             trackResult: Boolean,
-        ): Boolean {
+        ): ProRestoreResult {
             if (!billingClient.isReady) {
                 connectAndRestore()
                 if (trackResult) {
@@ -221,7 +221,7 @@ class ProManager
                         debugMessage = "billing_not_ready",
                     )
                 }
-                return false
+                return ProRestoreResult.FAILED
             }
 
             // Check In-App (BASE)
@@ -240,21 +240,12 @@ class ProManager
                     .build()
             val subsResult = billingClient.queryPurchasesAsync(subsParams)
 
+            val purchased =
+                (inAppResult.purchasesList + subsResult.purchasesList)
+                    .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
             val hasElite =
-                subsResult.purchasesList.any { purchase ->
-                    (
-                        purchase.products.contains(ELITE_PRODUCT_ID) ||
-                            purchase.products.contains(MONTHLY_PRODUCT_ID)
-                    ) &&
-                        purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-                }
-
-            val hasBase =
-                inAppResult.purchasesList.any { purchase ->
-                    purchase.products.contains(BASE_PRODUCT_ID) &&
-                        purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-                }
-
+                purchased.any { ELITE_PRODUCT_ID in it.products || MONTHLY_PRODUCT_ID in it.products }
+            val hasBase = purchased.any { BASE_PRODUCT_ID in it.products }
             val level =
                 when {
                     hasElite -> EntitlementLevel.ELITE
@@ -262,20 +253,34 @@ class ProManager
                     else -> EntitlementLevel.NONE
                 }
 
-            if (shouldApplyAutoRestoreEntitlement(debugOverrideActive)) {
+            // An error also comes back as an empty list. Only a full answer may take Pro away.
+            val failedResult =
+                listOf(inAppResult.billingResult, subsResult.billingResult)
+                    .firstOrNull { it.responseCode != BillingClient.BillingResponseCode.OK }
+            if (
+                shouldApplyAutoRestoreEntitlement(debugOverrideActive) &&
+                (failedResult == null || level > _entitlementLevel.value)
+            ) {
                 setEntitlement(level)
             }
+
+            // A payment can finish while the app is closed. Google refunds it after three days unless it is acknowledged.
+            purchased.forEach { acknowledgePurchaseIfNeeded(it) }
 
             if (trackResult) {
                 trackRestoreResult(
                     success = level.isPro,
                     source = source,
                     entryPoint = entryPoint,
-                    responseCode = if (hasElite) subsResult.billingResult.responseCode else inAppResult.billingResult.responseCode,
-                    debugMessage = if (hasElite) subsResult.billingResult.debugMessage else inAppResult.billingResult.debugMessage,
+                    responseCode = (failedResult ?: inAppResult.billingResult).responseCode,
+                    debugMessage = (failedResult ?: inAppResult.billingResult).debugMessage,
                 )
             }
-            return level.isPro
+            return when {
+                level.isPro -> ProRestoreResult.RESTORED
+                failedResult != null -> ProRestoreResult.FAILED
+                else -> ProRestoreResult.NOT_FOUND
+            }
         }
 
         suspend fun launchPurchase(
@@ -753,7 +758,7 @@ class ProManager
                     selectSubscriptionOfferByPeriod(details?.toSubscriptionOffers().orEmpty(), "P1M")
                         ?.displayPrice ?: "$3.99"
                 else ->
-                    details?.oneTimePurchaseOfferDetails?.formattedPrice ?: "$7.99"
+                    details?.oneTimePurchaseOfferDetails?.formattedPrice ?: "$4.99"
             }
         }
 
@@ -808,7 +813,7 @@ class ProManager
                 }
                 else -> {
                     // One-time purchase
-                    val micros = details?.oneTimePurchaseOfferDetails?.priceAmountMicros ?: 499_000L // fallback: $4.99
+                    val micros = details?.oneTimePurchaseOfferDetails?.priceAmountMicros ?: 4_990_000L // fallback: $4.99
                     micros / 1_000_000.0
                 }
             }
@@ -831,6 +836,11 @@ class ProManager
                         updateEntitlementFromPurchase(purchase)
                         externalScope.launch { acknowledgePurchaseIfNeeded(purchase) }
                     }
+                }
+            }
+            if (result.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+                externalScope.launch {
+                    restorePurchases(source = MonetizationSources.AUTO_RESTORE, entryPoint = null, trackResult = false)
                 }
             }
             // Track purchase_failed for non-success outcomes (including cancellations)
@@ -981,7 +991,7 @@ class ProManager
 
         private fun setEntitlement(level: EntitlementLevel) {
             _entitlementLevel.value = level
-            ProEntitlementSnapshot.persistIsPro(context, level.isPro)
+            ProEntitlementSnapshot.persistLevel(context, level)
             if (level.isPro) {
                 packStore.refreshIfNeeded(isPro = true)
             }
@@ -998,7 +1008,7 @@ class ProManager
             }
         }
 
-        suspend fun restorePurchasesFromPaywall(entryPoint: String): Boolean =
+        suspend fun restorePurchasesFromPaywall(entryPoint: String): ProRestoreResult =
             restorePurchases(
                 source = MonetizationSources.PAYWALL,
                 entryPoint = entryPoint,
@@ -1127,6 +1137,14 @@ class ProManager
             return true
         }
     }
+
+enum class ProRestoreResult(
+    val message: String?,
+) {
+    RESTORED(null),
+    NOT_FOUND("No earlier purchase found for this Google account."),
+    FAILED("Google Play didn't answer. Please try again."),
+}
 
 internal data class SubscriptionPricingPhase(
     val formattedPrice: String,
