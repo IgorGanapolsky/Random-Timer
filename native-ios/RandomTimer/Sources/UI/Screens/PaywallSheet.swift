@@ -286,6 +286,7 @@ struct PaywallSheet: View {
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundColor(.textPrimary)
+                    .multilineTextAlignment(.center)
 
                 VStack(spacing: 4) {
                     Text(displaySubheadline)
@@ -302,12 +303,14 @@ struct PaywallSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
+#if DEBUG
             .highPriorityGesture(
                 LongPressGesture(minimumDuration: Self.hiddenUnlockHoldDuration, maximumDistance: 100)
                     .onEnded { _ in
                         triggerDebugUnlock()
                     }
             )
+#endif
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(featureContext.eyebrow)
@@ -673,7 +676,7 @@ struct PaywallSheet: View {
             guard let product = proManager.products.first(where: { $0.id == productID }),
                   let subscription = product.subscription
             else { continue }
-            if await subscription.isEligibleForIntroOffer {
+            if await subscription.offersFreeWeek {
                 eligibleProductIDs.insert(productID)
             }
         }
@@ -746,6 +749,7 @@ struct PaywallSheet: View {
         }
     }
 
+#if DEBUG
     private func triggerDebugUnlock() {
         let generator = UIImpactFeedbackGenerator(style: .heavy)
         generator.impactOccurred()
@@ -753,7 +757,7 @@ struct PaywallSheet: View {
         hasTrackedDismiss = true
         dismiss()
     }
-
+#endif
 }
 
 private struct PlanOptionRow: View {
@@ -793,9 +797,12 @@ private struct PlanOptionRow: View {
                     .stroke(isSelected ? Color.accentPrimary : Color.textSecondary.opacity(0.3),
                             lineWidth: isSelected ? 2 : 1)
             )
+            // An unselected row has a clear fill, so without this its empty middle ignores taps.
+            .contentShape(Rectangle())
             .padding(.horizontal)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -1,0 +1,42 @@
+# Everything Pro unlocks. Start it with Settings open on the Sound Arsenal and Pro unlocked.
+appId: com.iganapolsky.randomtimer
+---
+- assertVisible: "Hide Sound Arsenal"
+- scrollUntilVisible:
+    element: "Gong"
+    direction: DOWN
+    visibilityPercentage: 60
+- tapOn: "Gong"
+- takeScreenshot: out/shots/pro-01-sounds
+- scrollUntilVisible:
+    element: "Voice Callouts"
+    direction: UP
+- takeScreenshot: out/shots/pro-02-settings
+- tapOn: "Voice Enabled"
+- tapOn: "Female"
+- tapOn: "Male"
+- tapOn:
+    id: "sheet_done"
+- assertNotVisible: "PRO: 1H.*"
+- assertNotVisible: "Unlock Pro"
+- tapOn:
+    id: "adjust_range"
+- assertVisible: "Custom Range"
+- takeScreenshot: out/shots/pro-03-custom-range
+- tapOn:
+    id: "sheet_done"
+- tapOn: "Shadow"
+- tapOn:
+    id: "start_timer"
+- extendedWaitUntil:
+    visible: "Voice Callouts.*"
+    timeout: 10000
+- takeScreenshot: out/shots/pro-04-running
+- extendedWaitUntil:
+    visible: "Silence"
+    timeout: 60000
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible:
+      id: "start_timer"
+    timeout: 10000

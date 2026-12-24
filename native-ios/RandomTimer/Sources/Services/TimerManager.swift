@@ -217,15 +217,20 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         // Save state for recovery
         await storageService.saveTimerState(state)
 
+        // Count down before asking for permission: the first timer must not wait for the answer.
+        startCountdown()
+
         // Start Live Activity
         await startLiveActivity(state: state)
 
-        // Schedule notification with the configured alarm sound
-        await notificationService.scheduleAlarmNotification(at: state.endDate, soundType: config.soundType)
-        await scheduleBackgroundVoiceNotificationsIfNeeded(for: state)
+        await notificationService.requestNotificationPermission()
+        // The timer may have gone off, been paused or been stopped while the question was open.
+        guard let current = timerState, current.startedAt == state.startedAt,
+              ![.alarm, .complete, .paused].contains(current.status) else { return }
 
-        // Start countdown
-        startCountdown()
+        // Schedule notification with the configured alarm sound
+        await notificationService.scheduleAlarmNotification(at: state.endDate, soundType: state.config.soundType)
+        await scheduleBackgroundVoiceNotificationsIfNeeded(for: current)
     }
 
     func cancelTimer() async {

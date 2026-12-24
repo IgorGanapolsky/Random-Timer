@@ -35,10 +35,13 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
     private let restoreLookup = PurchaseRestoreLookup()
     private var latestReadID = 0
+    private let readStoreLevel: @MainActor () async -> EntitlementLevel
     private var transactionListener: Task<Void, Never>?
     private let launchOverrideEntitlementLevel: EntitlementLevel?
 
-    private init() {
+    /// The app uses `shared`. Tests create more to act out a restart or a slow store.
+    init(readStoreLevel: @escaping @MainActor () async -> EntitlementLevel = ProManager.currentStoreLevel) {
+        self.readStoreLevel = readStoreLevel
         let args = ProcessInfo.processInfo.arguments
         launchOverrideEntitlementLevel = Self.entitlementOverride(forLaunchArguments: args)
         if let launchOverrideEntitlementLevel {
@@ -125,7 +128,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
     private func doPurchase(_ product: Product) async -> ProPurchaseResult {
         // Capture StoreKit's user-specific trial eligibility before purchase.
-        let isEligibleForTrial = await product.subscription?.isEligibleForIntroOffer ?? false
+        let isEligibleForTrial = await product.subscription?.offersFreeWeek ?? false
         do {
             let result = try await product.purchase()
             switch result {
@@ -182,20 +185,9 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
         latestReadID += 1
         let readID = latestReadID
-        var highestLevel: EntitlementLevel = .none
+        let highestLevel = await readStoreLevel()
 
-        for await result in Transaction.currentEntitlements {
-            if let transaction = try? Self.checkVerified(result) {
-                let level = levelFor(productID: transaction.productID)
-                if level == .elite {
-                    highestLevel = .elite
-                } else if level == .base && highestLevel == .none {
-                    highestLevel = .base
-                }
-            }
-        }
-
-        // A slow read that a newer one replaced may still unlock Pro, but must not downgrade it.
+        // A slow read that a newer read or a purchase replaced may still unlock Pro, but must not downgrade it.
         guard readID == latestReadID || !isPro else { return .alreadyUnlocked }
 
         let wasPro = isPro
@@ -217,25 +209,44 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         return .notFound
     }
 
+    static func currentStoreLevel() async -> EntitlementLevel {
+        var highestLevel: EntitlementLevel = .none
+        for await result in Transaction.currentEntitlements {
+            guard let transaction = try? checkVerified(result) else { continue }
+            let level = levelFor(productID: transaction.productID)
+            if level == .elite || highestLevel == .none { highestLevel = level }
+        }
+        return highestLevel
+    }
+
     // MARK: - Transaction Listener
 
     private func listenForTransactions() -> Task<Void, Never> {
-        Task.detached {
+        Task.detached { [weak self] in
             for await result in Transaction.updates {
                 if let transaction = try? Self.checkVerified(result) {
-                    let productID = transaction.productID
-                    await MainActor.run { [weak self] in
-                        guard self?.debugOverrideActive != true else { return }
-                        self?.updateEntitlement(for: productID)
-                    }
+                    await self?.apply(transaction)
                     await transaction.finish()
                 }
             }
         }
     }
 
+    /// Refunds and ended subscriptions arrive here too, and those must not unlock Pro.
+    private func apply(_ transaction: Transaction) async {
+        guard !debugOverrideActive else { return }
+        let isExpired = transaction.expirationDate.map { $0 <= Date() } ?? false
+        if transaction.revocationDate == nil, !isExpired {
+            updateEntitlement(for: transaction.productID)
+        } else {
+            _ = await readCurrentEntitlements()
+        }
+    }
+
     private func updateEntitlement(for productID: String) {
-        let newLevel = levelFor(productID: productID)
+        // Any read still running started before this purchase, so its answer is out of date.
+        latestReadID += 1
+        let newLevel = Self.levelFor(productID: productID)
         // Only upgrade, don't downgrade via this path (downgrades handled by restore/currentEntitlements)
         if newLevel == .elite {
             entitlementLevel = .elite
@@ -250,7 +261,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         }
     }
 
-    private func levelFor(productID: String) -> EntitlementLevel {
+    private static func levelFor(productID: String) -> EntitlementLevel {
         switch productID {
         case Self.eliteProductID: return .elite
         case Self.monthlyProductID: return .elite
@@ -292,6 +303,8 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         isPro ? SoundType.allCases : SoundType.freeSounds
     }
 
+#if DEBUG
+    /// Left out of store builds, so nobody can get Pro without buying it.
     func unlockProForDebug() {
         entitlementLevel = .elite
         Self.log.notice("Developer override enabled: Pro unlocked via hidden hold gesture")
@@ -300,15 +313,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
             await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
         }
     }
-
-    func unlockEliteForDebug() {
-        entitlementLevel = .elite
-        Self.log.notice("Developer override enabled: Elite unlocked via hidden hold gesture")
-        AnalyticsService.shared.markAsInternalUser()
-        Task {
-            await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
-        }
-    }
+#endif
 }
 
 enum StoreError: Error {
@@ -379,6 +384,20 @@ final class PurchaseRestoreLookup {
 
     private func clear(_ id: Int) {
         if id == activeID { active = nil }
+    }
+}
+
+extension Product.SubscriptionInfo {
+    /// True when the store gives this buyer the first week free.
+    /// StoreKit can call a buyer eligible for a plan that has no offer, so the offer itself is checked first.
+    var offersFreeWeek: Bool {
+        get async {
+            guard let offer = introductoryOffer, offer.paymentMode == .freeTrial else { return false }
+            let isOneWeek = (offer.period.unit == .day && offer.period.value == 7)
+                || (offer.period.unit == .week && offer.period.value == 1)
+            guard isOneWeek else { return false }
+            return await isEligibleForIntroOffer
+        }
     }
 }
 

@@ -1,0 +1,97 @@
+# Every screen a free user can reach, except buying.
+appId: com.iganapolsky.randomtimer
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "start_timer"
+    timeout: 60000
+- takeScreenshot: out/shots/free-01-home
+# Holding the lock must not give Pro away
+- longPressOn: "PRO: 1H.*"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "PRO FEATURES"
+    commands:
+      - tapOn: "Not now"
+- assertVisible: "PRO: 1H.*"
+# Drills
+- tapOn: "Sparring"
+- assertVisible: "15s – 1m"
+- tapOn: "Rounds"
+- assertVisible: "30s – 2m"
+- tapOn: "Shadow"
+- assertVisible: "5s – 30s"
+# Custom range
+- tapOn:
+    id: "adjust_range"
+- assertVisible: "Custom Range"
+- assertVisible: "Minimum: .*"
+- assertVisible: "Maximum: .*"
+- takeScreenshot: out/shots/free-02-custom-range
+- tapOn:
+    id: "sheet_done"
+# Settings
+- tapOn:
+    id: "open_settings"
+- assertVisible: "Alarm Sound"
+- tapOn: "15s"
+- tapOn: "Gentle"
+- tapOn: "Fire Alarm"
+- tapOn: "PREVIEW"
+- takeScreenshot: out/shots/free-03-settings
+# The sound list starts open; the label closes and opens it
+- scrollUntilVisible:
+    element: "Hide Sound Arsenal"
+    direction: DOWN
+    visibilityPercentage: 60
+- tapOn: "Hide Sound Arsenal"
+- assertNotVisible: "Klaxon.*"
+- takeScreenshot: out/shots/free-04-settings-lower
+- tapOn: "Preview Sounds"
+- scrollUntilVisible:
+    element: "Klaxon.*"
+    direction: DOWN
+    visibilityPercentage: 60
+- tapOn: "Klaxon.*"
+- assertNotVisible: "CHOOSE A PLAN"
+- takeScreenshot: out/shots/free-05-sounds
+- tapOn:
+    id: "sheet_done"
+# Pro screen
+- tapOn:
+    id: "unlock_pro"
+- extendedWaitUntil:
+    visible: "PRO FEATURES"
+    timeout: 60000
+- takeScreenshot: out/shots/free-06-pro-screen
+- scrollUntilVisible:
+    element: "Restore purchase"
+    direction: DOWN
+    visibilityPercentage: 60
+- tapOn: "Restore purchase"
+- takeScreenshot: out/shots/free-07-restore-answer
+- assertVisible: "Restore purchase"
+- tapOn: "Privacy Policy"
+- waitForAnimationToEnd:
+    timeout: 8000
+- assertNotVisible: "Restore purchase"
+- takeScreenshot: out/shots/free-08-privacy-link
+- back
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Terms of Use"
+    timeout: 15000
+- tapOn: "Terms of Use"
+- waitForAnimationToEnd:
+    timeout: 8000
+- assertNotVisible: "Restore purchase"
+- takeScreenshot: out/shots/free-09-terms-link
+- launchApp:
+    stopApp: false
+- tapOn: "Not now"
+- assertVisible:
+    id: "start_timer"

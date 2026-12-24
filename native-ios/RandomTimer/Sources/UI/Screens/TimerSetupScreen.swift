@@ -182,7 +182,6 @@ struct TimerSetupScreen: View {
                         }
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
-                        .accessibilityIdentifier("open_custom_range")
                         .frame(minWidth: 96, minHeight: 64)
                         .background(
                             RoundedRectangle(cornerRadius: 14)
@@ -193,7 +192,8 @@ struct TimerSetupScreen: View {
                                 .stroke(Color.glassBorder, lineWidth: 1)
                         )
                     }
-                    .accessibilityLabel("Custom range, open settings")
+                    .accessibilityLabel("Custom range, fine-tune")
+                    .accessibilityIdentifier("open_custom_range")
                 }
                 .padding(.vertical, 4)
             }
@@ -237,9 +237,6 @@ struct TimerSetupScreen: View {
                             .foregroundColor(.accentText)
                             .onTapGesture {
                                 presentPaywall(entryPoint: .rangeGate)
-                            }
-                            .onLongPressGesture {
-                                proManager.unlockProForDebug()
                             }
                     }
                 }
@@ -403,9 +400,6 @@ struct TimerSetupScreen: View {
                                     .foregroundColor(.accentText)
                                     .onTapGesture {
                                         presentPaywall(entryPoint: .rangeGate)
-                                    }
-                                    .onLongPressGesture {
-                                        proManager.unlockProForDebug()
                                     }
                             } else {
                                 Button {

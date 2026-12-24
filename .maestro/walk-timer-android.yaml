@@ -1,0 +1,58 @@
+# A whole timer: start, pause, reset, loop, leave the app, alarm, stop.
+appId: com.iganapolsky.randomtimer
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "start_timer"
+    timeout: 60000
+- tapOn: "Sparring"
+- tapOn:
+    id: "start_timer"
+- extendedWaitUntil:
+    visible: "Pause"
+    timeout: 10000
+- takeScreenshot: out/shots/timer-01-running
+- tapOn: "Pause"
+- assertVisible: "Paused"
+- takeScreenshot: out/shots/timer-02-paused
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- assertVisible: "Resume"
+- tapOn: "Resume"
+- assertVisible: "Pause"
+- tapOn: "Loop Off"
+- assertVisible: "Infinite Loop"
+- tapOn: "Infinite Loop"
+- assertVisible: "Loop Off"
+- tapOn: "Reset"
+- assertVisible: "Pause"
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible: "Pause"
+- assertVisible: "Stop"
+- takeScreenshot: out/shots/timer-03-sideways
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: "Silence"
+    timeout: 90000
+- takeScreenshot: out/shots/timer-04-alarm
+- tapOn: "Silence"
+- assertVisible: "Stop"
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible:
+      id: "start_timer"
+    timeout: 10000
+# Stop before the alarm
+- tapOn:
+    id: "start_timer"
+- extendedWaitUntil:
+    visible: "Stop"
+    timeout: 10000
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible:
+      id: "start_timer"
+    timeout: 10000
