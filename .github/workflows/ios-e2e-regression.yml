@@ -33,7 +33,7 @@ jobs:
               v=(int(m[1]),int(m[2]))
               for x in l:
                   if x['name'].startswith('iPhone'): c.append((v,x['udid'],x['name']))
-          ok=[x for x in c if x[0] not in ((18,4),(26,5))] or c
+          ok=[x for x in c if x[0] not in ((18,4),(26,4),(26,5))] or c
           b=max(ok); print(b[1]); print(b,file=sys.stderr)")
           echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$SIM_ID" || true
