@@ -1,63 +1,15 @@
 #!/usr/bin/env python3
-"""Set App Store Connect releaseType (e.g. AFTER_APPROVAL) for a version."""
+"""Set App Store Connect releaseType for a version (default: MANUAL)."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import sys
 
 from scripts.asc.asc_client import ASCClient, AscClientError
 from scripts.asc.asc_poll_version_state import find_app_store_version_id
+from scripts.asc.asc_release_type import DEFAULT_RELEASE_TYPE, apply_release_type
 from scripts.asc.asc_submit_for_review import die, get_app
-
-DEFAULT_RELEASE_TYPE = "AFTER_APPROVAL"
-
-
-def apply_release_type(
-    client: ASCClient,
-    *,
-    version_id: str,
-    release_type: str = DEFAULT_RELEASE_TYPE,
-) -> dict[str, object]:
-    current = client.get(
-        f"/appStoreVersions/{version_id}",
-        params={"fields[appStoreVersions]": "releaseType,versionString,appStoreState"},
-    )
-    data = current.get("data") or {}
-    attrs = data.get("attributes") or {}
-    prior = str(attrs.get("releaseType") or "")
-    if prior == release_type:
-        return {
-            "version_id": version_id,
-            "prior_release_type": prior,
-            "release_type": release_type,
-            "changed": False,
-            "reason": "already_set",
-        }
-
-    response = client.request(
-        "PATCH",
-        f"/appStoreVersions/{version_id}",
-        payload={
-            "data": {
-                "type": "appStoreVersions",
-                "id": version_id,
-                "attributes": {"releaseType": release_type},
-            }
-        },
-    )
-    updated = ((response.get("data") or {}) if isinstance(response, dict) else {}).get(
-        "attributes"
-    ) or {}
-    final_type = str(updated.get("releaseType") or release_type)
-    return {
-        "version_id": version_id,
-        "prior_release_type": prior,
-        "release_type": final_type,
-        "changed": True,
-        "reason": "patched",
-    }
 
 
 def parse_args() -> argparse.Namespace:
@@ -67,7 +19,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--release-type",
         default=DEFAULT_RELEASE_TYPE,
-        help="ASC releaseType value (default: AFTER_APPROVAL).",
+        choices=("MANUAL", "AFTER_APPROVAL"),
+        help="MANUAL holds an approved version; AFTER_APPROVAL lets it go live by itself.",
     )
     parser.add_argument("--json", action="store_true")
     return parser.parse_args()
@@ -86,9 +39,12 @@ def main() -> int:
         client, app_id=app_id, version=args.version
     )
 
-    result = apply_release_type(
-        client, version_id=version_id, release_type=args.release_type
-    )
+    try:
+        result = apply_release_type(
+            client, version_id=version_id, release_type=args.release_type
+        )
+    except AscClientError as exc:
+        die(str(exc))
     payload = {
         "app_id": app_id,
         "version": args.version,

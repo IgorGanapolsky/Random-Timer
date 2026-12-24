@@ -32,7 +32,7 @@ not blocked — ship B+ with owned residuals.
 ## RTT pre-authorized
 
 - Issue/PR hygiene, release-watch closeout, Linear AGENT locks, vault SSOT sync
-- Store publish automation already in repo (AFTER_APPROVAL, watchers, hygiene)
+- Store publish automation already in repo (watchers, hygiene); never a store submission or release before the release mandate's test passes and Igor says yes
 - ROSE-lite session refresh; notebook pack_ready registration (live UUID is residual, not a stop)
 
 ## Only stop for
