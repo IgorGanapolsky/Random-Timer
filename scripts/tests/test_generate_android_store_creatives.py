@@ -50,3 +50,62 @@ def test_generate_android_store_creatives_fails_without_canonical_icon(tmp_path:
         assert "Canonical icon source missing" in str(exc)
     else:
         raise AssertionError("Expected generate() to fail without canonical icon source")
+
+
+RED = (255, 0, 0)
+
+
+def _repo_with_raw_screens(root: Path) -> Path:
+    _write_png(root / "branding" / "app-icon-source.png", (1024, 1024), (20, 30, 40))
+    raw_dir = root / "raw"
+    for filename in creatives.CREATIVE_COPY:
+        _write_png(raw_dir / filename, (1080, 2400), RED)
+    return raw_dir
+
+
+def test_raw_screens_are_kept_so_a_second_run_does_not_frame_a_framed_picture(tmp_path: Path) -> None:
+    raw_dir = _repo_with_raw_screens(tmp_path)
+    shot = tmp_path / "native-android/fastlane/metadata/android/en-US/images/phoneScreenshots/1_setup.png"
+
+    creatives.generate(tmp_path, raw_dir=raw_dir)
+    first = shot.read_bytes()
+    creatives.generate(tmp_path, raw_dir=raw_dir)
+
+    assert shot.read_bytes() == first
+    assert Image.open(raw_dir / "1_setup.png").getpixel((5, 5)) == RED
+    assert sorted(p.name for p in shot.parent.iterdir()) == sorted(creatives.CREATIVE_COPY)
+
+
+def test_the_whole_phone_screen_is_shown(tmp_path: Path) -> None:
+    """The Start button is at the bottom of the screen, so the bottom must not be cut off."""
+    screen = Image.new("RGB", (1080, 2400), (0, 0, 0))
+    screen.paste((255, 0, 0), (0, 0, 1080, 200))
+    screen.paste((0, 255, 0), (0, 2200, 1080, 2400))
+
+    framed = creatives._render_play_screenshot(screen, creatives.CREATIVE_COPY["1_setup.png"])
+
+    colors = {color for _, color in framed.getcolors(maxcolors=framed.width * framed.height)}
+    assert (255, 0, 0) in colors
+    assert (0, 255, 0) in colors
+
+
+def test_the_existing_play_icon_is_left_alone(tmp_path: Path) -> None:
+    """Google Play takes a 512 px icon, and the source is 1024 px."""
+    raw_dir = _repo_with_raw_screens(tmp_path)
+    icon = tmp_path / "native-android/fastlane/metadata/android/en-US/images/icon.png"
+    _write_png(icon, (512, 512), (1, 2, 3))
+
+    creatives.generate(tmp_path, raw_dir=raw_dir)
+
+    assert Image.open(icon).size == (512, 512)
+
+
+def test_the_feature_graphic_title_is_not_covered_by_the_phones() -> None:
+    screens = [Image.new("RGB", (1080, 2400), RED)] * 3
+    graphic = creatives._render_feature_graphic(Image.new("RGB", (1024, 1024)), screens)
+    first_phone_x = min(x for x in range(graphic.width) if graphic.getpixel((x, 300)) == RED)
+
+    canvas = creatives.ImageDraw.Draw(graphic)
+    font = creatives._load_font(creatives.FEATURE_TITLE_SIZE, bold=True)
+    for line in creatives._wrapped_lines(canvas, creatives.FEATURE_COPY.title, font, creatives.FEATURE_TEXT_WIDTH):
+        assert creatives.FEATURE_TEXT_X + canvas.textlength(line, font=font) < first_phone_x

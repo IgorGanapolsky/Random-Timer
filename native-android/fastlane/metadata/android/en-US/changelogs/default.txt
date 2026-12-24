@@ -1,3 +1,6 @@
-• Alarm sounds now match their names: bell, gong, siren, whistle, airhorn, klaxon and more
-• Links to the app's website open in the app only when they should
-• Clearer Pro screen, with what you get spelled out
+• New look: pick a drill and tap one big Start button
+• Custom Range and Settings now have their own screens
+• Alarms keep sounding when your phone is locked
+• A timer comes back after your phone restarts
+• After you silence an alarm and tap Reset, the next one shows its full alert again
+• The notification shows your range, not the exact time of the alarm

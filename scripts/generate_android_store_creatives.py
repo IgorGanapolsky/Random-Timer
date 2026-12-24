@@ -22,6 +22,13 @@ Color = Tuple[int, int, int]
 
 PLAY_SCREENSHOT_SIZE = (1080, 2400)  # Standard Android phone (Pixel 7 class)
 FEATURE_GRAPHIC_SIZE = (1024, 500)
+FEATURE_TITLE_SIZE = 52
+FEATURE_TEXT_X = 192
+FEATURE_TEXT_WIDTH = 400
+FEATURE_PHONE_POSITIONS = ((620, 40), (822, 74))
+
+# Plain emulator screenshots. The framed ones are made from these, so a second run gives the same result.
+RAW_SCREENSHOTS_DIR = Path("native-android/fastlane/raw-screenshots/en-US")
 
 
 @dataclass(frozen=True)
@@ -30,7 +37,6 @@ class CreativeSpec:
     title: str
     subtitle: str
     badge: str
-    centering: Tuple[float, float] = (0.5, 0.08)
 
 
 CREATIVE_COPY: Dict[str, CreativeSpec] = {
@@ -39,35 +45,30 @@ CREATIVE_COPY: Dict[str, CreativeSpec] = {
         title="RANDOMIZE EVERY REP",
         subtitle="Choose the range. The app chooses the moment. Your job is to react.",
         badge="DRY FIRE \u2022 STRIKING \u2022 HIIT",
-        centering=(0.5, 0.16),
     ),
     "2_active.png": CreativeSpec(
         eyebrow="KILL ANTICIPATION",
         title="NO COUNTDOWN TO CHEAT",
         subtitle="Unpredictable start cues stop rhythm gaming and force a real reaction.",
         badge="PURE REACTION WORK",
-        centering=(0.5, 0.18),
     ),
     "3_settings.png": CreativeSpec(
         eyebrow="CUT THROUGH FATIGUE",
         title="VOICE CUES THAT PUSH BACK",
         subtitle="Sharp alarms and command cues keep pressure on when the round gets ugly.",
         badge="VOICE + SOUND ARSENAL",
-        centering=(0.5, 0.42),
     ),
     "3_voice.png": CreativeSpec(
         eyebrow="COMMAND THE SESSION",
         title="HEAR IT. REACT.",
         subtitle="Timed voice callouts keep you sharp when fatigue clouds your focus.",
         badge="PRO VOICE ENGINE",
-        centering=(0.5, 0.20),
     ),
     "4_loop.png": CreativeSpec(
         eyebrow="BETWEEN ROUNDS",
         title="RESET FAST. GO AGAIN.",
         subtitle="Pause, resume, and loop rounds without breaking the flow of the drill.",
         badge="ROUND CONTROL",
-        centering=(0.5, 0.20),
     ),
 }
 
@@ -91,14 +92,18 @@ def _now_iso() -> str:
 
 
 def _load_font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [
-        "/System/Library/Fonts/Supplemental/Avenir Next Condensed Heavy.ttf"
-        if bold
-        else "/System/Library/Fonts/Supplemental/Avenir Next.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ]
+    if bold:
+        candidates = [
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ]
+    else:
+        candidates = [
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ]
     for path in candidates:
         try:
             return ImageFont.truetype(path, size=size)
@@ -224,7 +229,7 @@ def _render_play_screenshot(source: Image.Image, spec: CreativeSpec) -> Image.Im
     )
 
     # Subtitle
-    current_y += int(h * 0.006)
+    current_y += int(h * 0.014)
     subtitle_lines = _wrapped_lines(draw, spec.subtitle, subtitle_font, content_width)
     current_y = _draw_multiline(
         draw, subtitle_lines, x=content_left, y=current_y,
@@ -245,11 +250,15 @@ def _render_play_screenshot(source: Image.Image, spec: CreativeSpec) -> Image.Im
     draw.text((content_left + 24, badge_y + 10), spec.badge, font=badge_font, fill=(255, 255, 255))
 
     # Device panel
-    panel_top = int(h * 0.36)
-    panel_left = int(w * 0.05)
-    panel_right = int(w * 0.95)
-    panel_bottom = int(h * 0.965)
-    panel_radius = max(28, int(w * 0.03))
+    panel_top = int(h * 0.345)
+    panel_bottom = int(h * 0.972)
+    panel_radius = 56
+    inner_margin = 14
+    # The whole screen is shown: the Start button is at its bottom edge.
+    target_h = (panel_bottom - panel_top) - (inner_margin * 2)
+    target_w = round(target_h * source.width / source.height)
+    panel_left = (w - target_w) // 2 - inner_margin
+    panel_right = panel_left + target_w + (inner_margin * 2)
 
     # Panel shadow
     shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -271,19 +280,11 @@ def _render_play_screenshot(source: Image.Image, spec: CreativeSpec) -> Image.Im
         width=3,
     )
 
-    # Fit source screenshot into panel
-    inner_margin = int(w * 0.018)
-    target_w = (panel_right - panel_left) - (inner_margin * 2)
-    target_h = (panel_bottom - panel_top) - (inner_margin * 2)
-    ui_frame = ImageOps.fit(
-        source, (target_w, target_h),
-        method=Image.Resampling.LANCZOS,
-        centering=spec.centering,
-    )
+    ui_frame = source.convert("RGB").resize((target_w, target_h), Image.Resampling.LANCZOS)
     mask = Image.new("L", (target_w, target_h), 0)
     ImageDraw.Draw(mask).rounded_rectangle(
         (0, 0, target_w, target_h),
-        radius=max(20, int(panel_radius * 0.75)),
+        radius=panel_radius - inner_margin,
         fill=255,
     )
     base.paste(ui_frame, (panel_left + inner_margin, panel_top + inner_margin), mask)
@@ -316,7 +317,7 @@ def _render_feature_graphic(icon: Image.Image, screenshots: list[Image.Image]) -
     canvas = Image.alpha_composite(canvas, glow)
 
     eyebrow_font = _load_font(20, bold=True)
-    title_font = _load_font(46, bold=True)
+    title_font = _load_font(FEATURE_TITLE_SIZE, bold=True)
     subtitle_font = _load_font(22, bold=False)
 
     icon_size = 118
@@ -333,24 +334,29 @@ def _render_feature_graphic(icon: Image.Image, screenshots: list[Image.Image]) -
     canvas.alpha_composite(icon_rgba, (48, 48))
 
     draw = ImageDraw.Draw(canvas)
-    text_x = 192
-    draw.text((text_x, 60), FEATURE_COPY.eyebrow, font=eyebrow_font, fill=(255, 153, 120))
-    draw.text((text_x, 96), FEATURE_COPY.title, font=title_font, fill=(247, 250, 252))
-    draw.text((text_x, 152), FEATURE_COPY.subtitle, font=subtitle_font, fill=(203, 213, 225))
+    draw.text((FEATURE_TEXT_X, 60), FEATURE_COPY.eyebrow, font=eyebrow_font, fill=(255, 153, 120))
+    title_bottom = _draw_multiline(
+        draw, _wrapped_lines(draw, FEATURE_COPY.title, title_font, FEATURE_TEXT_WIDTH),
+        x=FEATURE_TEXT_X, y=96, font=title_font, fill=(247, 250, 252), line_spacing=6,
+    )
+    _draw_multiline(
+        draw, _wrapped_lines(draw, FEATURE_COPY.subtitle, subtitle_font, FEATURE_TEXT_WIDTH),
+        x=FEATURE_TEXT_X, y=title_bottom + 14, font=subtitle_font, fill=(203, 213, 225), line_spacing=8,
+    )
 
-    cards = [_feature_card(s, size=(188, 408), radius=24) for s in screenshots[:3]]
+    cards = [_feature_card(s, size=(188, 408), radius=24) for s in screenshots[: len(FEATURE_PHONE_POSITIONS)]]
     shadow = Image.new("RGBA", FEATURE_GRAPHIC_SIZE, (0, 0, 0, 0))
     shadow_draw = ImageDraw.Draw(shadow)
-    for x, y in ((720, 56), (828, 86), (612, 112)):
+    for x, y in FEATURE_PHONE_POSITIONS:
         shadow_draw.rounded_rectangle((x + 10, y + 16, x + 198, y + 424), radius=28, fill=(0, 0, 0, 110))
     canvas = Image.alpha_composite(canvas, shadow)
-    for (x, y), card in zip(((720, 56), (828, 86), (612, 112)), cards):
+    for (x, y), card in zip(FEATURE_PHONE_POSITIONS, cards):
         canvas.alpha_composite(card, (x, y))
 
     return canvas.convert("RGB")
 
 
-def generate(repo_root: Path) -> Dict[str, object]:
+def generate(repo_root: Path, raw_dir: Path | None = None) -> Dict[str, object]:
     metadata_root = repo_root / "native-android" / "fastlane" / "metadata" / "android" / "en-US" / "images"
     screenshots_dir = metadata_root / "phoneScreenshots"
     feature_graphic_path = metadata_root / "featureGraphic" / "feature-graphic.png"
@@ -360,9 +366,17 @@ def generate(repo_root: Path) -> Dict[str, object]:
     if not source_icon_path.is_file():
         raise FileNotFoundError(f"Canonical icon source missing: {source_icon_path}")
 
+    screenshots_dir.mkdir(parents=True, exist_ok=True)
+    if raw_dir is None:
+        raw_dir = repo_root / RAW_SCREENSHOTS_DIR
+        if not raw_dir.is_dir():
+            raw_dir = screenshots_dir
+
     raw_icon = Image.open(source_icon_path)
     icon_image = raw_icon.convert("RGB")
-    if raw_icon.size == (1024, 1024):
+    if play_icon_path.is_file():
+        pass
+    elif raw_icon.size == (1024, 1024):
         play_icon_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_icon_path, play_icon_path)
     else:
@@ -370,34 +384,34 @@ def generate(repo_root: Path) -> Dict[str, object]:
         _write_png(play_icon_path, icon_image)
 
     written_files: list[str] = [str(play_icon_path)]
-    rendered_screenshots: list[Image.Image] = []
+    raw_screenshots: list[Image.Image] = []
 
     # Backup existing screenshots
     backup_root = screenshots_dir / "_backup"
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     backup_dir = backup_root / timestamp
-    screenshots_dir.mkdir(parents=True, exist_ok=True)
 
     for filename, spec in CREATIVE_COPY.items():
-        source_path = screenshots_dir / filename
+        source_path = raw_dir / filename
         if not source_path.is_file():
             print(f"Warning: source screenshot missing, skipping: {source_path}")
             continue
 
-        # Backup original
-        if source_path.is_file():
+        # Only a picture that is about to be overwritten needs a backup
+        if raw_dir == screenshots_dir:
             backup_dir.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source_path, backup_dir / filename)
 
         raw_source = Image.open(source_path).convert("RGB")
         rendered = _render_play_screenshot(raw_source, spec)
-        _write_png(source_path, rendered)
-        rendered_screenshots.append(rendered)
-        written_files.append(str(source_path))
+        target_path = screenshots_dir / filename
+        _write_png(target_path, rendered)
+        raw_screenshots.append(raw_source)
+        written_files.append(str(target_path))
 
     # Feature graphic
     feature_graphic_path.parent.mkdir(parents=True, exist_ok=True)
-    feature_graphic = _render_feature_graphic(icon_image, rendered_screenshots[:3])
+    feature_graphic = _render_feature_graphic(icon_image, raw_screenshots)
     _write_png(feature_graphic_path, feature_graphic)
     written_files.append(str(feature_graphic_path))
 

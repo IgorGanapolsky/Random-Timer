@@ -1,7 +1,8 @@
-Ein übersichtlicherer, schnellerer Timer.
+Zuverlässigere Timer.
 
-• Neuer Startbildschirm: Voreinstellungen zuerst, dazu eine große Start-Taste
-• Während der Runde besser lesbar: größere Anzeige, mehr Kontrast, größere Tasten für Pause und Stopp
-• Eigener Bereich und Einstellungen haben jetzt getrennte Bildschirme
-• Alarmtöne passen jetzt zu ihren Namen, und Sprachvorschauen werden zuverlässig abgespielt
-• „Kauf wiederherstellen“ gibt jetzt immer eine Rückmeldung, statt endlos zu laden
+• Der Alarm geht nicht mehr zu früh los, wenn du pausierst, fortsetzt, die App verlässt und zurückkommst
+• Eine Schleife mit fester Rundenzahl endet nach dieser Runde, auch im Hintergrund
+• Ein pausierter Timer ist noch da, nachdem du die App beendet hast
+• Der Drill „Rounds“ bleibt ausgewählt
+• Ein Absturz behoben, der bei Pro-Nutzern kurz nach dem Öffnen der App auftreten konnte
+• Auf neue Audioinhalte wirst du nur hingewiesen, wenn ein neues Paket erscheint
