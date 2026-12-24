@@ -88,4 +88,18 @@ class ProManagerSubscriptionOfferSelectionTest {
 
         assertThat(selected).isNull()
     }
+
+    @Test
+    fun `hasFreeWeek is true only for a free first week`() {
+        val yearly = SubscriptionPricingPhase(formattedPrice = "$29.99", billingPeriod = "P1Y")
+
+        fun offer(vararg phases: SubscriptionPricingPhase) = SubscriptionOffer("token", phases.toList())
+
+        fun free(period: String) = SubscriptionPricingPhase("Free", period, isFree = true)
+
+        assertThat(offer(yearly).hasFreeWeek).isFalse()
+        assertThat(offer(free("P3D"), yearly).hasFreeWeek).isFalse()
+        assertThat(offer(free("P1W"), yearly).hasFreeWeek).isTrue()
+        assertThat(offer(free("P7D"), yearly).hasFreeWeek).isTrue()
+    }
 }

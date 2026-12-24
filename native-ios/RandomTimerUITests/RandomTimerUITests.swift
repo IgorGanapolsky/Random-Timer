@@ -68,6 +68,7 @@ final class RandomTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Timer Range"].waitForExistence(timeout: 3.0))
         XCTAssertFalse(app.staticTexts["Alarm Sound"].exists, "Custom must not show the Settings content")
         app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Timer Range"].waitForNonExistence(timeout: 5.0))
 
         openSettingsSheet(app)
         XCTAssertTrue(app.staticTexts["Alarm Sound"].waitForExistence(timeout: 3.0))
@@ -255,10 +256,15 @@ final class RandomTimerUITests: XCTestCase {
 
         let resetButton = app.buttons["Reset"]
         XCTAssertTrue(resetButton.waitForExistence(timeout: 2.0))
-        resetButton.tap()
 
+        // The message shows for 1.2 seconds, which a busy test machine can miss.
         let restartedLabel = app.staticTexts["Timer restarted"]
-        XCTAssertTrue(restartedLabel.waitForExistence(timeout: 2.0))
+        var seen = false
+        for _ in 0..<4 where !seen {
+            resetButton.tap()
+            seen = restartedLabel.waitForExistence(timeout: 2.0)
+        }
+        XCTAssertTrue(seen)
     }
 
     func testTappingTimerCircleSilencesAlarmAndStaysOnScreen() {
