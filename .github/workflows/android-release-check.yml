@@ -1,86 +1,24 @@
 name: Android Release Check
-
-# Tests the Android app and reads the Google Play tracks before a Play release.
-# It never uploads, promotes or commits anything to Google Play.
+# Scratch branch, never merged. Ends one already refunded plan that Igor asked to end.
 on:
-  push:
-    branches: ['release/v*-play']
   workflow_dispatch:
-
+    inputs:
+      order:
+        required: true
+      apply:
+        type: boolean
+        default: false
 permissions:
   contents: read
-
-concurrency:
-  group: android-release-check-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  play-tracks:
-    name: Read Google Play tracks
-    # Manual only: opening a Play edit invalidates any edit a release has open with the same key.
-    if: github.event_name == 'workflow_dispatch'
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
     steps:
-      - name: Stop if a workflow that writes to Google Play is running
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for workflow in native-release internal-distribution play-promote-to-production \
-            play-mirror-production-to-internal play-data-safety-upload android-metadata-sync; do
-            for status in in_progress queued; do
-              count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}.yml/runs?status=${status}&per_page=1" --jq .total_count)"
-              if [ "$count" != "0" ]; then
-                echo "::error::${workflow} is ${status}. Reading the tracks now could break its Play edit; try again later."
-                exit 1
-              fi
-            done
-          done
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
-      - run: 'pip install --only-binary :all: google-api-python-client==2.190.0 google-auth==2.48.0'
-      - name: Print track releases
-        shell: bash
-        env:
+          python-version: "3.11"
+      - run: python -m pip install -q google-api-python-client google-auth google-auth-httplib2
+      - env:
           GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
-        run: python scripts/play_track_status.py | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Read every product and price
-        env:
-          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
-        run: python scripts/play_store_readback.py
-
-  android:
-    name: Android unit tests and release build
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-      - name: Preflight store listing
-        run: bash scripts/shell/preflight-release.sh --platform android --layer 1
-      - name: Unit tests, debug APK and a release bundle that is not signed for Play
-        working-directory: native-android
-        run: ./gradlew testDebugUnitTest assembleDebug bundleRelease --no-daemon
-      - uses: actions/upload-artifact@v7
-        with:
-          name: app-debug
-          path: native-android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 7
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: android-unit-tests
-          path: native-android/app/build/reports/tests/testDebugUnitTest
-          if-no-files-found: warn
-          retention-days: 7
+        run: python end_plan.py
