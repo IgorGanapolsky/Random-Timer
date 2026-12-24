@@ -1,8 +1,7 @@
 # Everything Pro unlocks. Start it with Settings open on the Sound Arsenal and Pro unlocked.
 appId: com.iganapolsky.randomtimer
 ---
-- assertVisible: "View Sound Arsenal"
-- tapOn: "View Sound Arsenal"
+- assertVisible: "Hide Sound Arsenal"
 - scrollUntilVisible:
     element: "Gong"
     direction: DOWN

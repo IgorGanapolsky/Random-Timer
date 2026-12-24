@@ -32,6 +32,10 @@ jobs:
           python scripts/asc/asc_verify_iap_products.py \
             --json-out ios-iap-product-readback.json
 
+      - name: Read back every product, price, build and store picture
+        if: always()
+        run: python scripts/asc/asc_store_readback.py
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:

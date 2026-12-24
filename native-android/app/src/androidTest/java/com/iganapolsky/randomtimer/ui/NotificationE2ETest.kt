@@ -1,8 +1,11 @@
 package com.iganapolsky.randomtimer.ui
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -18,7 +21,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NotificationE2ETest {
 
-    @get:Rule
+    /** Android 13 and later show no notification until the user allows it. */
+    @get:Rule(order = 0)
+    val notificationPermission: GrantPermissionRule =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            GrantPermissionRule.grant()
+        }
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private lateinit var device: UiDevice

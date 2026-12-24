@@ -26,7 +26,6 @@ final class RandomTimerUITests: XCTestCase {
     }
 
     private func dismissSystemAlertsIfNeeded(_ app: XCUIApplication) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allowButton = springboard.buttons["Allow"]
         if allowButton.waitForExistence(timeout: 1.5) {
@@ -129,7 +128,7 @@ final class RandomTimerUITests: XCTestCase {
         ensureSetupScreen(app)
         openSettingsSheet(app)
 
-        let previewButton = app.buttons["PREVIEW"]
+        let previewButton = app.buttons["Preview Voice Callouts"]
         XCTAssertTrue(previewButton.waitForExistence(timeout: 3.0))
         previewButton.tap()
 
@@ -144,7 +143,7 @@ final class RandomTimerUITests: XCTestCase {
         ensureSetupScreen(app)
         openSettingsSheet(app)
 
-        XCTAssertTrue(app.buttons["PREVIEW"].waitForExistence(timeout: 3.0))
+        XCTAssertTrue(app.buttons["Preview Voice Callouts"].waitForExistence(timeout: 3.0))
         XCTAssertFalse(app.buttons["5m"].exists)
     }
 
@@ -155,7 +154,7 @@ final class RandomTimerUITests: XCTestCase {
 
         let rangeToggle = app.buttons["5m"]
         XCTAssertTrue(rangeToggle.waitForExistence(timeout: 3.0))
-        XCTAssertFalse(app.buttons["PREVIEW"].exists)
+        XCTAssertFalse(app.buttons["Preview Voice Callouts"].exists)
 
         rangeToggle.tap()
 
