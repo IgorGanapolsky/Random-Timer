@@ -11,6 +11,8 @@ from pathlib import Path
 from unittest.mock import Mock
 from unittest.mock import patch
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 
 from scripts.asc import asc_set_release_type as set_release_type_mod
@@ -371,6 +373,30 @@ class TestedBuildSelectionTests(unittest.TestCase):
                 self.assertIn(f"IOS_BUILD_NUMBER: ${{{{ inputs.{key} }}}}", source)
                 self.assertIn("build_number=build_number", source)
                 self.assertIn('--build-number "$IOS_BUILD_NUMBER"', source)
+
+
+class PromoteTestedAndroidBuildTests(unittest.TestCase):
+    """Google Play gets the uploaded bundle that was tested, after both sign-offs."""
+
+    def test_promotion_waits_for_both_signoffs(self):
+        jobs = yaml.safe_load(
+            (ROOT / ".github/workflows/play-promote-to-production.yml").read_text(encoding="utf-8")
+        )["jobs"]
+        self.assertEqual(jobs["firebase-signoff"]["environment"], "firebase-signoff")
+        self.assertEqual(jobs["production-signoff"]["environment"], "production-signoff")
+        self.assertEqual(jobs["production-signoff"]["needs"], ["firebase-signoff"])
+        self.assertEqual(jobs["promote"]["needs"], ["production-signoff"])
+        for job in jobs.values():
+            self.assertNotIn("if", job)
+
+    def test_promotion_never_builds(self):
+        source = (ROOT / ".github/workflows/play-promote-to-production.yml").read_text(encoding="utf-8")
+        self.assertNotIn("gradlew", source)
+
+    def test_publish_skill_uses_promotion_for_google_play(self):
+        skill = (ROOT / ".claude/skills/store-publish-100-automation/SKILL.md").read_text(encoding="utf-8")
+        row = next(line for line in skill.splitlines() if line.startswith("| Google Play production"))
+        self.assertIn("play-promote-to-production.yml", row)
 
 
 if __name__ == "__main__":
