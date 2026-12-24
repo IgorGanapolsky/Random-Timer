@@ -79,6 +79,24 @@ final class PaywallPurchaseUITests: XCTestCase {
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 15))
     }
 
+    /// Bought elsewhere (another phone, or before a reinstall): Restore, or the app by itself, must bring Pro back.
+    func testRestoreBringsBackAPurchaseMadeOutsideTheApp() async throws {
+        let app = launch()
+        openPaywall(app)
+        _ = try await session.buyProduct(identifier: "com.iganapolsky.randomtimer.pro")
+        let restore = app.buttons.matching(NSPredicate(format: "label == 'Restore purchase'")).firstMatch
+        let tapped = restore.exists && restore.isHittable
+        if tapped { restore.tap() }
+        print("DIAG restore tapped: \(tapped)")
+        XCTAssertTrue(app.staticTexts["CHOOSE A PLAN"].waitForNonExistence(timeout: 30), "Restore must close the Pro screen")
+        XCTAssertTrue(proLock(app).waitForNonExistence(timeout: 10), "Restore must unlock Pro")
+        attach("After restore")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(proLock(app).waitForNonExistence(timeout: 15), "Restored Pro must survive a restart")
+    }
+
     func testHoldingTheProLockDoesNotUnlockPro() {
         let app = launch()
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 10))
