@@ -436,7 +436,11 @@ final class PreviewWalk: XCTestCase {
         XCTAssertTrue(silence.exists, "answering must not restart the timer"); shot("after allow")
         app.buttons["Stop"].tap(); sleep(3)
         if app.buttons["Not now"].exists { app.buttons["Not now"].tap(); sleep(1) }
-        print("DIAG clean walk starts \(Date().timeIntervalSince1970)")
+        let go = FileManager.default.createFile(atPath: "/tmp/walk-go", contents: nil)
+        print("DIAG recorder told to start: \(go)"); sleep(6)
+        for d in ["Sparring", "Rounds", "Shadow"] {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", d)).firstMatch.tap(); sleep(1)
+        }
         start.tap(); sleep(3); shot("running")
         XCTAssertTrue(silence.waitForExistence(timeout: 45)); sleep(2); shot("alarm")
         app.buttons["Stop"].tap(); sleep(3); shot("after stop")
@@ -448,6 +452,7 @@ final class PreviewWalk: XCTestCase {
         app.buttons["Done"].tap(); sleep(1)
         app.buttons["Unlock Pro"].tap(); sleep(4); shot("pro")
         app.swipeUp(velocity: .slow); sleep(3); shot("pro lower")
-        app.buttons["Not now"].tap(); sleep(1); shot("end")
+        app.buttons["Not now"].tap(); sleep(1)
+        FileManager.default.createFile(atPath: "/tmp/walk-end", contents: nil); sleep(5); shot("end")
     }
 }
