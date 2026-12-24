@@ -1,3 +1,5 @@
 • Clearer Pro screen: it opens on the one-time plan, so you pay once and keep Pro
 • It shows the price and terms of the plan you pick, and nothing else
 • Your range is readable again when you turn the phone sideways
+• Pro stays unlocked when Google Play can't be reached
+• Restore purchase now tells you what it found

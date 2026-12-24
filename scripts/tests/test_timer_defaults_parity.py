@@ -77,9 +77,9 @@ def test_timer_defaults_match_across_mobile_platforms():
 
     assert "minSeconds = TimeRangeAdjuster.DEFAULT_MIN_SECONDS" in android_config
     assert "maxSeconds = 30" in android_config
-    assert "private fun Preferences.toTimerConfig()" in android_repository
+    assert "private fun Preferences.toStoredConfig()" in android_repository
     assert android_repository.count("maxSeconds = this[KEY_MAX_SECONDS] ?: 30") == 1
-    assert android_repository.count("preferences.toTimerConfig()") == 2
+    assert android_repository.count("preferences.toStoredConfig()") == 2
     assert "public static let minimumFloorSeconds = 5" in ios_models
     assert re.search(r"minSeconds: Int = minimumFloorSeconds,\n\s*maxSeconds: Int = 30,", ios_models)
     assert "maxSecondsFree = 300" in ios_models

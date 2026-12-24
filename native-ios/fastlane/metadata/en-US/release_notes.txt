@@ -2,3 +2,4 @@ A clearer Pro screen.
 
 • It opens on the one-time plan: pay once and keep Pro
 • It shows the price and terms of the plan you pick, and nothing else
+• Pro follows your purchase: a refunded or ended plan is updated right away
