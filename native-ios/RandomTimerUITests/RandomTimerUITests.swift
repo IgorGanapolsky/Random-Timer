@@ -207,6 +207,20 @@ final class RandomTimerUITests: XCTestCase {
         XCTAssertTrue(detailSummary.waitForExistence(timeout: 2.0))
     }
 
+    func testProCardIsAsWideAsTheRestOfTheHomeScreen() {
+        let app = launchApp()
+        ensureSetupScreen(app)
+
+        let card = app.descendants(matching: .any)["pro_upsell_card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3.0))
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.exists)
+
+        XCTAssertEqual(card.frame.minX, settings.frame.minX, accuracy: 1.0)
+        XCTAssertEqual(card.frame.width, settings.frame.width, accuracy: 1.0)
+        XCTAssertTrue(app.buttons["Unlock Pro"].exists)
+    }
+
     func testProOwnersFindPrivacyAndTermsInSettings() {
         let app = launchProApp()
         ensureSetupScreen(app)
