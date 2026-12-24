@@ -148,6 +148,15 @@ final class StoreKitPurchaseTests: XCTestCase {
         XCTAssertEqual(result, .success, file: file, line: line)
         XCTAssertEqual(manager.entitlementLevel, level, file: file, line: line)
 
+        // The test store lists a purchase a moment later. A restart is always after that moment, and the
+        // app reads the store once at launch, so a read that is too early would find nothing.
+        var isListed = await hasEntitlement()
+        for _ in 0..<100 where !isListed {
+            try? await Task.sleep(for: .milliseconds(100))
+            isListed = await hasEntitlement()
+        }
+        XCTAssertTrue(isListed, "The store must list the purchase", file: file, line: line)
+
         // A new manager starts locked and reads StoreKit, as the app does when it is opened again.
         let relaunched = ProManager()
         let restored = await waitUntil { relaunched.isPro }
