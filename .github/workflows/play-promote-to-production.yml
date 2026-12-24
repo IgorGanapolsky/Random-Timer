@@ -1,5 +1,8 @@
 name: Play Promote Internal to Production
 
+# Sends the bundle that is already on a testing track, and was tested there, to
+# production. Nothing is rebuilt. Both sign-offs are given in GitHub before it runs.
+
 on:
   workflow_dispatch:
     inputs:
@@ -27,7 +30,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  firebase-signoff:
+    runs-on: ubuntu-latest
+    environment: firebase-signoff
+    steps:
+      - name: Internal test approved
+        run: echo "Internal signoff approved"
+
+  production-signoff:
+    needs: [firebase-signoff]
+    runs-on: ubuntu-latest
+    environment: production-signoff
+    steps:
+      - name: Production release approved
+        run: echo "Production signoff approved"
+
   promote:
+    needs: [production-signoff]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
