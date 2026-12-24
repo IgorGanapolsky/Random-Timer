@@ -107,7 +107,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         case Self.monthlyProductID: return "$3.99"
         case Self.annualProductID: return "$29.99"
         case Self.eliteProductID: return "$29.99"
-        default: return "$4.99"
+        default: return "$59.99"
         }
     }
 

@@ -325,6 +325,8 @@ struct TimerSetupScreen: View {
                     alarmSoundCard
                     repeatLoopCard
                     arsenalSection
+                    LegalLinks()
+                        .frame(maxWidth: .infinity)
 
                     Spacer(minLength: 24)
                 }

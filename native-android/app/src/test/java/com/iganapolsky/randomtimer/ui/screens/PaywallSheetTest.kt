@@ -92,7 +92,7 @@ class PaywallSheetTest {
                 selectedPlan = SubscriptionPlanSelection.MONTHLY,
                 proPrice = "$29.99",
                 monthlyPrice = "$3.99",
-                lifetimePrice = "$4.99",
+                lifetimePrice = "$59.99",
                 trialEligibilityByProductId = trialEligibility,
             ),
         )
@@ -102,17 +102,17 @@ class PaywallSheetTest {
                 selectedPlan = SubscriptionPlanSelection.ANNUAL,
                 proPrice = "$29.99",
                 monthlyPrice = "$3.99",
-                lifetimePrice = "$4.99",
+                lifetimePrice = "$59.99",
                 trialEligibilityByProductId = trialEligibility,
             ),
         )
         assertEquals(
-            "Unlock Lifetime \u2022 $4.99",
+            "Unlock Lifetime \u2022 $59.99",
             ctaLabelForPlan(
                 selectedPlan = SubscriptionPlanSelection.LIFETIME,
                 proPrice = "$29.99",
                 monthlyPrice = "$3.99",
-                lifetimePrice = "$4.99",
+                lifetimePrice = "$59.99",
                 trialEligibilityByProductId = trialEligibility,
             ),
         )
@@ -127,8 +127,8 @@ class PaywallSheetTest {
     @Test
     fun `paywall terms describe the selected plan only`() {
         assertEquals(
-            "One payment of £4.99. No subscription, nothing renews.",
-            paywallTerms(SubscriptionPlanSelection.LIFETIME, "£4.99", hasFreeTrial = false),
+            "One payment of £59.99. No subscription, nothing renews.",
+            paywallTerms(SubscriptionPlanSelection.LIFETIME, "£59.99", hasFreeTrial = false),
         )
         assertEquals(
             "£29.99 a year. Renews every year until you cancel. Cancel anytime.",
