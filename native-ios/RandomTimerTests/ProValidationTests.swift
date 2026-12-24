@@ -29,7 +29,7 @@ final class TimerConfigProClampingTests: XCTestCase {
     }
 
     func testPaywallExperimentVariantLabelsMatchAndroid() {
-        XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: false), "monthly_default")
+        XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: false), "lifetime_default")
         XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: true), "annual_default")
         XCTAssertEqual(PostHogExperimentKeys.paywallDefaultPlanAnnual, "paywall_default_plan_annual")
         XCTAssertEqual(PostHogExperimentKeys.paywallValueFraming, "paywall_value_framing")

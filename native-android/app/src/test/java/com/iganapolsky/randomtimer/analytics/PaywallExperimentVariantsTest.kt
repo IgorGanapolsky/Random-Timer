@@ -6,7 +6,7 @@ import org.junit.Test
 class PaywallExperimentVariantsTest {
     @Test
     fun `fromAnnualDefaultFlag maps to stable funnel labels`() {
-        assertEquals("monthly_default", PaywallExperimentVariants.fromAnnualDefaultFlag(false))
+        assertEquals("lifetime_default", PaywallExperimentVariants.fromAnnualDefaultFlag(false))
         assertEquals("annual_default", PaywallExperimentVariants.fromAnnualDefaultFlag(true))
     }
 
