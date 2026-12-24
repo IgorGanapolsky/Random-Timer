@@ -186,7 +186,63 @@ final class AlarmReliabilityTests: XCTestCase {
         await manager.cancelTimer()
     }
 
+    // MARK: - The chosen range is kept
+
+    /// Rounds is 30-120 s, which is also the old default that the app moves to 5-30 s once.
+    func testTheRoundsDrillIsKeptWhenTheHomeScreenComesBack() throws {
+        resetOldDefaultMove()
+        let (manager, _) = makeManager()
+        manager.applyLegacyActivationRangePresetIfNeeded()
+
+        try pickRounds(in: manager)
+        manager.applyLegacyActivationRangePresetIfNeeded()
+
+        XCTAssertEqual(manager.config.minSeconds, 30)
+        XCTAssertEqual(manager.config.maxSeconds, 120)
+    }
+
+    func testTheRoundsDrillIsKeptAfterTheAppIsRestarted() async throws {
+        resetOldDefaultMove()
+        let storage = makeRealStorage()
+        let (beforeQuit, _) = makeManager(storage: storage)
+        beforeQuit.applyLegacyActivationRangePresetIfNeeded()
+        try pickRounds(in: beforeQuit)
+        await waitUntil { storage.loadConfigSync()?.maxSeconds == 120 }
+
+        let (afterRestart, _) = makeManager(storage: storage)
+        XCTAssertEqual(afterRestart.config.maxSeconds, 120, "the drill must have been saved")
+        afterRestart.applyLegacyActivationRangePresetIfNeeded()
+
+        XCTAssertEqual(afterRestart.config.minSeconds, 30)
+        XCTAssertEqual(afterRestart.config.maxSeconds, 120)
+    }
+
+    func testTheOldDefaultRangeStillMovesToTheNewOneOnce() async {
+        resetOldDefaultMove()
+        let storage = makeRealStorage()
+        await storage.saveConfig(makeConfig(minSeconds: 30, maxSeconds: 120))
+        let (manager, _) = makeManager(storage: storage)
+
+        manager.applyLegacyActivationRangePresetIfNeeded()
+
+        XCTAssertEqual(manager.config.minSeconds, 5)
+        XCTAssertEqual(manager.config.maxSeconds, 30)
+    }
+
     // MARK: - Helpers
+
+    private func pickRounds(in manager: TimerManager) throws {
+        let rounds = try XCTUnwrap(TimerPreset.defaults.first { $0.id == "rounds" })
+        manager.updateConfig(makeConfig(minSeconds: rounds.minSeconds, maxSeconds: rounds.maxSeconds))
+    }
+
+    /// As on a new install. Puts the simulator's own value back after the test.
+    private func resetOldDefaultMove() {
+        let key = "activation_first_run_range_nudge_applied"
+        let saved = UserDefaults.standard.bool(forKey: key)
+        UserDefaults.standard.removeObject(forKey: key)
+        addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
+    }
 
     /// The app's own storage, in a place that only this test uses.
     private func makeRealStorage() -> StorageService {

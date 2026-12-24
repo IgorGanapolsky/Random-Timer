@@ -128,6 +128,12 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         let previousConfig = config
         config = newConfig
 
+        // A range the user picks is final: the one-time move away from the old 30-120s default
+        // must not undo it. The Rounds drill is 30-120s too.
+        if newConfig.minSeconds != previousConfig.minSeconds || newConfig.maxSeconds != previousConfig.maxSeconds {
+            UserDefaults.standard.set(true, forKey: Self.activationRangeNudgeAppliedKey)
+        }
+
         // Sync config into running timer state so alarmTick sees the change
         if var state = timerState {
             state.config = newConfig
