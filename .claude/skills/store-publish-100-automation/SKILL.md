@@ -55,7 +55,7 @@ deliberate step.
 
 - Treat `PENDING_DEVELOPER_RELEASE` as stuck. It is where an approved version waits.
 - Ask Igor to click "Release This Version". Run the workflow once the conditions are met.
-- Use `skip_production_signoff` or `skip_internal_signoff` to get past a sign-off.
+- Try to get past a sign-off. `skip_internal_signoff` stops the run, and the production sign-off has no skip option.
 - Spend against the $20/mo cap for paid release tooling.
 
 ## Related skills

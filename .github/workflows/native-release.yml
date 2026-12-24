@@ -61,14 +61,6 @@ on:
           - 'true'
         required: false
         default: 'false'
-      skip_production_signoff:
-        description: 'Waive production-signoff environment (scheduled monthly release only)'
-        type: choice
-        options:
-          - 'false'
-          - 'true'
-        required: false
-        default: 'false'
 
 concurrency:
   group: mobile-release-pipeline-${{ github.ref_name }}-${{ inputs.platform || 'both' }}
@@ -114,7 +106,6 @@ jobs:
 
   require-production-signoff:
     needs: [release-intent-gate, internal-proof-or-waive]
-    if: ${{ inputs.skip_production_signoff != 'true' }}
     runs-on: ubuntu-latest
     environment: production-signoff
     steps:
@@ -122,27 +113,17 @@ jobs:
         run: |
           echo "Fresh production signoff approved for ${GITHUB_SHA}"
 
-  production-signoff-waive:
-    needs: [release-intent-gate, internal-proof-or-waive]
-    if: ${{ inputs.skip_production_signoff == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Waive production-signoff (automated monthly path)
-        run: |
-          echo "::notice::production-signoff waived (skip_production_signoff=true) — scheduled monthly automation only"
-
   ios-testflight:
     needs:
       - release-intent-gate
       - internal-proof-or-waive
       - require-production-signoff
-      - production-signoff-waive
     if: >-
       (inputs.platform == 'ios' || inputs.platform == 'both') &&
       always() && !cancelled() &&
       needs.release-intent-gate.result == 'success' &&
       needs.internal-proof-or-waive.result == 'success' &&
-      (needs.require-production-signoff.result == 'success' || needs.production-signoff-waive.result == 'success')
+      needs.require-production-signoff.result == 'success'
     runs-on: macos-26
     environment: production
     steps:
@@ -333,7 +314,6 @@ jobs:
       - release-intent-gate
       - internal-proof-or-waive
       - require-production-signoff
-      - production-signoff-waive
       - android-device-test-gate
     if: >-
       (inputs.platform == 'android' || inputs.platform == 'both') &&
@@ -341,7 +321,7 @@ jobs:
       needs.release-intent-gate.result == 'success' &&
       needs.internal-proof-or-waive.result == 'success' &&
       needs.android-device-test-gate.result == 'success' &&
-      (needs.require-production-signoff.result == 'success' || needs.production-signoff-waive.result == 'success')
+      needs.require-production-signoff.result == 'success'
     runs-on: ubuntu-latest
     environment: production
     permissions:
