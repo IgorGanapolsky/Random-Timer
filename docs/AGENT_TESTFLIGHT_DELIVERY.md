@@ -4,7 +4,11 @@
 
 Apple starts the Xcode Cloud workflow for changes under `native-ios/**` or `content/pro_audio/**` on `develop`. Its post-action distributes to internal TestFlight testers.
 
-GitHub runs `scripts/asc/xcode_cloud.py observe` for the same push. It checks the branch, full commit SHA, native trigger, build number, marketing version and internal visibility. A timeout or failed check leaves a failed run for investigation. Check the Apple build before requesting recovery. Neither the push observer nor the scheduled health check requests another build.
+GitHub checks the Apple workflow, branch, exact commit, build number, marketing version and internal tester visibility. The standalone `observe` command is read-only by default.
+
+With `--recover-after 600`, the push workflow waits ten minutes for an Apple start. An existing matching manual run can also satisfy the check. Only the first attempt on the current `develop` head can request one recovery build. An active or ambiguous run, a verification error or a failed build prevents automatic recovery. GitHub never retries an uncertain submission. Check Apple before making any manual request.
+
+The scheduled health check reports delivery gaps. The Xcode Cloud post-clone log warns when the Firebase configuration or PostHog environment setting is missing. A successful TestFlight upload alone does not confirm crash reporting or analytics.
 
 The separate Internal Distribution workflow still handles Android. Its iOS signoff and upload run only on `main` pushes or manual requests. Direct Fastlane delivery remains available for explicit requests, including pinned commits.
 
