@@ -302,12 +302,14 @@ struct PaywallSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
+#if DEBUG
             .highPriorityGesture(
                 LongPressGesture(minimumDuration: Self.hiddenUnlockHoldDuration, maximumDistance: 100)
                     .onEnded { _ in
                         triggerDebugUnlock()
                     }
             )
+#endif
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(featureContext.eyebrow)
@@ -746,6 +748,7 @@ struct PaywallSheet: View {
         }
     }
 
+#if DEBUG
     private func triggerDebugUnlock() {
         let generator = UIImpactFeedbackGenerator(style: .heavy)
         generator.impactOccurred()
@@ -753,7 +756,7 @@ struct PaywallSheet: View {
         hasTrackedDismiss = true
         dismiss()
     }
-
+#endif
 }
 
 private struct PlanOptionRow: View {

@@ -186,6 +186,18 @@ def test_hidden_debug_unlock_holds_for_8_seconds_and_unlocks_pro():
     assert "unlockProForDebug" in ios_paywall
 
 
+def test_hidden_debug_unlock_is_left_out_of_store_builds():
+    ios_paywall = IOS_PAYWALL.read_text(encoding="utf-8")
+    android_pro_manager = (
+        ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt"
+    ).read_text(encoding="utf-8")
+    release_ios_paywall = re.sub(r"#if DEBUG\n.*?#endif", "", ios_paywall, flags=re.S)
+
+    assert "unlockProForDebug" not in release_ios_paywall
+    assert "LongPressGesture" not in release_ios_paywall
+    assert "isDebugBuild: Boolean = BuildConfig.DEBUG): Boolean = isDebugBuild" in android_pro_manager
+
+
 def test_voice_preview_actions_and_copy_match_across_mobile_platforms():
     android_setup = ANDROID_SETUP_SCREEN.read_text(encoding="utf-8")
     ios_setup = IOS_SETUP_SCREEN.read_text(encoding="utf-8")

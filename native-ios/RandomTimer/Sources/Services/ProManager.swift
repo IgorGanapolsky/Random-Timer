@@ -300,6 +300,8 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         isPro ? SoundType.allCases : SoundType.freeSounds
     }
 
+#if DEBUG
+    /// Left out of store builds, so nobody can get Pro without buying it.
     func unlockProForDebug() {
         entitlementLevel = .elite
         Self.log.notice("Developer override enabled: Pro unlocked via hidden hold gesture")
@@ -308,15 +310,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
             await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
         }
     }
-
-    func unlockEliteForDebug() {
-        entitlementLevel = .elite
-        Self.log.notice("Developer override enabled: Elite unlocked via hidden hold gesture")
-        AnalyticsService.shared.markAsInternalUser()
-        Task {
-            await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
-        }
-    }
+#endif
 }
 
 enum StoreError: Error {
