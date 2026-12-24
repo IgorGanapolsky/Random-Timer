@@ -189,6 +189,14 @@ jobs:
             --json-out /tmp/asc_screenshot_sync.json \
             --asc-ready-json /tmp/asc_ready.json
 
+      - name: Put the preview video on the version
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY: /tmp/appstore_key.p8
+          SELECTED_VERSION: ${{ steps.asc_version.outputs.selected_version }}
+        run: python scripts/asc/asc_preview_sync.py --version "$SELECTED_VERSION" --locale "$IOS_METADATA_LOCALE"
+
       - name: Upload readiness report
         if: always()
         uses: actions/upload-artifact@v7
