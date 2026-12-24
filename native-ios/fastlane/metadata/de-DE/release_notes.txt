@@ -1,8 +1,8 @@
 Zuverlässigere Timer.
 
 • Der Alarm geht nicht mehr zu früh los, wenn du pausierst, fortsetzt, die App verlässt und zurückkommst
-• Eine Schleife mit fester Rundenzahl endet nach dieser Runde, auch im Hintergrund
+• Eine Schleife mit fester Rundenzahl stoppt genau bei dieser Zahl, auch im Hintergrund
 • Ein pausierter Timer ist noch da, nachdem du die App beendet hast
 • Der Drill „Rounds“ bleibt ausgewählt
-• Ein Absturz behoben, der bei Pro-Nutzern kurz nach dem Öffnen der App auftreten konnte
+• Absturz behoben, der bei Pro-Nutzern kurz nach dem Öffnen der App auftreten konnte
 • Auf neue Audioinhalte wirst du nur hingewiesen, wenn ein neues Paket erscheint

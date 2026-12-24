@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from scripts import generate_android_store_creatives as creatives
@@ -79,8 +80,8 @@ def test_raw_screens_are_kept_so_a_second_run_does_not_frame_a_framed_picture(tm
 def test_the_whole_phone_screen_is_shown(tmp_path: Path) -> None:
     """The Start button is at the bottom of the screen, so the bottom must not be cut off."""
     screen = Image.new("RGB", (1080, 2400), (0, 0, 0))
-    screen.paste((255, 0, 0), (0, 0, 1080, 200))
-    screen.paste((0, 255, 0), (0, 2200, 1080, 2400))
+    screen.paste((255, 0, 0), (0, 0, 1080, 20))
+    screen.paste((0, 255, 0), (0, 2380, 1080, 2400))
 
     framed = creatives._render_play_screenshot(screen, creatives.CREATIVE_COPY["1_setup.png"])
 
@@ -94,10 +95,21 @@ def test_the_existing_play_icon_is_left_alone(tmp_path: Path) -> None:
     raw_dir = _repo_with_raw_screens(tmp_path)
     icon = tmp_path / "native-android/fastlane/metadata/android/en-US/images/icon.png"
     _write_png(icon, (512, 512), (1, 2, 3))
+    before = icon.read_bytes()
 
     creatives.generate(tmp_path, raw_dir=raw_dir)
 
-    assert Image.open(icon).size == (512, 512)
+    assert icon.read_bytes() == before
+
+
+def test_nothing_is_written_when_a_raw_screen_is_missing(tmp_path: Path) -> None:
+    raw_dir = _repo_with_raw_screens(tmp_path)
+    (raw_dir / "4_loop.png").unlink()
+
+    with pytest.raises(FileNotFoundError, match="4_loop.png"):
+        creatives.generate(tmp_path, raw_dir=raw_dir)
+
+    assert not list((tmp_path / "native-android").rglob("*.png"))
 
 
 def test_the_feature_graphic_title_is_not_covered_by_the_phones() -> None:
@@ -105,7 +117,8 @@ def test_the_feature_graphic_title_is_not_covered_by_the_phones() -> None:
     graphic = creatives._render_feature_graphic(Image.new("RGB", (1024, 1024)), screens)
     first_phone_x = min(x for x in range(graphic.width) if graphic.getpixel((x, 300)) == RED)
 
-    canvas = creatives.ImageDraw.Draw(graphic)
-    font = creatives._load_font(creatives.FEATURE_TITLE_SIZE, bold=True)
-    for line in creatives._wrapped_lines(canvas, creatives.FEATURE_COPY.title, font, creatives.FEATURE_TEXT_WIDTH):
-        assert creatives.FEATURE_TEXT_X + canvas.textlength(line, font=font) < first_phone_x
+    # The title is the only near-white text. Measure where it was really drawn, without the phones.
+    without_phones = creatives._render_feature_graphic(Image.new("RGB", (1024, 1024)), [])
+    white = [x for x in range(graphic.width) for y in range(90, 215) if min(without_phones.getpixel((x, y))) > 235]
+    assert white
+    assert max(white) < first_phone_x

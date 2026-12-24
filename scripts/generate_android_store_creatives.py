@@ -372,6 +372,10 @@ def generate(repo_root: Path, raw_dir: Path | None = None) -> Dict[str, object]:
         if not raw_dir.is_dir():
             raw_dir = screenshots_dir
 
+    missing = [name for name in CREATIVE_COPY if not (raw_dir / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"Source screenshots missing in {raw_dir}: {', '.join(missing)}")
+
     raw_icon = Image.open(source_icon_path)
     icon_image = raw_icon.convert("RGB")
     if play_icon_path.is_file():
@@ -393,10 +397,6 @@ def generate(repo_root: Path, raw_dir: Path | None = None) -> Dict[str, object]:
 
     for filename, spec in CREATIVE_COPY.items():
         source_path = raw_dir / filename
-        if not source_path.is_file():
-            print(f"Warning: source screenshot missing, skipping: {source_path}")
-            continue
-
         # Only a picture that is about to be overwritten needs a backup
         if raw_dir == screenshots_dir:
             backup_dir.mkdir(parents=True, exist_ok=True)
