@@ -36,6 +36,39 @@ final class AlarmReliabilityTests: XCTestCase {
         await manager.cancelTimer()
     }
 
+    // MARK: - The first timer asks for permission
+
+    func testTheFirstTimerGoesOffWhileThePermissionQuestionIsOpen() async {
+        let (manager, notifications) = makeManager()
+        manager.updateConfig(makeConfig(minSeconds: 5, maxSeconds: 5, alarmDuration: 30))
+        notifications.isPermissionQuestionOpen = true
+
+        let start = Task { await manager.startTimer() }
+        for _ in 0..<150 where notifications.playAlarmCount == 0 {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(notifications.playAlarmCount, 1)
+
+        notifications.isPermissionQuestionOpen = false
+        await start.value
+        XCTAssertEqual(manager.timerState?.status, .alarm, "answering must not restart the countdown")
+        XCTAssertEqual(notifications.scheduledAlarmDates, [], "the alarm already went off")
+        await manager.cancelTimer()
+    }
+
+    func testStoppingBeforeTheAnswerSchedulesNoAlarm() async {
+        let (manager, notifications) = makeManager()
+        notifications.isPermissionQuestionOpen = true
+        let start = Task { await manager.startTimer() }
+        await waitUntil { manager.timerState != nil }
+
+        await manager.cancelTimer()
+        notifications.isPermissionQuestionOpen = false
+        await start.value
+
+        XCTAssertEqual(notifications.scheduledAlarmDates, [])
+    }
+
     // MARK: - Background and return
 
     func testBackgroundingARunningTimerKeepsItsScheduledAlarm() async {
@@ -336,7 +369,10 @@ private final class FakeNotifications: TimerNotificationHandling {
     func cancelPendingNotifications() async { cancelPendingCount += 1 }
     func playAlarmSound(type: RandomTimer.SoundType, volume: Float) { playAlarmCount += 1 }
 
-    func requestNotificationPermission() async {}
+    var isPermissionQuestionOpen = false
+    func requestNotificationPermission() async {
+        while isPermissionQuestionOpen { try? await Task.sleep(for: .milliseconds(20)) }
+    }
     func scheduleVoiceCalloutNotifications(
         totalDurationSeconds: Int,
         elapsedSeconds: Int,
