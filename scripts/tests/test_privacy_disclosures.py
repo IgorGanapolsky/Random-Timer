@@ -10,11 +10,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 POLICY = REPO / "PRIVACY_POLICY.md"
-PAGES = [
-    REPO / "privacy-policy/index.html",
-    REPO / "marketing/site/privacy-policy/index.html",
-    REPO / "marketing/site/PRIVACY_POLICY/index.html",
-]
+PAGE = REPO / "marketing/site/privacy-policy/index.html"
+OLD_ADDRESS = REPO / "marketing/site/PRIVACY_POLICY/index.html"
+SECOND_COPY = REPO / "privacy-policy/index.html"
 IOS_SERVICES = REPO / "native-ios/RandomTimer/Sources/Services"
 PRIVACY_FILE = REPO / "native-ios/RandomTimer/PrivacyInfo.xcprivacy"
 
@@ -38,12 +36,16 @@ def _page_text(page: Path) -> str:
 
 
 class PrivacyDisclosureTests(unittest.TestCase):
-    def test_every_published_page_carries_the_whole_policy(self) -> None:
-        for page in PAGES:
-            text = _page_text(page)
-            for line in _policy_lines():
-                with self.subTest(page=str(page.relative_to(REPO)), line=line):
-                    self.assertIn(line, text)
+    def test_the_published_page_carries_the_whole_policy(self) -> None:
+        text = _page_text(PAGE)
+        for line in _policy_lines():
+            with self.subTest(line=line):
+                self.assertIn(line, text)
+
+    def test_there_is_only_one_policy_page(self) -> None:
+        # pages-deploy.yml copies privacy-policy/index.html over the published page when it exists.
+        self.assertFalse(SECOND_COPY.exists())
+        self.assertIn("url=../privacy-policy/", OLD_ADDRESS.read_text(encoding="utf-8"))
 
     def test_policy_names_what_the_ios_app_sends(self) -> None:
         policy = POLICY.read_text(encoding="utf-8").lower()

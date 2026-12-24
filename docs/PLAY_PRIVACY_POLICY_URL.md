@@ -30,7 +30,7 @@ curl -sI -A "Googlebot" "https://igorganapolsky.github.io/Random-Timer/privacy-p
 ## Source of truth
 
 - Markdown: `PRIVACY_POLICY.md` (repo root)
-- Deployed HTML: `privacy-policy/index.html` → copied into `marketing/site/` by `.github/workflows/pages-deploy.yml`
+- Deployed HTML: `marketing/site/privacy-policy/index.html`, published by `.github/workflows/pages-deploy.yml` (switched off by hand on 2026-12-23, so a merge alone doesn't publish it)
 - Redundant host: `IgorGanapolsky.github.io` repo path `Random-Timer/privacy-policy/` (user site mirror)
 
 ## Redeploy
