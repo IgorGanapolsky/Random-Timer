@@ -1,7 +1,8 @@
 name: Play Promote Internal to Production
 
 # Sends the bundle that is already on a testing track, and was tested there, to
-# production. Nothing is rebuilt. Both sign-offs are given in GitHub before it runs.
+# production. Nothing is rebuilt. It needs the Firebase sign-off recorded on the
+# tested commit, then waits for the production sign-off. Afterwards it tags that commit.
 
 on:
   workflow_dispatch:
@@ -12,7 +13,9 @@ on:
       release_name:
         description: 'Release name (e.g., 1.3.24)'
         required: true
-        default: '1.3.24'
+      commit:
+        description: 'Full SHA of the tested commit the bundle was built from'
+        required: true
       source_track:
         description: 'Source track to copy from'
         required: false
@@ -30,15 +33,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  firebase-signoff:
+  internal-proof:
     runs-on: ubuntu-latest
-    environment: firebase-signoff
+    env:
+      COMMIT: ${{ inputs.commit }}
+      RELEASE_NAME: ${{ inputs.release_name }}
     steps:
-      - name: Internal test approved
-        run: echo "Internal signoff approved"
+      - name: Check the commit input
+        run: |
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "❌ commit must be a full 40-character SHA"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+
+      - name: Release name must match the commit
+        run: |
+          SOURCE_VERSION=$(python3 scripts/source_versions.py --repo-root . --format json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["android"]["version_name"])')
+          if [[ "$SOURCE_VERSION" != "$RELEASE_NAME" ]]; then
+            echo "❌ The commit is version $SOURCE_VERSION, not $RELEASE_NAME"
+            exit 1
+          fi
+
+      - name: Require the Firebase sign-off on the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT}/status" > /tmp/internal-signoff-status.json
+          python3 scripts/internal_signoff_gate.py --platform android \
+            --statuses-json /tmp/internal-signoff-status.json
 
   production-signoff:
-    needs: [firebase-signoff]
+    needs: [internal-proof]
     runs-on: ubuntu-latest
     environment: production-signoff
     steps:
@@ -146,3 +176,40 @@ jobs:
                   try: svc.edits().delete(packageName=pkg, editId=eid).execute()
                   except Exception: pass
           PY
+
+  record-release:
+    needs: [promote]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      COMMIT: ${{ inputs.commit }}
+      RELEASE_NAME: ${{ inputs.release_name }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+
+      - name: Tag the tested commit and create the GitHub Release
+        run: |
+          set -euo pipefail
+          TAG="v${RELEASE_NAME}"
+          if git rev-parse "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" "$COMMIT" -m "Release $TAG (Android code=$VERSION_CODE)"
+            git push origin "$TAG"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists"
+            exit 0
+          fi
+          NOTES=$(python3 scripts/release_notes.py --repo-root . --version "$RELEASE_NAME" --print-body)
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes "$NOTES
+
+          Android version code $VERSION_CODE, built from $COMMIT"

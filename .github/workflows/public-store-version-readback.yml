@@ -15,7 +15,7 @@ on:
     # Poll first-week monthly release propagation without claiming publication timing.
     - cron: "0 */6 1-7 * *"
   workflow_run:
-    workflows: ["Native App Release"]
+    workflows: ["Native App Release", "Play Promote Internal to Production"]
     types: [completed]
 
 jobs:
