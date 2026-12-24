@@ -1,54 +1,32 @@
-TRAIN FOR CHAOS. NOT RHYTHM.
+리듬이 아니라 혼돈에 대비해 훈련하세요.
 
-Unpredictable random timer for boxing, MMA, BJJ, HIIT, CrossFit, and tactical drills.
+일반 라운드 타이머는 종이 울릴 때를 예상하게 만듭니다. 이 타이머는 무작위 순간에 울려 리듬이 아닌 반응을 훈련합니다.
 
-Most timers teach anticipation. Random Tactical Timer trains reaction.
+5~30초처럼 범위를 고르고 Start를 누르세요. 알람이 울릴 때까지 남은 시간은 보이지 않습니다. 울리면 움직이세요.
 
-Instead of firing on a predictable beat, it triggers at an unpredictable moment inside your chosen time window, forcing real response under pressure. This is pattern-interrupt training built for combat sports, sparring, drills, and reaction work.
+파이터의 활용법
+• 섀도복싱: 울릴 때마다 콤비네이션
+• 헤비백: 가볍게 치다가 신호에 폭발
+• 미트와 스파링: 울리면 시작, 교대, 전력 질주
+• 주짓수와 레슬링: 신호에 스크램블하거나 포지션 재정비
+• HIIT와 체력 훈련: 페이스를 맞출 시계가 없음
 
-BUILT FOR:
-- Boxing pad rounds, bag intervals, and shadowboxing flurries
-- MMA, Muay Thai, and kickboxing reaction drills
-- BJJ scramble and positional transition drills
-- Military combatives and self-defense scenario training
-- HIIT and CrossFit sessions that punish predictability
+무료
+• 바로 쓰는 드릴 4가지: Shadow, Sparring, Rounds, Circuit
+• 최대 5분까지 직접 정하는 범위
+• 루프 모드: 새로운 무작위 간격이 자동으로 시작
+• 큰 알람 소리와 진동
 
-WHY IT WORKS:
-- Stop anticipation: react to the cue, not the countdown.
-- Stay present: uncertainty keeps your nervous system engaged.
-- Train under pressure: build composure when the trigger is not on your schedule.
+PRO
+• 최대 60분의 무작위 범위
+• 라운드 중 남성 또는 여성 음성 안내(영어)
+• 모든 알람 소리: 벨, 공, 에어혼, 버저, 호루라기, 사이렌 등
+• 정한 라운드 수(1~100) 후 정지
 
-KEY FEATURES:
-- True random trigger within your selected min/max range
-- Hidden countdown mode — no timer watching allowed
-- Loop mode for continuous random chaos rounds
-- High-intensity alarm + haptic vibration + volume precision
-- Stable background behavior via Foreground Service
-- Full-screen tactical alerts that command attention
+Pro는 한 번 구매하면 계속 사용할 수 있습니다. 월간 및 연간 구독도 제공됩니다.
 
-PRO FEATURES:
-- AI voice callouts: male or female coach voice with tactical cues so you stay sharp mid-round
-- Command-cue previews and elapsed-time style callouts for pressure drills
-- Sound Arsenal: expanded alarm library for serious training sessions
-- Round selection (1–100) for structured training cycles
-- Extended timer range up to 60 minutes for long sessions
+계정이 필요 없습니다. 앱 화면은 영어입니다.
 
-SUBSCRIPTION & UPGRADE:
-- Pro is optional. Monthly and annual subscriptions are available where offered; pricing is shown on the purchase sheet before you confirm.
-- A one-time upgrade may be offered depending on product configuration in your region.
+구독은 Google Play에서 취소할 때까지 갱신됩니다. 가격은 구매 전에 표시됩니다.
 
-HOW IT WORKS:
-1. Set your range (e.g. 15 seconds to 3 minutes)
-2. Press Start
-3. Train normally — move, drill, spar, or hold position
-4. React with explosive intensity when the cue hits
-5. Loop for continuous stress rounds
-
-WORKS FOR:
-- Random countdown timer for combat sports training
-- Reaction time training for MMA fighters and boxers
-- Pattern-interrupt conditioning for military and first responders
-- HIIT and CrossFit WOD timer that punishes predictability
-- Unpredictable round timer for sparring and pad work
-
-No ads in the training experience. The app collects usage analytics (via PostHog) and crash reports to improve stability and features—see the Privacy Policy linked on the store listing. Optional Pro subscription unlocks advanced training features above.
+문제를 고치기 위해 앱은 사용 통계와 비정상 종료 보고서를 전송합니다. 개인정보처리방침을 확인하세요.

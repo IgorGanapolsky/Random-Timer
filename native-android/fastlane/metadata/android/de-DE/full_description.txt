@@ -1,43 +1,32 @@
-Unvorhersehbarer Zufallstimer für Boxen, MMA, BJJ, HIIT, CrossFit und taktisches Training.
+TRAINIERE FÜR DAS CHAOS. NICHT FÜR DEN RHYTHMUS.
 
-Random Tactical Timer löst einen Alarm zu einem unvorhersehbaren Zeitpunkt innerhalb deines gewählten Zeitbereichs aus. Stelle eine Mindest- und Höchstdauer ein, drücke Start und trainiere. Du weißt nie, wann es losgeht — das hält dich scharf, reaktionsfähig und kampfbereit.
+Ein normaler Rundentimer bringt dir bei, wann die Glocke kommt. Dieser hier klingelt in einem zufälligen Moment. So trainierst du Reaktion statt Rhythmus.
 
-Entwickelt für Kämpfer, Trainer und taktische Athleten, die unter echtem Druck Reaktion trainieren müssen — nicht mit vorhersehbaren Countdown-Mustern.
+Wähle einen Bereich, zum Beispiel 5 bis 30 Sekunden. Tippe auf Start. Die Restzeit bleibt verborgen, bis der Alarm ertönt, und dann bewegst du dich.
 
-FÜR WEN:
-- Boxer, MMA-Kämpfer und BJJ-Praktizierende für Reaktionsgeschwindigkeit
-- Selbstverteidigungstraining mit Stressinokulation
-- Trainer mit unvorhersehbaren Intervalleinheiten
-- CrossFit- und HIIT-Athleten gegen vorhersehbare Pausenmuster
-- Militär und Polizei für taktisches Drilltraining
-- Alle, die einen Timer ohne Antizipation brauchen
+SO NUTZEN IHN KÄMPFER
+• Schattenboxen: bei jedem Signal eine Kombination
+• Sandsack: locker arbeiten, beim Signal explodieren
+• Pratzen und Sparring: beim Signal starten, wechseln oder sprinten
+• BJJ und Ringen: beim Signal scramblen oder die Position neu aufbauen
+• HIIT und Kondition: keine Uhr, an der du dich einteilen kannst
 
-HAUPTFUNKTIONEN:
-- Benutzerdefinierte Zeitbereiche — Mindest- und Höchstdauer einstellen
-- Versteckter Countdown — Timer verbirgt sich, damit du nicht voraussehen kannst
-- Loop-Modus — startet automatisch mit neuer zufälliger Dauer
-- Sperrbildschirm-Countdown — Timer direkt auf dem Sperrbildschirm
-- Mehrere Alarmtöne — zwischen intensiven und sanften Signalen wählen
-- Einstellbare Lautstärke und Vibration
-- Jederzeit pausieren, fortsetzen und zurücksetzen
-- Zuverlässig im Hintergrund mit Vordergrunddienst
-- Funktioniert mit Bluetooth-Kopfhörern und Android Auto
+KOSTENLOS
+• Vier fertige Übungen: Shadow, Sparring, Rounds und Circuit
+• Eigener Bereich bis 5 Minuten
+• Loop-Modus: Ein neues zufälliges Intervall startet von selbst
+• Laute Alarme und Vibration
 
-SO FUNKTIONIERT ES:
-1. Mindest- und Höchstzeit einstellen (z.B. 30 Sekunden bis 5 Minuten)
-2. Start tippen — die App wählt eine zufällige Dauer in diesem Bereich
-3. Bewegen, trainieren, sparren oder normal arbeiten
-4. Reagieren, wenn der Alarm mit Vollbild-Alert, Ton und Vibration auslöst
-5. Loop für automatisches neues zufälliges Intervall
+PRO
+• Zufallsbereiche bis 60 Minuten
+• Männliche oder weibliche Sprachansagen während der Runde (auf Englisch)
+• Alle Alarmtöne: Glocke, Gong, Drucklufthorn, Summer, Pfeife, Sirene und mehr
+• Stopp nach einer festen Rundenzahl, 1 bis 100
 
-EINSATZBEREICHE:
-- Reaktionsdrills für Boxen, Kickboxen, Muay Thai und MMA
-- BJJ-Positionswechsel und Scramble-Training
-- Stressinokulation für Selbstverteidigung und Nahkampf
-- HIIT und Kondition mit unvorhersehbaren Intervallen
-- CrossFit EMOM und AMRAP mit Überraschungsübergängen
-- Militärische und taktische Trainingsszenarien
-- Teamtraining mit zufälligem Pfeiftiming
+Pro ist ein einmaliger Kauf, den du behältst. Monats- und Jahresabos werden ebenfalls angeboten.
 
-FÜR EINFACHHEIT ENTWICKELT:
-Dunkle Oberfläche. Kein Durcheinander. Keine Werbung. Kein Tracking. Keine Abos. Stelle deinen Bereich ein. Trainiere für Chaos.
+Kein Konto nötig. Die App ist auf Englisch.
+
+Abos verlängern sich, bis du sie in Google Play kündigst. Der Preis wird vor dem Kauf angezeigt.
+
+Die App sendet Nutzungsdaten und Absturzberichte, damit Fehler behoben werden. Siehe Datenschutzerklärung.
