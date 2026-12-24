@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Optional
 
 from scripts.asc.asc_client import APP_STORE_CONNECT_API, ASCClient, AscClientError
+from scripts.asc.asc_release_type import apply_release_type
 
 FASTLANE_METADATA_DIR = os.path.join("native-ios", "fastlane", "metadata")
 IOS_INFO_PLIST_PATH = os.path.join("native-ios", "RandomTimer", "Info.plist")
@@ -1154,6 +1155,15 @@ def submit_for_review(client: ASCClient, app_id: str, version_id: str, *, attach
     )
 
 
+def hold_for_manual_release(client: ASCClient, version_id: str) -> None:
+    """Make an approved version wait for a person instead of going live by itself."""
+    try:
+        result = apply_release_type(client, version_id=version_id, release_type="MANUAL")
+    except AscClientError as exc:
+        die(f"Could not set manual release, so the version could go live by itself after approval: {exc}")
+    info(f"Release type: {result}")
+
+
 def get_version_state(client: ASCClient, version_id: str) -> str:
     data = client.request(
         "GET",
@@ -1219,6 +1229,8 @@ def main() -> int:
             info(f"Already submitted ({state}) but --attach-subscriptions requested; will cancel and recreate.")
         else:
             info(f"Already submitted: {state}")
+            if state in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
+                hold_for_manual_release(client, version_id)
             return 0
 
     locale_codes = list_app_store_version_locale_codes(client, version_id)
@@ -1259,6 +1271,8 @@ def main() -> int:
         attach_build(client, version_id, build_id)
     else:
         info(f"Version is {state}; skipping build attachment (already attached).")
+    if state not in ("PENDING_DEVELOPER_RELEASE", "READY_FOR_SALE"):
+        hold_for_manual_release(client, version_id)
     submit_for_review(client, app_id, version_id, attach_subscriptions=args.attach_subscriptions)
 
     if args.wait:

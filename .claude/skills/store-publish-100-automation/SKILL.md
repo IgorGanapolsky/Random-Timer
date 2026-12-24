@@ -1,71 +1,63 @@
 ---
 name: store-publish-100-automation
 description: >-
-  Closes Random Timer / ASC / Play store publish to near-100% hands-off automation
-  after submit. Use when the CEO asks for full automation, why publish is not automatic,
-  AFTER_APPROVAL vs MANUAL, PENDING_DEVELOPER_RELEASE, store-release-watcher, or
-  auto-release after Apple approval (Sept 2026 playbook).
+  What is automatic and what waits in Random Timer store publishing. Use when the CEO asks
+  for full automation, why publish is not automatic, AFTER_APPROVAL vs MANUAL,
+  PENDING_DEVELOPER_RELEASE, or store-release-watcher.
 ---
 
-# Store publish 100% automation (Sept 2026)
+# Store publish automation
 
-## Honest ceiling
+## Release mandate
 
-**True 100% end-to-end is impossible** while Apple App Review is a human gate.
-Everything else in *our* critical path must be automatic.
+Igor, December 24, 2026, permanent: before anything is released to any store, the exact
+build must be fully tested end to end on iPhone and Android, including payments, links,
+and the store texts, screenshots and videos. Anything failed or untested holds the
+release. A yes to a release does not skip the test.
 
-| Stage | Automatable? | Mechanism |
-|-------|--------------|-----------|
-| Build + upload (iOS/Android) | Yes | `native-release.yml` |
-| Preflight + submit for review | Yes | `asc_submit_for_review.py` + Fastlane |
-| App Review | **No** | Apple humans |
-| Post-approval → live (iOS) | Yes | `releaseType: AFTER_APPROVAL` via Fastlane `automatic_release: true` |
-| Stuck MANUAL release | Yes | Watcher → `POST /v1/appStoreVersionReleaseRequests` via `asc_release_version.py` |
-| Play production rollout | Yes | Publisher API `completed` / staged fraction (already in release path) |
-| Rejection / Metadata Rejected | Mostly | Agent loop: diagnose → fix → resubmit (skill `store-rejection-auto-heal`) |
-| Account holds / contracts / export compliance | No / rare | Human ASC account actions |
+So the work up to and after the release is automated, and the release itself is a
+deliberate step.
 
-Never tell the CEO "nothing left to do" unless `releaseType=AFTER_APPROVAL` is verified on the submitted version **and** watcher watches that version (not only develop tip).
+| Stage | Automatic? | How |
+|-------|------------|-----|
+| Build and upload to testers | Yes | `native-release.yml`, TestFlight workflows |
+| Mandate test and report | Agent work | Every item in the mandate, on the exact build |
+| Submit for review | After the test passes and Igor says yes | `ios-submit-review.yml` |
+| App Review | No | Apple |
+| Approved version goes public (iPhone) | No, `releaseType: MANUAL` | `ios-release-approved-version.yml` |
+| Google Play production | After the test passes and Igor says yes | `native-release.yml`, with both sign-offs |
+| Store state reports | Yes, read-only | `store-release-watcher.yml` |
+| Rejection | Mostly | Skill `store-rejection-auto-heal` |
 
 ## Required repo state
 
-1. `native-ios/fastlane/Fastfile`: `automatic_release: true` (maps to ASC `AFTER_APPROVAL`).
-2. `store-release-watcher.yml`:
-   - Prefer ASC versions in review/pending over develop tip.
-   - On `PENDING_DEVELOPER_RELEASE`, auto-run `scripts/asc_release_version.py`.
-3. `ios-release-approved-version.yml` remains a manual override only.
-4. Verify after submit:
-   ```bash
-   # Expect releaseType AFTER_APPROVAL on the waiting version
-   python3 scripts/asc/asc_poll_version_state.py --version <X.Y.Z> --json
-   ```
+1. `asc_submit_for_review.py` sets `MANUAL` before it submits and stops if it can't.
+2. `store-release-watcher.yml` prefers versions in review over the develop version, and
+   never changes a release type or releases a version.
+3. `ios-release-approved-version.yml` is the only workflow that releases an approved
+   version, and it only runs when started by hand.
 
-## Agent execution checklist
+`scripts/tests/test_store_publish_automation.py` checks these.
+
+## Checklist
 
 ```
-- [ ] Confirm Fastfile automatic_release: true
-- [ ] Confirm submitted ASV releaseType == AFTER_APPROVAL (PATCH if MANUAL and editable)
-- [ ] Confirm watcher target == submitted version (not ahead develop tip)
-- [ ] On PENDING_DEVELOPER_RELEASE: run asc_release_version.py; read back READY_FOR_SALE / PROCESSING
-- [ ] Play: confirm production track completed (or intended fraction)
-- [ ] Report residual: only Apple review / rejection / account hold
+- [ ] The mandate's test passed on this exact build, and Igor has the report
+- [ ] Igor said yes to this version and these stores
+- [ ] The submitted build is the tested build
+- [ ] releaseType reads MANUAL on the submitted version
+- [ ] After approval: release on purpose, then check the public page
+- [ ] Google Play: check the public page, not only the upload result
 ```
 
 ## Do not
 
-- Claim publish is automatic while `automatic_release: false` / `releaseType: MANUAL`.
-- Rely on watcher alone when it watches develop tip ahead of the in-review version.
-- Ask the CEO to click "Release This Version" — agents own `appStoreVersionReleaseRequests`.
-- Spend against the $20/mo cap for paid release tooling; ASC + Play APIs are free within existing keys.
-
-## References
-
-- Apple: Select an App Store version release option (Automatically release this version).
-- Apple API: `appStoreVersionReleaseRequests` for MANUAL pending release.
-- Fastlane deliver: `automatic_release: true` → `AFTER_APPROVAL` (community confirmation May 2026).
-- Repo: `scripts/asc_release_version.py`, `.github/workflows/store-release-watcher.yml`.
+- Treat `PENDING_DEVELOPER_RELEASE` as stuck. It is where an approved version waits.
+- Ask Igor to click "Release This Version". Run the workflow once the conditions are met.
+- Use `skip_production_signoff` or `skip_internal_signoff` to get past a sign-off.
+- Spend against the $20/mo cap for paid release tooling.
 
 ## Related skills
 
-- `asc-after-approval-auto-release` — iOS releaseType + PATCH + release request.
-- `store-rejection-auto-heal` — rejection → fix → resubmit loop.
+- `asc-after-approval-auto-release`: release type and the release step.
+- `store-rejection-auto-heal`: rejection, fix, resubmit.

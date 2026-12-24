@@ -12,7 +12,7 @@ The CEO does **not** babysit agents. You are the CTO: decide, execute, prove.
 ## Pre-authorized without asking
 
 - Read/write repo + vault SSOT; open/merge green PRs; close stale hygiene issues with evidence
-- Store/release automation already wired in CI (watchers, AFTER_APPROVAL, hygiene orchestrator)
+- Store/release automation already wired in CI (watchers, hygiene orchestrator); never a store submission or release before the release mandate's test passes and Igor says yes
 - Linear/GitHub issue closeout for work you completed; smart-mode approval retry on auto-review blocks
 - Deep research + same-turn fix of what you found
 

@@ -21,7 +21,7 @@ description: >-
 1. **Read rejection** — ASC resolution center / review detail via existing ASC scripts or logged-in browser attach (never incognito).
 2. **Classify** — metadata vs binary vs guideline vs account.
 3. **Fix in repo** — minimal diff; TDD when code; update fastlane metadata when copy.
-4. **Resubmit** — `asc_submit_for_review.py` / release workflow with **`automatic_release: true`**.
+4. **Resubmit** — `asc_submit_for_review.py` / release workflow, with manual release (`releaseType: MANUAL`). A new build must pass the release mandate's end-to-end test first, and Igor's yes must cover the resubmission.
 5. **Verify** — state returns to `WAITING_FOR_REVIEW`; watcher tracks **that** version.
 6. **Evidence** — issue comment on `Release watch: vX.Y.Z` with sanitized ASC response.
 
@@ -36,6 +36,8 @@ description: >-
 - Account / contract / banking hold requiring Account Holder in ASC/Play.
 - Guideline dispute needing CEO product decision (pricing, age rating change).
 - Hard multi-agent file lock conflict.
+
+- The fixed build has not passed the release mandate's test, or Igor's yes does not cover it.
 
 Otherwise: heal and resubmit in the same session.
 

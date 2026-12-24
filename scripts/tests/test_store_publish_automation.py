@@ -1,11 +1,11 @@
-"""Contract and unit tests for hands-off iOS store publish automation."""
+"""Contract and unit tests for iOS store publish automation."""
 
 from __future__ import annotations
 
 import io
 import json
-import re
 import unittest
+from contextlib import redirect_stderr
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock
@@ -15,14 +15,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 from scripts.asc import asc_set_release_type as set_release_type_mod
 from scripts.asc import asc_resolve_watcher_target as watcher_target
+from scripts.asc import asc_submit_for_review as submit_mod
+from scripts.asc.asc_client import AscClientError
 
 
 class StorePublishAutomationContracts(unittest.TestCase):
-    def test_fastfile_uses_automatic_release_true(self):
-        fastfile = (ROOT / "native-ios/fastlane/Fastfile").read_text(encoding="utf-8")
-        self.assertIn("automatic_release: true", fastfile)
-        self.assertNotIn("automatic_release: false", fastfile)
-
     def test_store_release_watcher_prefers_in_flight_target_resolution(self):
         watcher = (ROOT / ".github/workflows/store-release-watcher.yml").read_text(
             encoding="utf-8"
@@ -31,41 +28,41 @@ class StorePublishAutomationContracts(unittest.TestCase):
         self.assertIn("WAITING_FOR_REVIEW", watcher)
         self.assertIn("PENDING_DEVELOPER_RELEASE", watcher)
 
-    def test_store_release_watcher_auto_releases_pending_developer_release(self):
+    def test_store_release_watcher_never_changes_the_app_store_release(self):
         watcher = (ROOT / ".github/workflows/store-release-watcher.yml").read_text(
             encoding="utf-8"
         )
-        self.assertIn("asc_release_version.py", watcher)
-        self.assertRegex(
-            watcher,
-            re.compile(
-                r"if:\s*steps\.asc\.outputs\.state\s*==\s*'PENDING_DEVELOPER_RELEASE'",
-                re.MULTILINE,
-            ),
-        )
+        self.assertNotIn("asc_release_version.py", watcher)
+        self.assertNotIn("asc_set_release_type.py", watcher)
+        self.assertNotIn("AFTER_APPROVAL", watcher)
 
-    def test_store_release_watcher_patches_release_type_while_in_review(self):
-        watcher = (ROOT / ".github/workflows/store-release-watcher.yml").read_text(
+    def test_only_the_deliberate_workflow_releases_an_approved_version(self):
+        callers = sorted(
+            path.name
+            for path in (ROOT / ".github/workflows").glob("*.yml")
+            if "asc_release_version.py" in path.read_text(encoding="utf-8")
+        )
+        self.assertEqual(callers, ["ios-release-approved-version.yml"])
+        workflow = (
+            ROOT / ".github/workflows/ios-release-approved-version.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch", workflow)
+        self.assertNotIn("schedule:", workflow)
+        self.assertIn("environment: production", workflow)
+
+    def test_no_workflow_sets_automatic_release(self):
+        for path in (ROOT / ".github/workflows").glob("*.yml"):
+            with self.subTest(workflow=path.name):
+                self.assertNotIn("AFTER_APPROVAL", path.read_text(encoding="utf-8"))
+
+    def test_submit_workflow_holds_a_version_that_is_already_in_review(self):
+        workflow = (ROOT / ".github/workflows/ios-submit-review.yml").read_text(
             encoding="utf-8"
         )
-        self.assertIn("asc_set_release_type.py", watcher)
-        self.assertIn("AFTER_APPROVAL", watcher)
-        self.assertIn("WAITING_FOR_REVIEW", watcher)
-        self.assertIn("IN_REVIEW", watcher)
-        self.assertRegex(
-            watcher,
-            re.compile(
-                r"continue-on-error:\s*true",
-                re.MULTILINE,
-            ),
-        )
-        self.assertRegex(
-            watcher,
-            re.compile(
-                r"if:\s*.*steps\.asc\.outputs\.state\s*==\s*'WAITING_FOR_REVIEW'.*IN_REVIEW",
-                re.MULTILINE | re.DOTALL,
-            ),
-        )
+        skip = workflow.index("skipping submit_review.")
+        hold = workflow.index("asc_set_release_type.py")
+        self.assertLess(hold, skip)
+        self.assertIn("--release-type MANUAL", workflow)
 
     def test_store_release_watcher_skips_premature_release_watch_create(self):
         watcher = (ROOT / ".github/workflows/store-release-watcher.yml").read_text(
@@ -83,10 +80,16 @@ class StorePublishAutomationContracts(unittest.TestCase):
         self.assertIn("asc_poll_version_state.py", watcher)
         self.assertIn("--asc-states", watcher)
 
-    def test_autonomous_operations_documents_after_approval(self):
-        doc = (ROOT / "docs/AUTONOMOUS_OPERATIONS.md").read_text(encoding="utf-8")
-        self.assertIn("AFTER_APPROVAL", doc)
-        self.assertIn("automatic_release", doc.lower())
+    def test_docs_and_skills_describe_manual_release(self):
+        for relative in (
+            "docs/AUTONOMOUS_OPERATIONS.md",
+            ".claude/skills/asc-after-approval-auto-release/SKILL.md",
+            ".claude/skills/store-publish-100-automation/SKILL.md",
+        ):
+            with self.subTest(path=relative):
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertIn("MANUAL", text)
+                self.assertIn("Release mandate", text)
 
 
 class AscWatcherTargetTests(unittest.TestCase):
@@ -127,44 +130,43 @@ class AscWatcherTargetTests(unittest.TestCase):
         self.assertEqual(result["reason"], "develop_tip_fallback")
 
 
-class AscSetReleaseTypeTests(unittest.TestCase):
-    def test_already_after_approval_is_idempotent(self):
-        client = Mock()
-        client.get.return_value = {
-            "data": {
-                "id": "ver1",
-                "attributes": {"releaseType": "AFTER_APPROVAL", "versionString": "1.3.60"},
-            }
+def _version(release_type):
+    return {
+        "data": {
+            "id": "ver1",
+            "attributes": {"releaseType": release_type, "versionString": "1.3.60"},
         }
-        payload = set_release_type_mod.apply_release_type(
-            client, version_id="ver1", release_type="AFTER_APPROVAL"
-        )
+    }
+
+
+class AscSetReleaseTypeTests(unittest.TestCase):
+    def test_default_is_manual(self):
+        self.assertEqual(set_release_type_mod.DEFAULT_RELEASE_TYPE, "MANUAL")
+
+    def test_already_set_is_idempotent(self):
+        client = Mock()
+        client.get.return_value = _version("MANUAL")
+        payload = set_release_type_mod.apply_release_type(client, version_id="ver1")
         self.assertFalse(payload["changed"])
         client.request.assert_not_called()
 
-    def test_patches_manual_release_to_after_approval(self):
+    def test_patches_automatic_release_to_manual_and_reads_it_back(self):
         client = Mock()
-        client.get.return_value = {
-            "data": {
-                "id": "ver1",
-                "attributes": {"releaseType": "MANUAL", "versionString": "1.3.60"},
-            }
-        }
-        client.request.return_value = {
-            "data": {
-                "id": "ver1",
-                "attributes": {"releaseType": "AFTER_APPROVAL"},
-            }
-        }
-        payload = set_release_type_mod.apply_release_type(
-            client, version_id="ver1", release_type="AFTER_APPROVAL"
-        )
+        client.get.side_effect = [_version("AFTER_APPROVAL"), _version("MANUAL")]
+        payload = set_release_type_mod.apply_release_type(client, version_id="ver1")
         self.assertTrue(payload["changed"])
+        self.assertEqual(payload["release_type"], "MANUAL")
         client.request.assert_called_once()
         patch_payload = client.request.call_args.kwargs["payload"]
         self.assertEqual(
-            patch_payload["data"]["attributes"]["releaseType"], "AFTER_APPROVAL"
+            patch_payload["data"]["attributes"]["releaseType"], "MANUAL"
         )
+
+    def test_fails_when_the_change_does_not_stick(self):
+        client = Mock()
+        client.get.return_value = _version("AFTER_APPROVAL")
+        with self.assertRaises(AscClientError):
+            set_release_type_mod.apply_release_type(client, version_id="ver1")
 
     def test_main_emits_json_for_version(self):
         client = Mock()
@@ -181,8 +183,8 @@ class AscSetReleaseTypeTests(unittest.TestCase):
                         "apply_release_type",
                         return_value={
                             "version_id": "ver1",
-                            "prior_release_type": "MANUAL",
-                            "release_type": "AFTER_APPROVAL",
+                            "prior_release_type": "AFTER_APPROVAL",
+                            "release_type": "MANUAL",
                             "changed": True,
                         },
                     ):
@@ -202,6 +204,91 @@ class AscSetReleaseTypeTests(unittest.TestCase):
         payload = json.loads(buffer.getvalue().strip())
         self.assertEqual(payload["version"], "1.3.60")
         self.assertTrue(payload["changed"])
+
+
+class SubmitHoldsForManualReleaseTests(unittest.TestCase):
+    """Submitting must leave the version waiting for a person after approval."""
+
+    def _run_main(self, *, state, apply, argv=()):
+        calls = []
+
+        def record(name, result=None):
+            def inner(*args, **kwargs):
+                calls.append(name)
+                return result
+
+            return inner
+
+        def record_apply(client, *, version_id, release_type):
+            calls.append(f"release_type:{version_id}:{release_type}")
+            return apply()
+
+        loc = {"id": "loc1", "attributes": {"supportUrl": "https://example.com"}}
+        stubs = {
+            "ASCClient": Mock(),
+            "get_app": record("get_app", {"id": "app1"}),
+            "verify_app_info": record("verify_app_info", {}),
+            "verify_pricing": record("verify_pricing"),
+            "find_or_create_app_store_version": record("find", ("ver1", state)),
+            "verify_review_detail": record("verify_review_detail"),
+            "ensure_background_audio_review_note": record("note"),
+            "verify_age_rating": record("verify_age_rating"),
+            "list_app_store_version_locale_codes": record("codes", ["en-US"]),
+            "get_version_localization": record("loc", loc),
+            "screenshot_counts": record("counts", {}),
+            "verify_screenshots": record("verify_screenshots"),
+            "select_valid_build_id": record("build", "build1"),
+            "attach_build": record("attach"),
+            "submit_for_review": record("submit"),
+            "apply_release_type": record_apply,
+        }
+        with patch.multiple(submit_mod, **stubs):
+            with patch(
+                "sys.argv", ["asc_submit_for_review.py", "--version", "1.3.60", *argv]
+            ):
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    try:
+                        code = submit_mod.main()
+                    except SystemExit as exc:
+                        code = exc.code
+        return code, calls
+
+    def test_sets_manual_release_before_submitting(self):
+        code, calls = self._run_main(
+            state="PREPARE_FOR_SUBMISSION", apply=lambda: {"changed": True}
+        )
+        self.assertEqual(code, 0)
+        self.assertLess(
+            calls.index("release_type:ver1:MANUAL"), calls.index("submit")
+        )
+
+    def test_does_not_submit_when_manual_release_cannot_be_set(self):
+        def refuse():
+            raise AscClientError("refused")
+
+        code, calls = self._run_main(state="PREPARE_FOR_SUBMISSION", apply=refuse)
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("submit", calls)
+
+    def test_holds_a_version_that_is_already_in_review(self):
+        for state in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
+            with self.subTest(state=state):
+                code, calls = self._run_main(
+                    state=state, apply=lambda: {"changed": True}
+                )
+                self.assertEqual(code, 0)
+                self.assertIn("release_type:ver1:MANUAL", calls)
+                self.assertNotIn("submit", calls)
+
+    def test_dry_run_changes_nothing(self):
+        code, calls = self._run_main(
+            state="PREPARE_FOR_SUBMISSION",
+            apply=lambda: {"changed": True},
+            argv=("--dry-run",),
+        )
+        self.assertEqual(code, 0)
+        self.assertNotIn("release_type:ver1:MANUAL", calls)
+        self.assertNotIn("submit", calls)
 
 
 if __name__ == "__main__":

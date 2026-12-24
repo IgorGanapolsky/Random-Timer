@@ -282,6 +282,10 @@ jobs:
             if [[ "$ATTACH_SUBSCRIPTIONS" == "true" ]]; then
               echo "Existing submission found ($STATE); will cancel and recreate with subscription items…"
             else
+              if [[ "$STATE" == "WAITING_FOR_REVIEW" || "$STATE" == "IN_REVIEW" ]]; then
+                # An approved version must wait for a person (release mandate).
+                python scripts/asc/asc_set_release_type.py --version "$IOS_VERSION" --release-type MANUAL --json
+              fi
               echo "Already submitted ($STATE); skipping submit_review."
               exit 0
             fi
