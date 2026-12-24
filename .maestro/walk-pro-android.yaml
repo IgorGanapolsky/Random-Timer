@@ -12,6 +12,7 @@ appId: com.iganapolsky.randomtimer
     element: "Voice Callouts"
     direction: UP
 - takeScreenshot: out/shots/pro-02-settings
+- tapOn: "Voice Enabled"
 - tapOn: "Female"
 - tapOn: "Male"
 - tapOn:

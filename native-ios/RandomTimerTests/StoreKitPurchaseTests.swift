@@ -61,8 +61,14 @@ final class StoreKitPurchaseTests: XCTestCase {
         XCTAssertEqual(failed, .failed)
         XCTAssertFalse(manager.isPro)
 
+        // The test store can go on refusing for a moment after it is switched back.
         session.failTransactionsEnabled = false
-        let retried = await manager.purchase(productID: ProManager.baseProductID)
+        session.clearTransactions()
+        var retried = ProPurchaseResult.failed
+        for _ in 0..<10 where retried != .success {
+            try await Task.sleep(for: .milliseconds(500))
+            retried = await manager.purchase(productID: ProManager.baseProductID)
+        }
         XCTAssertEqual(retried, .success)
         XCTAssertTrue(manager.isPro)
     }

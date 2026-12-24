@@ -517,6 +517,7 @@ fun TimerSetupScreen(
                                 Switch(
                                     checked = config.voiceEnabled,
                                     onCheckedChange = { updateConfig(voiceEnabled = it) },
+                                    modifier = Modifier.semantics { contentDescription = "Voice Enabled" },
                                     colors = tacticalSwitchColors(),
                                 )
                             } else {
@@ -651,6 +652,7 @@ fun TimerSetupScreen(
                         )
                         Switch(
                             checked = config.vibrationEnabled,
+                            modifier = Modifier.semantics { contentDescription = "Vibration" },
                             onCheckedChange = { newValue ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onConfigChange(
@@ -682,6 +684,7 @@ fun TimerSetupScreen(
 
                         Switch(
                             checked = config.repeatEnabled,
+                            modifier = Modifier.semantics { contentDescription = "Loop Enabled" },
                             onCheckedChange = { updateConfig(repeatEnabled = it) },
                             colors = tacticalSwitchColors(),
                         )
