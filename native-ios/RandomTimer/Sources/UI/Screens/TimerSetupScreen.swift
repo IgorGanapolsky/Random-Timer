@@ -238,9 +238,6 @@ struct TimerSetupScreen: View {
                             .onTapGesture {
                                 presentPaywall(entryPoint: .rangeGate)
                             }
-                            .onLongPressGesture {
-                                proManager.unlockProForDebug()
-                            }
                     }
                 }
 
@@ -403,9 +400,6 @@ struct TimerSetupScreen: View {
                                     .foregroundColor(.accentText)
                                     .onTapGesture {
                                         presentPaywall(entryPoint: .rangeGate)
-                                    }
-                                    .onLongPressGesture {
-                                        proManager.unlockProForDebug()
                                     }
                             } else {
                                 Button {
