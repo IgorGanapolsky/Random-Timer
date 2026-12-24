@@ -162,7 +162,8 @@ jobs:
   ios-testflight-signoff:
     name: iOS TestFlight Signoff
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'all_safe' || needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'ios')
+    # On develop, the native Xcode Cloud branch workflow owns automatic iOS uploads.
+    if: (github.event_name == 'workflow_dispatch' || github.ref_name == 'main') && needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'all_safe' || needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'ios')
     runs-on: ubuntu-latest
     environment: testflight-signoff
     permissions:

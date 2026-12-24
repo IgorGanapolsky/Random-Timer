@@ -1,7 +1,8 @@
-A cleaner, faster timer.
+More reliable timers.
 
-• New home screen: presets come first, with one big Start button
-• Easier to read mid-round: larger timer display, stronger contrast, bigger Pause and Stop
-• Custom Range and Settings now have their own screens
-• Alarm sounds now match their names, and voice previews play reliably
-• Restore purchase now always gives you an answer instead of loading forever
+• Alarms no longer go off early after you pause, resume, leave the app and come back
+• A loop with a set number of rounds stops at that number, even in the background
+• A paused timer is still there after you quit the app
+• The Rounds drill stays selected
+• Fixed a crash that could happen to Pro users just after opening the app
+• You're told about new audio only when a new pack comes out

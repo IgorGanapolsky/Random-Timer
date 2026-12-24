@@ -1,13 +1,12 @@
 # Agent-Driven Xcode Cloud & TestFlight Delivery
 
-Any agent (Claude, Codex, Gemini, Grok, Muse, Instinct) can push an iOS build of **Random Timer** straight to Igor's iPhone via TestFlight with **zero manual approval clicks** from anywhere.
+## 1. Automatic delivery on pushes to develop
 
-## 1. Automatic Delivery on Push to `develop`
+Apple starts the Xcode Cloud workflow for changes under `native-ios/**` or `content/pro_audio/**` on `develop`. Its post-action distributes to internal TestFlight testers.
 
-Merging or pushing any change under `native-ios/**` or `content/pro_audio/**` to `develop` automatically triggers **`.github/workflows/xcode-cloud-testflight.yml`**:
+GitHub runs `scripts/asc/xcode_cloud.py observe` for the same push. It checks the branch, full commit SHA, native trigger, build number, marketing version and internal visibility. A timeout or failed check leaves a failed run for investigation. Check the Apple build before requesting recovery. Neither the push observer nor the scheduled health check requests another build.
 
-1. **Primary rail (Xcode Cloud):** Runs `scripts/asc/xcode_cloud.py bootstrap` + `trigger --wait` to build on Apple's Xcode Cloud servers using `native-ios/ci_scripts/` (`ci_post_clone.sh`, `ci_pre_xcodebuild.sh`, `ci_post_xcodebuild.sh`), auto-generating `native-ios/TestFlight/WhatToTest.en-US.txt` and distributing to TestFlight Internal Testing.
-2. **Automatic zero-wait fallback (Direct Fastlane on `macos-26`):** If Xcode Cloud's one-time GitHub App OAuth link or TestFlight Internal Testing post-action in App Store Connect (`https://appstoreconnect.apple.com/apps/6758355312/ci/workflows`) has not been completed yet — or when a pinned 40-char commit SHA is requested — the workflow immediately builds, signs via `fastlane match`, uploads via `fastlane beta`, waits for App Store Connect processing (`VALID`), and proves visibility for `iganapolsky@gmail.com` via `scripts/ensure_internal_distribution.py`.
+The separate Internal Distribution workflow still handles Android. Its iOS signoff and upload run only on `main` pushes or manual requests. Direct Fastlane delivery remains available for explicit requests, including pinned commits.
 
 ## 2. PR Slash-Command & Label Push (`/testflight`)
 
@@ -26,15 +25,15 @@ gh workflow run xcode-cloud-testflight.yml \
 
 Other modes:
 - `-f mode=xcode_cloud_status` — read-only audit of App Store Connect Xcode Cloud (`ciProducts`, `scmRepositories`, `ciWorkflows`, latest TestFlight builds).
-- `-f mode=xcode_cloud_bootstrap` — idempotently create/update `Random Timer - Auto TestFlight (develop)` in Xcode Cloud and trigger a build.
+- `-f mode=xcode_cloud_bootstrap` — idempotently create/update `Random Timer - Auto TestFlight (develop)` in Xcode Cloud.
 - `-f mode=fastlane_direct` — skip Xcode Cloud and upload directly via Fastlane on `macos-26`.
 
-## 4. Daily Health & Auto-Heal Routine
+## 4. Daily health and manual recovery
 
-**`.github/workflows/testflight-health-routine.yml`** runs daily at 8:00 AM ET (`0 13 * * *` UTC) and via `workflow_dispatch`:
+**`.github/workflows/testflight-health-routine.yml`** runs daily at 13:00 UTC and via `workflow_dispatch`:
 - Audits App Store Connect Xcode Cloud readiness and auto-runs `bootstrap` as soon as GitHub SCM is linked in App Store Connect.
 - Verifies `iganapolsky@gmail.com` TestFlight visibility via `scripts/ensure_internal_distribution.py`.
-- Auto-triggers a recovery `Xcode Cloud & TestFlight Push` if the latest `develop` run failed or TestFlight visibility is missing.
+- Reports missing delivery or visibility on schedule. To request recovery after checking Apple, run the routine manually with `auto_heal` enabled.
 
 ## 5. Xcode Cloud `ci_scripts` Guarantees
 

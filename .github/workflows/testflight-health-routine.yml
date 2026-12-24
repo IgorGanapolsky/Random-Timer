@@ -117,7 +117,7 @@ jobs:
 
           echo "vis_rc=${VIS_RC}" >> "$GITHUB_OUTPUT"
 
-      - name: Auto-heal missed or failed develop TestFlight push
+      - name: Check develop delivery and recover only on explicit dispatch
         if: github.event_name == 'schedule' || inputs.auto_heal == true
         env:
           GH_TOKEN: ${{ secrets.ADMIN_TOKEN || github.token }}
@@ -150,6 +150,11 @@ jobs:
           fi
 
           if [ "$VIS_RC" -ne 0 ] || [ "$LAST_CONCLUSION" = "failure" ] || [ "$IOS_BEHIND" = "true" ]; then
+            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+              echo "::error::TestFlight delivery unverified. Check the native Xcode Cloud build before requesting manual recovery."
+              echo "- Delivery needs investigation. No replacement build requested." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
             echo "Triggering auto-heal Xcode Cloud & TestFlight Push for develop (${DEVELOP_SHA:0:10})..."
             gh workflow run xcode-cloud-testflight.yml \
               --repo "$REPO" \

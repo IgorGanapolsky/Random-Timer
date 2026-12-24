@@ -11,7 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
+from scripts.asc import xcode_cloud
 from scripts.asc.xcode_cloud import (
     DEFAULT_WORKFLOW_NAME,
     EXIT_ERROR,
@@ -26,6 +28,7 @@ from scripts.asc.xcode_cloud import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+PUSH_SHA = "ab" * 20
 
 
 class FakeASCClient:
@@ -43,6 +46,17 @@ class FakeASCClient:
         self.run_build_in_group = run_build_in_group
         self.requests: list[tuple[str, str, Any]] = []
         self.poll_calls = 0
+        self.push_run: dict[str, Any] = {
+            "id": "run-99",
+            "attributes": {
+                "sourceCommit": {"commitSha": PUSH_SHA},
+                "isPullRequestBuild": False,
+                "startReason": "GIT_REF_CHANGE",
+            },
+        }
+        self.ref = "refs/heads/develop"
+        self.workflow_id = "wf-1"
+        self.discovery_calls = 0
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         if path == "/apps":
@@ -80,7 +94,25 @@ class FakeASCClient:
             }
         if path == "/ciProducts/prod-1/buildRuns":
             return {"data": []}
+        if path == "/ciWorkflows/wf-1/buildRuns":
+            self.discovery_calls += 1
+            if self.discovery_calls == 1:
+                return {"data": []}  # Apple may enqueue its run after GitHub Actions starts.
+            return {"data": [self.push_run]}
         if path == "/ciBuildRuns/run-99":
+            if params and params.get("include") == "sourceBranchOrTag,workflow":
+                return {
+                    "data": {
+                        **self.push_run,
+                        "relationships": {
+                            "workflow": {"data": {"id": self.workflow_id}},
+                            "sourceBranchOrTag": {"data": {"id": "ref-1"}},
+                        },
+                    },
+                    "included": [
+                        {"type": "scmGitReferences", "id": "ref-1", "attributes": {"canonicalName": self.ref}}
+                    ],
+                }
             self.poll_calls += 1
             if self.poll_calls == 1:
                 return {"data": {"id": "run-99", "attributes": {"number": 501, "executionProgress": "RUNNING"}}}
@@ -107,6 +139,8 @@ class FakeASCClient:
                     }
                 ]
             }
+        if path == "/builds/build-501/preReleaseVersion":
+            return {"data": {"attributes": {"version": "1.3.62"}}}
         raise AssertionError(f"Unexpected GET {path}")
 
     def get_all(self, path: str, *, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -210,6 +244,91 @@ class FakeASCClient:
 
 
 class XcodeCloudTests(unittest.TestCase):
+    def test_observe_waits_for_apple_push_and_verifies_exact_delivery_without_writes(self) -> None:
+        client = FakeASCClient(existing_workflow=True)
+        with (
+            patch.object(xcode_cloud.ASCClient, "from_env", return_value=client),
+            patch.object(xcode_cloud.time, "sleep"),
+            patch.object(xcode_cloud, "_emit") as emit,
+        ):
+            code = xcode_cloud.main([
+                "--json", "observe", "--branch", "develop", "--commit-sha", PUSH_SHA,
+                "--timeout", "1800", "--verify-version", "1.3.62", "--verify-groups", "Internal Testers",
+                "--verify-testers", "iganapolsky@gmail.com",
+            ])
+        result = emit.call_args.args[0]
+        self.assertEqual(code, EXIT_OK, result)
+        self.assertEqual(client.discovery_calls, 2)
+        self.assertEqual(result["build_run_id"], "run-99")
+        self.assertEqual(result["testflight_verification"]["build_id"], "build-501")
+        self.assertEqual(client.requests, [])
+
+    def test_observe_rejects_short_inputs_and_missing_or_wrong_versions(self) -> None:
+        for sha, version in ((PUSH_SHA[:7], "1.3.62"), (PUSH_SHA, ""), (PUSH_SHA, "1.3.63")):
+            with self.subTest(sha=sha, version=version):
+                client = FakeASCClient(existing_workflow=True)
+                client.discovery_calls = 1
+                code, result = xcode_cloud.observe_push(
+                    client, branch="develop", commit_sha=sha, verify_marketing_version=version,
+                    timeout_seconds=30, poll_interval_seconds=0,
+                )
+                self.assertEqual(code, EXIT_ERROR)
+                if version == "1.3.63":
+                    self.assertEqual(result["reason"], "marketing_version_mismatch")
+                    self.assertEqual(result["observed_version"], "1.3.62")
+                self.assertEqual(client.requests, [])
+
+    def test_observe_times_out_without_creating_a_build(self) -> None:
+        client = FakeASCClient(existing_workflow=True)
+        code, result = xcode_cloud.observe_push(
+            client, branch="develop", commit_sha=PUSH_SHA, verify_marketing_version="1.3.62",
+            timeout_seconds=0, poll_interval_seconds=0,
+        )
+        self.assertEqual(code, EXIT_ERROR)
+        self.assertEqual(result["reason"], "matching_push_run_not_found")
+        self.assertEqual(client.requests, [])
+
+    def test_observe_never_adopts_a_different_commit_trigger_branch_or_workflow(self) -> None:
+        for case in ("short", "other", "missing", "pr", "manual", "tag", "branch", "workflow"):
+            with self.subTest(case=case):
+                client = FakeASCClient(existing_workflow=True)
+                client.discovery_calls = 1
+                attrs = client.push_run["attributes"]
+                if case in {"short", "other", "missing"}:
+                    attrs["sourceCommit"] = {
+                        "short": {"commitSha": PUSH_SHA[:7]}, "other": {"commitSha": "c" * 40}, "missing": None
+                    }[case]
+                elif case == "pr":
+                    attrs["isPullRequestBuild"] = True
+                elif case == "manual":
+                    attrs["startReason"] = "MANUAL"
+                elif case == "workflow":
+                    client.workflow_id = "wf-unrelated"
+                else:
+                    client.ref = "refs/tags/develop" if case == "tag" else "refs/heads/main"
+                code, _ = xcode_cloud.observe_push(
+                    client, branch="develop", commit_sha=PUSH_SHA, verify_marketing_version="1.3.62",
+                    timeout_seconds=0, poll_interval_seconds=0,
+                )
+                self.assertEqual(code, EXIT_ERROR)
+                self.assertEqual(client.poll_calls, 0)
+                self.assertEqual(client.requests, [])
+
+    def test_observe_fails_closed_when_delivery_is_unproven(self) -> None:
+        for options in ({"linked": False}, {"has_post_action": False}, {"run_build_in_group": False}):
+            with self.subTest(options=options):
+                client = FakeASCClient(existing_workflow=True, **options)
+                client.discovery_calls = 1
+                code, result = xcode_cloud.observe_push(
+                    client, branch="develop", commit_sha=PUSH_SHA, verify_marketing_version="1.3.62",
+                    timeout_seconds=30, poll_interval_seconds=0,
+                )
+                self.assertNotEqual(code, EXIT_OK)
+                if "run_build_in_group" in options:
+                    self.assertFalse(result["succeeded"])
+                    self.assertEqual(result["testflight_verification"]["status"], "NOT_IN_GROUP")
+                self.assertEqual(client.requests, [])
+
     def test_payload_uses_internal_testing_and_develop_branch(self) -> None:
         payload = build_workflow_payload(
             workflow_name=DEFAULT_WORKFLOW_NAME,

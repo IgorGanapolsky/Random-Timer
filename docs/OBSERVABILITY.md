@@ -1,6 +1,6 @@
 # Observability (Random Timer)
 
-Last updated: 2026-04-15T15:46:44Z.
+Updated December 23, 2026.
 
 This document is the **source of truth** for what is **implemented in code** versus **optional / not built yet**. It replaces earlier wording that overstated Firebase Performance (iOS) and Remote Config.
 
@@ -12,7 +12,7 @@ This document is the **source of truth** for what is **implemented in code** ver
 |------------|-----|---------|--------|
 | **PostHog** (events, identify, funnels) | Yes | Yes | Initializes only when `POSTHOG_API_KEY` is non-empty at build/runtime wiring. |
 | **Session replay** | Yes (SDK config) | Yes (SDK config) | Masking + throttling in code. **Internal** builds / simulators excluded on iOS; Android excludes emulators / debug similarly. **PostHog project** must have session recording enabled if you want replays in the UI. |
-| **Firebase Crashlytics** | Yes | Yes | Release pipelines require real `GoogleService-Info.plist` / `google-services.json` (not committed). iOS debug/test builds can run without a local `GoogleService-Info.plist`; Firebase init is skipped when the plist is not bundled or when CI/test skip flags are set. |
+| **Firebase Crashlytics** | Yes | Yes | Collection requires the app’s Firebase configuration. iOS debug/test builds can run without a local `GoogleService-Info.plist`. Archives without a bundled plist warn and continue with Crashlytics disabled. |
 | **Firebase Performance** | **No** (SPM product not linked) | **Yes** (Gradle plugin + `firebase-perf` dependency) | iOS auto-instrumentation was removed to stabilize CI; can be re-added later with the same CI skip pattern if validated. |
 | **Firebase Remote Config** | **No** | **No** | Not referenced in app sources; use PostHog feature flags until/unless RC is added. |
 | **PostHog feature flags (in-app)** | Yes | Yes | SDK `isFeatureEnabled` / `reloadFeatureFlags` (see `AnalyticsService` on each platform). Flags load at init with `preloadFeatureFlags` on Android; iOS reloads before paywall when needed. |
@@ -50,9 +50,15 @@ Nothing below should be pasted into chat or committed to git. Use Xcode, Gradle 
 
 ### 2. Firebase (Crashlytics + Android Performance)
 
-- [ ] **iOS release / local Firebase validation:** Download **`GoogleService-Info.plist`** from Firebase Console for `com.iganapolsky.randomtimer`, place at `native-ios/RandomTimer/GoogleService-Info.plist` (file is **gitignored**). Debug/test builds can compile without it, but Firebase/Crashlytics will stay disabled until the real plist is present.
+- [ ] **iOS** Use the Firebase app for `com.igorganapolsky.randomtimer`. Store its `GoogleService-Info.plist` locally at `native-ios/RandomTimer/GoogleService-Info.plist` or provide it to the Xcode Cloud workflow as a secret using `GOOGLE_SERVICE_INFO_PLIST_B64` (base64) or `GOOGLE_SERVICE_INFO_PLIST` (raw plist). GitHub Actions and Xcode Cloud have separate secret stores.
 - [ ] **Android:** **`google-services.json`** in `native-android/app/` for real builds (gitignored in normal dev; CI generates a dummy for builds/tests).
 - [ ] Firebase Console: ensure **Crashlytics** is enabled for the app; **Performance Monitoring** enabled for Android (already depends on Gradle setup).
+
+#### Verifying iOS symbols
+
+The **Run Crashlytics** phase checks each configured archive’s Firebase bundle ID, iOS app ID format and app/dSYM UUIDs. It runs the SDK’s `upload-symbols --build-phase` once in the foreground. A mismatch, missing tool, timeout or failed upload process fails the configured archive. Cloud simulator tests skip this phase.
+
+Search the archive log for `Crashlytics build=`. Record the build number and UUIDs. `uploader_exit=0 firebase_receipt=unverified` confirms only that the SDK process exited successfully. Check the matching UUIDs in the Firebase console’s Crashlytics dSYMs tab or verify a symbolicated report from that build before marking delivery confirmed. A missing-plist warning means no upload was attempted.
 
 ### 3. CI / automation (optional but recommended)
 

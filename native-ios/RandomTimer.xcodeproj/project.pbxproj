@@ -665,6 +665,7 @@
 				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
 				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(PROJECT_DIR)/../scripts/ci/crashlytics_symbols.py",
 			);
 			name = "Run Crashlytics";
 			outputFileListPaths = (
@@ -673,7 +674,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ ! -f \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\" ]; then\n  echo \"Skipping Crashlytics run script because GoogleService-Info.plist is not bundled\"\n  exit 0\nfi\nif [ -f \"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\" ]; then\n  \"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\nfi\n";
+			shellScript = "case \"${CI_XCODEBUILD_ACTION:-}\" in\n  \"\"|archive) ;;\n  *) exit 0 ;;\nesac\nif [ ! -f \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\" ]; then\n  echo \"warning: Skipping Crashlytics run script because GoogleService-Info.plist is not bundled\"\n  exit 0\nfi\nif [ \"${CI_XCODEBUILD_ACTION:-}\" = archive ] || [ \"${ACTION:-}\" = install ]; then\n  exec python3 \"${PROJECT_DIR}/../scripts/ci/crashlytics_symbols.py\"\nfi\nrunner=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\nif [ -f \"$runner\" ]; then\n  \"$runner\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
