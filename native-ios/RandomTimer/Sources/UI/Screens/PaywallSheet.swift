@@ -79,7 +79,7 @@ enum PaywallPlanSelection {
     case lifetime
 }
 
-/// Lifetime unlocks the same Pro features as annual for less, so it is the plan we open on.
+/// Lifetime unlocks the same Pro features as annual and never renews, so it is the plan we open on.
 func initialPaywallPlanSelection(defaultToAnnualExperiment: Bool) -> PaywallPlanSelection {
     defaultToAnnualExperiment ? .annual : .lifetime
 }
@@ -500,21 +500,7 @@ struct PaywallSheet: View {
             .font(.footnote)
             .foregroundColor(.textSecondary)
 
-            // Required by App Store Guideline 3.1.2(c)
-            // swiftlint:disable force_unwrapping
-            HStack(spacing: 16) {
-                Link(
-                    "Privacy Policy",
-                    destination: URL(string: "https://igorganapolsky.github.io/Random-Timer/privacy-policy/")!
-                )
-                Link(
-                    "Terms of Use (EULA)",
-                    destination: URL(string: "https://igorganapolsky.github.io/Random-Timer/eula/")!
-                )
-            }
-            // swiftlint:enable force_unwrapping
-            .font(.caption2)
-            .foregroundColor(.textSecondary)
+            LegalLinks()
         }
     }
 
@@ -818,5 +804,26 @@ private struct ProFeatureRow: View {
                 .font(.body)
                 .foregroundColor(.textPrimary)
         }
+    }
+}
+
+/// Required on the Pro screen by App Store Guideline 3.1.2(c). Also in Settings, because Pro owners
+/// never see the Pro screen.
+struct LegalLinks: View {
+    var body: some View {
+        // swiftlint:disable force_unwrapping
+        HStack(spacing: 16) {
+            Link(
+                "Privacy Policy",
+                destination: URL(string: "https://igorganapolsky.github.io/Random-Timer/privacy-policy/")!
+            )
+            Link(
+                "Terms of Use (EULA)",
+                destination: URL(string: "https://igorganapolsky.github.io/Random-Timer/eula/")!
+            )
+        }
+        // swiftlint:enable force_unwrapping
+        .font(.caption2)
+        .foregroundColor(.textSecondary)
     }
 }

@@ -18,7 +18,7 @@ final class StoreKitPurchaseTests: XCTestCase {
         session.disableDialogs = true
         session.clearTransactions()
         // The test store clears the last test's purchases a moment later.
-        for _ in 0..<100 where await hasEntitlement() { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<600 where await hasEntitlement() { try await Task.sleep(for: .milliseconds(100)) }
     }
 
     override func tearDown() async throws {
@@ -31,7 +31,7 @@ final class StoreKitPurchaseTests: XCTestCase {
         let manager = ProManager()
         await manager.fetchProduct()
         XCTAssertEqual(Set(manager.products.map(\.id)), ProManager.productIDs)
-        XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$4.99")
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$59.99")
         XCTAssertEqual(manager.formattedPrice(for: ProManager.monthlyProductID), "$3.99")
         XCTAssertEqual(manager.formattedPrice(for: ProManager.annualProductID), "$29.99")
     }
@@ -128,7 +128,7 @@ final class StoreKitPurchaseTests: XCTestCase {
         try session.disableAutoRenewForTransaction(identifier: bought.identifier)
         try session.expireSubscription(productIdentifier: ProManager.annualProductID)
         // The test store needs a moment to pass the change on to the app.
-        for _ in 0..<100 where await hasEntitlement() { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<600 where await hasEntitlement() { try await Task.sleep(for: .milliseconds(100)) }
         let relaunched = ProManager()
         let result = await relaunched.restorePurchases(timeout: .seconds(20))
         XCTAssertEqual(result, .notFound)
@@ -148,6 +148,15 @@ final class StoreKitPurchaseTests: XCTestCase {
         XCTAssertEqual(result, .success, file: file, line: line)
         XCTAssertEqual(manager.entitlementLevel, level, file: file, line: line)
 
+        // The test store lists a purchase a moment later. A restart is always after that moment, and the
+        // app reads the store once at launch, so a read that is too early would find nothing.
+        var isListed = await hasEntitlement()
+        for _ in 0..<600 where !isListed {
+            try? await Task.sleep(for: .milliseconds(100))
+            isListed = await hasEntitlement()
+        }
+        XCTAssertTrue(isListed, "The store must list the purchase", file: file, line: line)
+
         // A new manager starts locked and reads StoreKit, as the app does when it is opened again.
         let relaunched = ProManager()
         let restored = await waitUntil { relaunched.isPro }
@@ -162,8 +171,10 @@ final class StoreKitPurchaseTests: XCTestCase {
         return false
     }
 
+    /// Returns as soon as the condition holds. A busy build machine can take over 10 seconds to pass on
+    /// a store change, so the limit is a minute.
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<100 {
+        for _ in 0..<600 {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(100))
         }

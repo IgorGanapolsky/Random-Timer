@@ -39,12 +39,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iganapolsky.randomtimer.analytics.PaywallValueFraming
 import com.iganapolsky.randomtimer.billing.ProManager
+import com.iganapolsky.randomtimer.ui.components.LegalLinks
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
 import kotlinx.coroutines.withTimeoutOrNull
@@ -137,7 +137,7 @@ fun PaywallSheet(
     entryPoint: String = "unknown",
     proPrice: String,
     monthlyPrice: String = "$3.99",
-    lifetimePrice: String = "$4.99",
+    lifetimePrice: String = ProManager.FALLBACK_LIFETIME_PRICE,
     defaultToAnnualPlan: Boolean = false,
     valueFramingVariant: String = PaywallValueFraming.CONTROL,
     trialEligibilityByProductId: Map<String, Boolean> = emptyMap(),
@@ -226,7 +226,6 @@ fun PaywallSheet(
             containerColor = TimerColors.BackgroundDark,
             contentColor = TimerColors.TextPrimary,
             bottomBar = {
-                val uriHandler = LocalUriHandler.current
                 Column(
                     modifier =
                         Modifier
@@ -296,29 +295,7 @@ fun PaywallSheet(
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = "Privacy Policy",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.TextSecondary,
-                            modifier =
-                                Modifier.clickable {
-                                    uriHandler.openUri("https://igorganapolsky.github.io/Random-Timer/privacy-policy/")
-                                },
-                        )
-                        Text(
-                            text = "Terms of Use",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.TextSecondary,
-                            modifier =
-                                Modifier.clickable {
-                                    uriHandler.openUri("https://igorganapolsky.github.io/Random-Timer/eula/")
-                                },
-                        )
-                    }
+                    LegalLinks()
                 }
             },
         ) { innerPadding ->
@@ -501,7 +478,7 @@ internal fun planNameForSelection(plan: SubscriptionPlanSelection): String =
         SubscriptionPlanSelection.LIFETIME -> "lifetime"
     }
 
-/** Lifetime unlocks the same Pro features as annual for less, so it is the plan we open on. */
+/** Lifetime unlocks the same Pro features as annual and never renews, so it is the plan we open on. */
 internal fun initialPlanSelection(
     defaultToAnnualPlan: Boolean,
     availableProductIds: Set<String> = emptySet(),

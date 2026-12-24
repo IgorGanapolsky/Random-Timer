@@ -101,6 +101,23 @@ class ProManagerPurchaseFlowTest {
         }
 
     @Test
+    fun `prices fall back to the US store prices when Play sends none`() =
+        runBlocking {
+            every { client.queryProductDetailsAsync(any(), any()) } answers {
+                val empty =
+                    mockk<QueryProductDetailsResult> {
+                        every { productDetailsList } returns emptyList()
+                        every { unfetchedProductList } returns emptyList()
+                    }
+                secondArg<ProductDetailsResponseListener>().onProductDetailsResponse(result(BillingResponseCode.OK), empty)
+            }
+            val manager = launchApp()
+            assertEquals("$59.99", manager.getFormattedPrice(ProManager.BASE_PRODUCT_ID))
+            assertEquals("$29.99", manager.getFormattedPrice(ProManager.ELITE_PRODUCT_ID))
+            assertEquals("$3.99", manager.getFormattedMonthlyPrice())
+        }
+
+    @Test
     fun `buying lifetime unlocks Pro, is acknowledged and survives a restart`() =
         buyAndRestart(ProManager.BASE_PRODUCT_ID, EntitlementLevel.BASE)
 

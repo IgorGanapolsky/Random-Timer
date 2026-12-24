@@ -108,10 +108,19 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertEqual(initialPaywallPlanSelection(defaultToAnnualExperiment: true), .annual)
     }
 
+    @MainActor
+    func testPricesFallBackToTheUSStorePricesBeforeTheStoreAnswers() {
+        let manager = ProManager()
+        XCTAssertTrue(manager.products.isEmpty)
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$59.99")
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.annualProductID), "$29.99")
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.monthlyProductID), "$3.99")
+    }
+
     func testPaywallTermsDescribeTheSelectedPlanOnly() {
         XCTAssertEqual(
-            paywallTerms(for: .lifetime, price: "£4.99", hasFreeTrial: false),
-            "One payment of £4.99. No subscription, nothing renews."
+            paywallTerms(for: .lifetime, price: "£59.99", hasFreeTrial: false),
+            "One payment of £59.99. No subscription, nothing renews."
         )
         XCTAssertEqual(
             paywallTerms(for: .annual, price: "£29.99", hasFreeTrial: false),

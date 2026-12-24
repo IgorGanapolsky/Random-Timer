@@ -1,0 +1,6 @@
+cryptography
+google-api-python-client
+google-auth
+google-auth-httplib2
+pyjwt
+requests

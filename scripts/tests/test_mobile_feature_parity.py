@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 ANDROID_TIMER_CONFIG = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/domain/model/TimerConfig.kt"
 ANDROID_PAYWALL = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/screens/PaywallSheet.kt"
+ANDROID_LEGAL_LINKS = (
+    ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/components/LegalLinks.kt"
+)
 ANDROID_SETUP = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/screens/TimerSetupScreen.kt"
 ANDROID_VIEWMODEL = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/viewmodel/TimerViewModel.kt"
 ANDROID_SOUND_PREVIEW = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/domain/SoundPreviewManager.kt"
@@ -135,7 +138,7 @@ def test_paywall_sticky_chrome_keeps_primary_cta_outside_scroll():
     assert ".verticalScroll(" in android_paywall
     assert android_paywall.index("bottomBar = {") < android_paywall.index("PrimaryButton(")
     assert "ModalBottomSheet(" in android_paywall
-    for label in ("Restore purchase", "Privacy Policy", "Start Monthly", "Start Annual"):
+    for label in ("Restore purchase", "LegalLinks()", "Start Monthly", "Start Annual"):
         assert label in android_paywall
 
     assert "paywallStickyChrome" in ios_paywall
@@ -148,6 +151,18 @@ def test_paywall_sticky_chrome_keeps_primary_cta_outside_scroll():
     assert "PrimaryButton(title: ctaButtonTitle)" in ios_paywall
     for label in ("Restore purchase", "Privacy Policy", "Terms of Use (EULA)", "Start Monthly", "Start Annual"):
         assert label in ios_paywall
+
+
+def test_privacy_and_terms_are_in_settings_for_pro_owners():
+    """Pro owners never see the paywall, so its links must be in Settings too."""
+    android_setup = _read(ANDROID_SETUP)
+    ios_setup = _read(IOS_SETUP)
+    assert "LegalLinks()" in android_setup[android_setup.index('FullHeightSheet(title = "Settings"') :]
+    ios_settings = ios_setup[ios_setup.index("private var settingsSheet") :]
+    assert "LegalLinks()" in ios_settings[: ios_settings.index('.navigationTitle("Settings")')]
+    for source in (_read(ANDROID_LEGAL_LINKS), _read(IOS_PAYWALL)):
+        assert "https://igorganapolsky.github.io/Random-Timer/privacy-policy/" in source
+        assert "https://igorganapolsky.github.io/Random-Timer/eula/" in source
 
 
 def test_voice_callouts_present_on_both_platforms():

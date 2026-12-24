@@ -57,6 +57,26 @@ class StorePublishAutomationContracts(unittest.TestCase):
             with self.subTest(workflow=path.name):
                 self.assertNotIn("AFTER_APPROVAL", path.read_text(encoding="utf-8"))
 
+    def test_production_signoff_cannot_be_waived(self):
+        workflow = (ROOT / ".github/workflows/native-release.yml").read_text(encoding="utf-8")
+        self.assertNotIn("skip_production_signoff", workflow)
+        self.assertNotIn("production-signoff-waive", workflow)
+        jobs = yaml.safe_load(workflow)["jobs"]
+        self.assertNotIn("if", jobs["require-production-signoff"])
+        for name in ("ios-testflight", "android-release"):
+            self.assertIn("require-production-signoff", jobs[name]["needs"])
+            self.assertIn("needs.require-production-signoff.result == 'success'", jobs[name]["if"])
+
+    def test_no_scheduled_workflow_starts_a_store_release(self):
+        release = ("native-release.yml", "play-promote-to-production.yml", "ios-submit-review.yml")
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            source = path.read_text(encoding="utf-8")
+            if "schedule:" not in source:
+                continue
+            for name in release:
+                with self.subTest(workflow=path.name, release=name):
+                    self.assertNotRegex(source, r"workflow run " + name.replace(".", r"\."))
+
     def test_submit_workflow_holds_a_version_that_is_already_in_review(self):
         workflow = (ROOT / ".github/workflows/ios-submit-review.yml").read_text(
             encoding="utf-8"

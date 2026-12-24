@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -241,3 +243,8 @@ def test_native_release_post_tag_bump_opens_pr_not_direct_push_to_develop() -> N
     assert "git push origin develop" not in bump_block
     assert "gh pr create" in bump_block
     assert "pull-requests: write" in bump_block
+
+
+def test_every_workflow_is_valid_yaml_with_jobs() -> None:
+    for path in sorted((REPO_ROOT / ".github/workflows").glob("*.yml")):
+        assert yaml.safe_load(path.read_text(encoding="utf-8")).get("jobs"), path.name

@@ -265,7 +265,7 @@ def test_native_release_workflow_disables_hidden_play_fallback_and_verifies_requ
     assert 'PLAY_FALLBACK_TRACK: ""' in source
     assert "internal-proof-or-waive:" in source
     assert "require-production-signoff:" in source
-    assert "production-signoff-waive:" in source
+    assert "production-signoff-waive:" not in source
     assert "environment: production-signoff" in source
     assert "internal_signoff_gate.py" in source
     assert "(inputs.platform == 'both' && needs.ios-testflight.result == 'success' && needs.android-release.result == 'success')" in source
@@ -315,13 +315,13 @@ def test_native_release_workflow_blocks_production_without_internal_signoff_proo
 
     assert "internal-proof-or-waive:" in source
     assert "skip_internal_signoff:" in source
-    assert "skip_production_signoff:" in source
+    assert "skip_production_signoff:" not in source
     assert "Internal artifact proof cannot be waived for production release." in source
     assert "Every release must have current internal-signoff/testflight and/or internal-signoff/firebase statuses" in source
     assert 'gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/status"' in source
     assert "python3 scripts/internal_signoff_gate.py" in source
     assert "require-production-signoff:" in source
-    assert "production-signoff-waive:" in source
+    assert "production-signoff-waive:" not in source
     assert "Await fresh CEO production release approval" in source
     assert "internal-proof-or-waive" in source.split("ios-testflight:", 1)[1].split("android-release:", 1)[0]
     assert "require-production-signoff" in source.split("ios-testflight:", 1)[1].split("android-release:", 1)[0]
