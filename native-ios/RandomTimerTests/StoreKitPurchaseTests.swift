@@ -17,6 +17,8 @@ final class StoreKitPurchaseTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+        // The test store clears the last test's purchases a moment later.
+        for _ in 0..<100 where await hasEntitlement() { try await Task.sleep(for: .milliseconds(100)) }
     }
 
     override func tearDown() async throws {
@@ -32,6 +34,15 @@ final class StoreKitPurchaseTests: XCTestCase {
         XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$4.99")
         XCTAssertEqual(manager.formattedPrice(for: ProManager.monthlyProductID), "$3.99")
         XCTAssertEqual(manager.formattedPrice(for: ProManager.annualProductID), "$29.99")
+    }
+
+    func testAPlanWithoutAFreeTrialIsNotSoldAsOne() async throws {
+        let products = try await Product.products(for: [ProManager.annualProductID, ProManager.monthlyProductID])
+        XCTAssertEqual(products.count, 2)
+        for product in products {
+            let offersFreeWeek = await product.subscription?.offersFreeWeek
+            XCTAssertEqual(offersFreeWeek, false, product.id)
+        }
     }
 
     func testBuyingLifetimeUnlocksProAndSurvivesRestart() async {

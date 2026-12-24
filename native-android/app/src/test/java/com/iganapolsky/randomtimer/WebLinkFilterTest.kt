@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 
 /** Which website links Android may open in the app instead of a browser. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], application = android.app.Application::class)
+@Config(application = android.app.Application::class)
 class WebLinkFilterTest {
     private fun appOpens(path: String): Boolean {
         val context = ApplicationProvider.getApplicationContext<Context>()

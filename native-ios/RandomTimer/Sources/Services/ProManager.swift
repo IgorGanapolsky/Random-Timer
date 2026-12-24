@@ -126,7 +126,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
     private func doPurchase(_ product: Product) async -> ProPurchaseResult {
         // Capture StoreKit's user-specific trial eligibility before purchase.
-        let isEligibleForTrial = await product.subscription?.isEligibleForIntroOffer ?? false
+        let isEligibleForTrial = await product.subscription?.offersFreeWeek ?? false
         do {
             let result = try await product.purchase()
             switch result {
@@ -381,6 +381,20 @@ final class PurchaseRestoreLookup {
 
     private func clear(_ id: Int) {
         if id == activeID { active = nil }
+    }
+}
+
+extension Product.SubscriptionInfo {
+    /// True when the store gives this buyer the first week free.
+    /// StoreKit can call a buyer eligible for a plan that has no offer, so the offer itself is checked first.
+    var offersFreeWeek: Bool {
+        get async {
+            guard let offer = introductoryOffer, offer.paymentMode == .freeTrial else { return false }
+            let isOneWeek = (offer.period.unit == .day && offer.period.value == 7)
+                || (offer.period.unit == .week && offer.period.value == 1)
+            guard isOneWeek else { return false }
+            return await isEligibleForIntroOffer
+        }
     }
 }
 

@@ -675,7 +675,7 @@ struct PaywallSheet: View {
             guard let product = proManager.products.first(where: { $0.id == productID }),
                   let subscription = product.subscription
             else { continue }
-            if await subscription.isEligibleForIntroOffer {
+            if await subscription.offersFreeWeek {
                 eligibleProductIDs.insert(productID)
             }
         }

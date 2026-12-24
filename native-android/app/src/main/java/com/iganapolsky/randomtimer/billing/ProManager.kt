@@ -743,7 +743,7 @@ class ProManager
                     MONTHLY_PRODUCT_ID -> "P1M"
                     else -> return false
                 }
-            return selectSubscriptionOfferByPeriod(details.toSubscriptionOffers(), billingPeriod)?.hasFreeTrial == true
+            return selectSubscriptionOfferByPeriod(details.toSubscriptionOffers(), billingPeriod)?.hasFreeWeek == true
         }
 
         suspend fun hasFreeTrialOffer(): Boolean = hasFreeTrialOffer(ELITE_PRODUCT_ID)
@@ -1164,6 +1164,10 @@ internal data class SubscriptionOffer(
     /** True when the offer contains at least one zero-price (free trial) phase. */
     val hasFreeTrial: Boolean
         get() = pricingPhases.any { it.isFree }
+
+    /** True when the free part is one week, the only length the Pro screen names. */
+    val hasFreeWeek: Boolean
+        get() = pricingPhases.any { it.isFree && it.billingPeriod in setOf("P1W", "P7D") }
 }
 
 /** Maps paywall logical SKU to Play Billing product id (Play hosts monthly on elite_tactical_monthly). */
