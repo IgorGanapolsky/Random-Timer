@@ -97,7 +97,8 @@ final class StoreKitPurchaseTests: XCTestCase {
         _ = await manager.purchase(productID: ProManager.annualProductID)
         XCTAssertTrue(manager.isElite)
 
-        session.disableAutoRenewForTransaction(identifier: try XCTUnwrap(session.allTransactions().first).identifier)
+        let bought = try XCTUnwrap(session.allTransactions().first)
+        try session.disableAutoRenewForTransaction(identifier: bought.identifier)
         try session.expireSubscription(productIdentifier: ProManager.annualProductID)
         let relaunched = ProManager()
         let result = await relaunched.restorePurchases(timeout: .seconds(20))
@@ -109,7 +110,7 @@ final class StoreKitPurchaseTests: XCTestCase {
 
     private func assertPurchaseUnlocksAndSurvivesRestart(
         _ productID: String,
-        level: EntitlementLevel,
+        level: RandomTimer.EntitlementLevel,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async {
