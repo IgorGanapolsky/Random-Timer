@@ -209,7 +209,7 @@ class AscSetReleaseTypeTests(unittest.TestCase):
 class SubmitHoldsForManualReleaseTests(unittest.TestCase):
     """Submitting must leave the version waiting for a person after approval."""
 
-    def _run_main(self, *, state, apply, argv=()):
+    def _run_main(self, *, state, apply, argv=("--build-number", "512"), attached="build1"):
         calls = []
 
         def record(name, result=None):
@@ -222,6 +222,10 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
         def record_apply(client, *, version_id, release_type):
             calls.append(f"release_type:{version_id}:{release_type}")
             return apply()
+
+        def record_build(client, app_id, version, build_number=None):
+            calls.append(f"build:{build_number}")
+            return "build1"
 
         loc = {"id": "loc1", "attributes": {"supportUrl": "https://example.com"}}
         stubs = {
@@ -237,7 +241,8 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
             "get_version_localization": record("loc", loc),
             "screenshot_counts": record("counts", {}),
             "verify_screenshots": record("verify_screenshots"),
-            "select_valid_build_id": record("build", "build1"),
+            "select_valid_build_id": record_build,
+            "attached_build_id": record("attached", attached),
             "attach_build": record("attach"),
             "submit_for_review": record("submit"),
             "apply_release_type": record_apply,
@@ -281,14 +286,91 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
                 self.assertNotIn("submit", calls)
 
     def test_dry_run_changes_nothing(self):
+        for state in ("PREPARE_FOR_SUBMISSION", "WAITING_FOR_REVIEW", "IN_REVIEW"):
+            with self.subTest(state=state):
+                code, calls = self._run_main(
+                    state=state,
+                    apply=lambda: {"changed": True},
+                    argv=("--dry-run",),
+                )
+                self.assertEqual(code, 0)
+                self.assertNotIn("release_type:ver1:MANUAL", calls)
+                self.assertNotIn("submit", calls)
+
+    def test_does_not_submit_without_the_tested_build_number(self):
         code, calls = self._run_main(
-            state="PREPARE_FOR_SUBMISSION",
-            apply=lambda: {"changed": True},
-            argv=("--dry-run",),
+            state="PREPARE_FOR_SUBMISSION", apply=lambda: {"changed": True}, argv=()
+        )
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("attach", calls)
+        self.assertNotIn("submit", calls)
+
+    def test_submits_the_named_build(self):
+        code, calls = self._run_main(
+            state="PREPARE_FOR_SUBMISSION", apply=lambda: {"changed": True}
         )
         self.assertEqual(code, 0)
-        self.assertNotIn("release_type:ver1:MANUAL", calls)
-        self.assertNotIn("submit", calls)
+        self.assertIn("build:512", calls)
+        self.assertLess(calls.index("attach"), calls.index("submit"))
+
+    def test_recreating_a_submission_refuses_another_attached_build(self):
+        argv = ("--build-number", "512", "--attach-subscriptions")
+        for attached, submitted in (("build1", True), ("other", False)):
+            with self.subTest(attached=attached):
+                code, calls = self._run_main(
+                    state="WAITING_FOR_REVIEW",
+                    apply=lambda: {"changed": True},
+                    argv=argv,
+                    attached=attached,
+                )
+                self.assertEqual(code == 0, submitted)
+                self.assertEqual("submit" in calls, submitted)
+
+
+class TestedBuildSelectionTests(unittest.TestCase):
+    """The mandate covers one exact build, so a newer upload must not replace it."""
+
+    def _select(self, build_number, *, state="VALID"):
+        def build(number, processing):
+            return {
+                "id": f"id-{number}",
+                "attributes": {"version": number, "processingState": processing},
+                "relationships": {
+                    "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "p"}}
+                },
+            }
+
+        client = Mock()
+        client.request.return_value = {
+            "data": [build("513", "VALID"), build("512", state)],
+            "included": [
+                {"type": "preReleaseVersions", "id": "p", "attributes": {"version": "1.3.64"}}
+            ],
+        }
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            return submit_mod.select_valid_build_id(
+                client, "app1", "1.3.64", build_number=build_number
+            )
+
+    def test_picks_the_named_build_over_a_newer_one(self):
+        self.assertEqual(self._select("512"), "id-512")
+
+    def test_stops_when_the_named_build_is_missing_or_not_valid(self):
+        with self.assertRaises(SystemExit):
+            self._select("400")
+        with self.assertRaises(SystemExit):
+            self._select("512", state="INVALID")
+
+    def test_release_workflows_name_the_build(self):
+        for name, key in (
+            ("ios-submit-review.yml", "build_number"),
+            ("native-release.yml", "ios_build_number"),
+        ):
+            with self.subTest(workflow=name):
+                source = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+                self.assertIn(f"IOS_BUILD_NUMBER: ${{{{ inputs.{key} }}}}", source)
+                self.assertIn("build_number=build_number", source)
+                self.assertIn('--build-number "$IOS_BUILD_NUMBER"', source)
 
 
 if __name__ == "__main__":

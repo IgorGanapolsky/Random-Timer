@@ -40,6 +40,11 @@ on:
           - 'true'
         required: false
         default: 'false'
+      ios_build_number:
+        description: 'iOS only: build number that passed the full test. Required when submit_review is true.'
+        type: string
+        required: false
+        default: ''
       confirm_ios_only_release:
         description: 'Set true only if you intentionally skip Android on a release/v* branch (platform=ios)'
         type: choice
@@ -893,6 +898,7 @@ jobs:
           APP_ID: ${{ steps.asc_version.outputs.app_id }}
           APP_STORE_VERSION_ID: ${{ steps.asc_version.outputs.selected_version_id }}
           IOS_VERSION: ${{ steps.asc_version.outputs.selected_version }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         run: |
           if [ -z "$APP_ID" ]; then
             echo "❌ Missing App Store Connect app id from asc_resolve_version.py"
@@ -911,7 +917,10 @@ jobs:
           app_id = os.environ["APP_ID"]
           version_id = os.environ["APP_STORE_VERSION_ID"]
           marketing_version = os.environ["IOS_VERSION"]
-          build_id = select_valid_build_id(client, app_id, marketing_version)
+          build_number = os.environ["IOS_BUILD_NUMBER"].strip()
+          if not build_number:
+              raise SystemExit("❌ Name the tested build number; the newest upload may not be the tested one.")
+          build_id = select_valid_build_id(client, app_id, marketing_version, build_number=build_number)
           attach_build(client, version_id, build_id)
           print(f"Attached VALID build {build_id} to App Store version {version_id}")
           PY
@@ -955,9 +964,11 @@ jobs:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_PRIVATE_KEY: /tmp/appstore_key.p8
           IOS_VERSION: ${{ steps.asc_version.outputs.selected_version }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         run: |
           python scripts/asc/asc_submit_for_review.py \
             --version "$IOS_VERSION" \
+            --build-number "$IOS_BUILD_NUMBER" \
             --locale en-US \
             --wait
 

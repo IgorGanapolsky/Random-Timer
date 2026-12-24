@@ -22,16 +22,17 @@ deliberate step.
 |-------|------------|-----|
 | Build and upload to testers | Yes | `native-release.yml`, TestFlight workflows |
 | Mandate test and report | Agent work | Every item in the mandate, on the exact build |
-| Submit for review | After the test passes and Igor says yes | `ios-submit-review.yml` |
+| Submit for review | After the test passes and Igor says yes | `ios-submit-review.yml` with `build_number` = the tested build |
 | App Review | No | Apple |
 | Approved version goes public (iPhone) | No, `releaseType: MANUAL` | `ios-release-approved-version.yml` |
-| Google Play production | After the test passes and Igor says yes | `native-release.yml`, with both sign-offs |
+| Google Play production | After the test passes and Igor says yes | `native-release.yml`, with both sign-offs. Open gap: it builds a new bundle after the sign-off, which is not the file that was tested. Close it before the next Android release |
 | Store state reports | Yes, read-only | `store-release-watcher.yml` |
 | Rejection | Mostly | Skill `store-rejection-auto-heal` |
 
 ## Required repo state
 
-1. `asc_submit_for_review.py` sets `MANUAL` before it submits and stops if it can't.
+1. `asc_submit_for_review.py` sets `MANUAL` before it submits and stops if it can't. It only
+   submits the build named with `--build-number`.
 2. `store-release-watcher.yml` prefers versions in review over the develop version, and
    never changes a release type or releases a version.
 3. `ios-release-approved-version.yml` is the only workflow that releases an approved

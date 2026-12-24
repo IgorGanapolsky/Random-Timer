@@ -7,6 +7,10 @@ on:
         description: "iOS marketing version to submit (defaults to Info.plist CFBundleShortVersionString)"
         required: false
         type: string
+      build_number:
+        description: "Build number (CFBundleVersion) that passed the full test, e.g. 512"
+        required: true
+        type: string
       locale:
         description: "App Store locale to validate/submit"
         required: true
@@ -38,6 +42,7 @@ jobs:
     environment: production
     env:
       PYTHONPATH: ${{ github.workspace }}
+      IOS_BUILD_NUMBER: ${{ inputs.build_number }}
     steps:
       - uses: actions/checkout@v7
 
@@ -211,7 +216,10 @@ jobs:
           app_id = os.environ["APP_ID"]
           version_id = os.environ["APP_STORE_VERSION_ID"]
           marketing_version = os.environ["IOS_VERSION"]
-          build_id = select_valid_build_id(client, app_id, marketing_version)
+          build_number = os.environ["IOS_BUILD_NUMBER"].strip()
+          if not build_number:
+              raise SystemExit("❌ Name the tested build number; the newest upload may not be the tested one.")
+          build_id = select_valid_build_id(client, app_id, marketing_version, build_number=build_number)
           attach_build(client, version_id, build_id)
           print(f"Attached VALID build {build_id} to App Store version {version_id}")
           PY
@@ -290,7 +298,7 @@ jobs:
               exit 0
             fi
           fi
-          SUBMIT_ARGS=(--version "$IOS_VERSION" --locale "$LOCALE")
+          SUBMIT_ARGS=(--version "$IOS_VERSION" --build-number "$IOS_BUILD_NUMBER" --locale "$LOCALE")
           if [[ "$WAIT_FOR_STATE" == "true" ]]; then
             SUBMIT_ARGS+=(--wait)
           fi

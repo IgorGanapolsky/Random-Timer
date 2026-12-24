@@ -35,7 +35,7 @@ Hold a version that is already waiting for or in review (the command fails if Ap
 Connect refuses the change):
 
 ```bash
-python3 scripts/asc/asc_set_release_type.py --version <X.Y.Z> --release-type MANUAL --json
+python3 -m scripts.asc.asc_set_release_type --version <X.Y.Z> --release-type MANUAL --json
 ```
 
 If it is refused, say so at once: the version can go live by itself on approval.
