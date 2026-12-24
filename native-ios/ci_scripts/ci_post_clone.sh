@@ -54,12 +54,8 @@ elif [[ -n "${GOOGLE_SERVICE_INFO_PLIST:-}" ]]; then
   echo "[xcode-cloud] Hydrated GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST"
 fi
 
-if [[ -n "${GCP_XCODE_CLOUD_SA_JSON_B64:-}" || -n "${GCP_XCODE_CLOUD_SA_JSON:-}" ]]; then
-  if [[ ! -f "${GOOGLE_PLIST}" || -z "${POSTHOG_API_KEY:-}" ]]; then
-    python3 "${SCRIPT_DIR}/hydrate_gcp_secrets.py" \
-      --plist "${GOOGLE_PLIST}" \
-      --pbxproj "${PBXPROJ}"
-  fi
+if [[ ( -n "${GCP_XCODE_CLOUD_SA_JSON_B64:-}" || -n "${GCP_XCODE_CLOUD_SA_JSON:-}" ) && ( ! -f "${GOOGLE_PLIST}" || -z "${POSTHOG_API_KEY:-}" ) ]]; then
+  python3 "${SCRIPT_DIR}/hydrate_gcp_secrets.py"
 fi
 
 if [[ ! -f "${GOOGLE_PLIST}" ]]; then

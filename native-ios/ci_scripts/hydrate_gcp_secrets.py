@@ -7,7 +7,6 @@ external package installs inside Apple Xcode Cloud post-clone hooks.
 
 from __future__ import annotations
 
-import argparse
 import base64
 import json
 import os
@@ -43,7 +42,7 @@ def load_service_account_from_env(env: dict[str, str] | None = None) -> dict[str
     if raw_b64:
         try:
             decoded = base64.b64decode(re.sub(r"\s+", "", raw_b64), validate=True).decode("utf-8")
-        except (ValueError, UnicodeDecodeError):
+        except ValueError:
             raise SystemExit("[xcode-cloud] ERROR: GCP_XCODE_CLOUD_SA_JSON_B64 is not valid base64 UTF-8") from None
     elif raw_json:
         decoded = raw_json
@@ -119,7 +118,7 @@ def mint_access_token(sa: dict[str, Any], *, timeout: int = 30) -> str:
             payload = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise SystemExit(f"[xcode-cloud] ERROR: GCP OAuth token exchange failed (HTTP {exc.code})") from None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+    except (urllib.error.URLError, TimeoutError, ValueError):
         raise SystemExit("[xcode-cloud] ERROR: GCP OAuth token exchange failed (network or decode error)") from None
 
     token = payload.get("access_token")
@@ -146,7 +145,7 @@ def access_secret_latest(token: str, project_id: str, secret_id: str, *, timeout
         raise SystemExit(
             f"[xcode-cloud] ERROR: GCP Secret Manager access failed for '{secret_id}' (HTTP {exc.code})"
         ) from None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+    except (urllib.error.URLError, TimeoutError, ValueError):
         raise SystemExit(
             f"[xcode-cloud] ERROR: GCP Secret Manager access failed for '{secret_id}' (network or decode error)"
         ) from None
@@ -163,7 +162,7 @@ def access_secret_latest(token: str, project_id: str, secret_id: str, *, timeout
 def write_validated_google_plist(plist_path: Path, raw_bytes: bytes, *, expected_bundle_id: str) -> None:
     try:
         parsed = plistlib.loads(raw_bytes)
-    except (ValueError, plistlib.InvalidFileException, ExpatError):
+    except (ValueError, ExpatError):
         raise SystemExit("[xcode-cloud] ERROR: Fetched GoogleService-Info.plist is not a valid plist") from None
 
     if not isinstance(parsed, dict):
@@ -172,7 +171,7 @@ def write_validated_google_plist(plist_path: Path, raw_bytes: bytes, *, expected
         raise SystemExit(
             f"[xcode-cloud] ERROR: Fetched GoogleService-Info.plist BUNDLE_ID does not match '{expected_bundle_id}'"
         )
-    if not re.fullmatch(r"1:[0-9]+:ios:[a-fA-F0-9]+", str(parsed.get("GOOGLE_APP_ID", ""))):
+    if not re.fullmatch(r"1:\d+:ios:[a-fA-F0-9]+", str(parsed.get("GOOGLE_APP_ID", ""))):
         raise SystemExit("[xcode-cloud] ERROR: Fetched GoogleService-Info.plist missing valid iOS GOOGLE_APP_ID")
 
     plist_path.parent.mkdir(parents=True, exist_ok=True)
@@ -256,34 +255,19 @@ def hydrate(
     return result
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Hydrate Xcode Cloud iOS secrets from GCP Secret Manager")
-    parser.add_argument("--plist", required=True, type=Path, help="Destination path for GoogleService-Info.plist")
-    parser.add_argument("--pbxproj", required=True, type=Path, help="Path to RandomTimer.xcodeproj/project.pbxproj")
-    parser.add_argument("--project", default=None, help="Override GCP project ID")
-    parser.add_argument(
-        "--plist-secret",
-        default=os.environ.get("GCP_GOOGLE_PLIST_SECRET", DEFAULT_PLIST_SECRET),
-        help="GCP Secret Manager name for GoogleService-Info.plist",
-    )
-    parser.add_argument(
-        "--posthog-secret",
-        default=os.environ.get("GCP_POSTHOG_SECRET", DEFAULT_POSTHOG_SECRET),
-        help="GCP Secret Manager name for POSTHOG_API_KEY",
-    )
-    parser.add_argument(
-        "--expected-bundle-id",
-        default=DEFAULT_EXPECTED_BUNDLE_ID,
-        help="Expected Firebase BUNDLE_ID inside GoogleService-Info.plist",
-    )
-    args = parser.parse_args(argv)
+def main() -> int:
+    # Always resolve fixed project paths relative to this script inside native-ios/ci_scripts/
+    # rather than accepting arbitrary filesystem paths from CLI arguments.
+    ios_dir = Path(__file__).resolve().parents[1]
+    plist_path = ios_dir / "RandomTimer" / "GoogleService-Info.plist"
+    pbxproj_path = ios_dir / "RandomTimer.xcodeproj" / "project.pbxproj"
+
     hydrate(
-        plist_path=args.plist,
-        pbxproj_path=args.pbxproj,
-        project_id=args.project,
-        plist_secret=args.plist_secret,
-        posthog_secret=args.posthog_secret,
-        expected_bundle_id=args.expected_bundle_id,
+        plist_path=plist_path,
+        pbxproj_path=pbxproj_path,
+        plist_secret=os.environ.get("GCP_GOOGLE_PLIST_SECRET", DEFAULT_PLIST_SECRET),
+        posthog_secret=os.environ.get("GCP_POSTHOG_SECRET", DEFAULT_POSTHOG_SECRET),
+        expected_bundle_id=DEFAULT_EXPECTED_BUNDLE_ID,
     )
     return 0
 

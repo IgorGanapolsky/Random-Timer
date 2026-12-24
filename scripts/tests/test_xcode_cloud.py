@@ -545,7 +545,10 @@ class CiScriptsTests(unittest.TestCase):
             "hydrate_gcp_secrets",
             REPO_ROOT / "native-ios" / "ci_scripts" / "hydrate_gcp_secrets.py",
         )
-        assert spec and spec.loader
+        self.assertIsNotNone(spec)
+        assert spec is not None
+        self.assertIsNotNone(spec.loader)
+        assert spec.loader is not None
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
 
