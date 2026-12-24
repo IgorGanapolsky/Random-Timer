@@ -143,7 +143,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             agents_md = (root / "site" / "agents.md").read_text(encoding="utf-8")
             self.assertIn("Audience:", agents_md)
 
-    def test_build_site_renders_privacy_policy_page_and_legacy_alias(self):
+    def test_build_site_renders_privacy_policy_page_and_redirects_old_address(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             output_root = repo / "marketing"
@@ -164,9 +164,10 @@ class GrowthContentPipelineTests(unittest.TestCase):
 
             self.assertIn("Privacy Policy", canonical_page)
             self.assertIn("We do not sell your data.", canonical_page)
-            self.assertEqual(canonical_page, legacy_page)
             self.assertIn("https://example.com/app/privacy-policy/", sitemap)
-            self.assertIn("https://example.com/app/PRIVACY_POLICY/", sitemap)
+            self.assertNotIn("PRIVACY_POLICY", sitemap)
+            self.assertIn("url=../privacy-policy/", legacy_page)
+            self.assertNotIn("<h1>", legacy_page)
             self.assertIn("https://example.com/app/privacy-policy/", llms)
 
     def test_build_site_writes_social_meta_structured_data_and_robots(self):

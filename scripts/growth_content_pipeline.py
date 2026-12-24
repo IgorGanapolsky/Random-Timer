@@ -53,7 +53,6 @@ DEFAULT_SITE_DESCRIPTION = (
 LEGACY_MARKETING_SITE_SEGMENT = "/marketing/site"
 AB_PILOT_WINDOW_DAYS = 14
 CANONICAL_PRIVACY_POLICY_SEGMENT = "/privacy-policy/"
-LEGACY_PRIVACY_POLICY_SEGMENT = "/PRIVACY_POLICY/"
 
 
 @dataclass
@@ -740,7 +739,7 @@ def build_privacy_policy_page(
     public_base_url: str,
     analytics_block: str,
 ) -> str:
-    """Build privacy policy HTML from PRIVACY_POLICY.md; create canonical and legacy paths. Returns URL or empty string."""
+    """Build privacy policy HTML from PRIVACY_POLICY.md; redirect the legacy path to it. Returns URL or empty string."""
     for candidate in (output_root.parent / "PRIVACY_POLICY.md", output_root / "PRIVACY_POLICY.md"):
         if candidate.is_file():
             break
@@ -776,7 +775,23 @@ def build_privacy_policy_page(
     ).strip()
 
     (canonical_dir / "index.html").write_text(page_html + "\n", encoding="utf-8")
-    (legacy_dir / "index.html").write_text(page_html + "\n", encoding="utf-8")
+    redirect_html = textwrap.dedent(
+        f"""
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <title>Privacy Policy | Random Tactical Timer</title>
+          <link rel="canonical" href="{html.escape(public_base_url)}{CANONICAL_PRIVACY_POLICY_SEGMENT}" />
+          <meta http-equiv="refresh" content="0; url=../privacy-policy/" />
+        </head>
+        <body>
+          <p>The privacy policy is at <a href="../privacy-policy/">Random Tactical Timer privacy policy</a>.</p>
+        </body>
+        </html>
+        """
+    ).strip()
+    (legacy_dir / "index.html").write_text(redirect_html + "\n", encoding="utf-8")
     return f"{public_base_url.rstrip('/')}{CANONICAL_PRIVACY_POLICY_SEGMENT}"
 
 
@@ -1009,7 +1024,6 @@ def build_site(output_root: Path) -> Dict[str, Any]:
     sitemap.append(f"  <url><loc>{base_url}/index.html</loc></url>")
     if privacy_policy_url:
         sitemap.append(f"  <url><loc>{privacy_policy_url}</loc></url>")
-        sitemap.append(f"  <url><loc>{base_url}{LEGACY_PRIVACY_POLICY_SEGMENT}</loc></url>")
     for post in posts_data:
         sitemap.append(f"  <url><loc>{base_url}/{post['url']}</loc></url>")
         sitemap.append(f"  <url><loc>{base_url}/{post['markdown_url']}</loc></url>")
