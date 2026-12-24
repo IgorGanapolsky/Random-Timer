@@ -15,6 +15,7 @@ import com.android.billingclient.api.PurchasesResponseListener
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsResult
 import com.android.billingclient.api.QueryPurchasesParams
+import com.iganapolsky.randomtimer.BuildConfig
 import com.iganapolsky.randomtimer.analytics.AnalyticsService
 import com.iganapolsky.randomtimer.domain.model.EntitlementLevel
 import com.iganapolsky.randomtimer.service.ProAudioPackStore
@@ -175,6 +176,15 @@ class ProManagerPurchaseFlowTest {
         ownedInApp = listOf(purchase(ProManager.BASE_PRODUCT_ID, acknowledged = true))
         updates.onPurchasesUpdated(result(BillingResponseCode.ITEM_ALREADY_OWNED), null)
         assertEquals(EntitlementLevel.BASE, manager.entitlementLevel.value)
+    }
+
+    @Test
+    fun `the hidden holds unlock Pro in debug builds only`() {
+        val manager = launchApp()
+        manager.forcePro()
+        assertEquals(BuildConfig.DEBUG, manager.entitlementLevel.value.isPro)
+        assertEquals(BuildConfig.DEBUG, manager.unlockProForDebug("test"))
+        assertEquals(BuildConfig.DEBUG, manager.entitlementLevel.value.isPro)
     }
 
     @Test

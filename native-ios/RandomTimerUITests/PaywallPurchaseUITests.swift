@@ -49,6 +49,21 @@ final class PaywallPurchaseUITests: XCTestCase {
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 5), "Holding the lock must not give Pro away")
     }
 
+    /// The hidden 8-second hold is for developers. A store build must not have it.
+    func testHiddenHoldUnlocksProInDebugBuildsOnly() {
+        let app = launch()
+        openPaywall(app)
+        let headline = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'React Faster'")).firstMatch
+        XCTAssertTrue(headline.waitForExistence(timeout: 5))
+        headline.press(forDuration: 9)
+#if DEBUG
+        XCTAssertTrue(proLock(app).waitForNonExistence(timeout: 5))
+#else
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 5), "A store build must not give Pro away")
+#endif
+    }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launch()

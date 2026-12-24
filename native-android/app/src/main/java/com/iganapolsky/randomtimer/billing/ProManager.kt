@@ -15,6 +15,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.iganapolsky.randomtimer.BuildConfig
 import com.iganapolsky.randomtimer.analytics.AndroidInstallChannel
 import com.iganapolsky.randomtimer.analytics.AnalyticsEvents
 import com.iganapolsky.randomtimer.analytics.AnalyticsProperties
@@ -59,9 +60,8 @@ class ProManager
              *  subscription product with billing period P1M under the same base plan as ELITE. */
             const val MONTHLY_PRODUCT_ID = "elite_tactical_monthly"
 
-            internal fun canUseDebugUnlock(
-                @Suppress("UNUSED_PARAMETER") isDebugBuild: Boolean = true,
-            ): Boolean = true
+            /** Store builds must never give Pro away. */
+            internal fun canUseDebugUnlock(isDebugBuild: Boolean = BuildConfig.DEBUG): Boolean = isDebugBuild
 
             /** When a debug unlock/force cycle is active, auto-restore must not overwrite it. */
             internal fun shouldApplyAutoRestoreEntitlement(debugOverrideActive: Boolean): Boolean =
@@ -1094,6 +1094,7 @@ class ProManager
         private fun restoreResultValue(success: Boolean): String = if (success) "restored" else "failed"
 
         fun forcePro() {
+            if (!canUseDebugUnlock()) return
             // Cycle: NONE → BASE → ELITE → NONE
             val next =
                 when (_entitlementLevel.value) {
