@@ -8,8 +8,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [[kv_namespaces]]
 binding = "REFUND_EVENTS"
-# After running `npx wrangler kv:namespace create REFUND_EVENTS`, paste the resulting id here:
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "8e4533adbd684b32b9880702a9b65d85"
 # For local dev, use a preview namespace id (optional):
 # preview_id = "REPLACE_WITH_KV_PREVIEW_NAMESPACE_ID"
 
