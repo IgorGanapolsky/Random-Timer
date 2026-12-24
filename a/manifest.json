@@ -1,0 +1,17 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "B7280DEA-8D5A-496C-B84F-F991F229C2BA",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "C45A3DD3-0937-4096-9965-17F5963BC8A1.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home_0_08D663BF-CF36-466B-BEF8-5EF99E773732.png",
+        "timestamp" : 1798155310.581
+      }
+    ],
+    "testIdentifier" : "StoreHome/testHome()",
+    "testIdentifierURL" : "test://com.apple.xcode/RandomTimer/RandomTimerUITests/StoreHome/testHome"
+  }
+]
