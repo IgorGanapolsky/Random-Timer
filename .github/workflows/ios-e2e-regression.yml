@@ -16,4 +16,15 @@ jobs:
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-        run: python scripts/asc/asc_preview_sync.py
+        run: |
+          python - <<'P'
+          import json
+          from scripts.asc.asc_client import AscClient
+          c=AscClient.from_env(); d=c.get('/appAssetLibraryRefData')
+          a=d['data'][0]['attributes']; print({k:len(v) for k,v in a.items()})
+          S='a7adff12-330a-5fa5-97d4-c5c7953edb0c'
+          print([v for v in a['videoSpecs'] if v['specId']==S or v.get('dimensions',{}).get('minWidth')==886])
+          for t in a['placementTypes']:
+              if 'PREVIEW' in json.dumps(t)[:200]: print(json.dumps(t)[:1800])
+          print([json.dumps(g) for g in a['placementProfileGroups'] if 'IPHONE' in json.dumps(g)][:14])
+          P
