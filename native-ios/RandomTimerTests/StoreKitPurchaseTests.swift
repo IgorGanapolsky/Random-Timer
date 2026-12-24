@@ -57,6 +57,20 @@ final class StoreKitPurchaseTests: XCTestCase {
         await assertPurchaseUnlocksAndSurvivesRestart(ProManager.monthlyProductID, level: .elite)
     }
 
+    func testASlowReadFromBeforeThePurchaseDoesNotLockPro() async {
+        let store = SlowStore()
+        let manager = ProManager(readStoreLevel: {
+            while store.isSlow { try? await Task.sleep(for: .milliseconds(20)) }
+            return .none
+        })
+        let result = await manager.purchase(productID: ProManager.baseProductID)
+        XCTAssertEqual(result, .success)
+
+        store.isSlow = false
+        try? await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(manager.isPro, "The launch check must not take away what was just bought")
+    }
+
     func testRestoreWithoutAPurchaseFindsNothing() async {
         let manager = ProManager()
         let result = await manager.restorePurchases(timeout: .seconds(20))
@@ -155,4 +169,9 @@ final class StoreKitPurchaseTests: XCTestCase {
         }
         return condition()
     }
+}
+
+@MainActor
+private final class SlowStore {
+    var isSlow = true
 }

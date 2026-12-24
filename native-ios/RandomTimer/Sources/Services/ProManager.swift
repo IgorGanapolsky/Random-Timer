@@ -35,11 +35,13 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
     private let restoreLookup = PurchaseRestoreLookup()
     private var latestReadID = 0
+    private let readStoreLevel: @MainActor () async -> EntitlementLevel
     private var transactionListener: Task<Void, Never>?
     private let launchOverrideEntitlementLevel: EntitlementLevel?
 
-    /// The app uses `shared`. Tests create more to act out a restart.
-    init() {
+    /// The app uses `shared`. Tests create more to act out a restart or a slow store.
+    init(readStoreLevel: @escaping @MainActor () async -> EntitlementLevel = ProManager.currentStoreLevel) {
+        self.readStoreLevel = readStoreLevel
         let args = ProcessInfo.processInfo.arguments
         launchOverrideEntitlementLevel = Self.entitlementOverride(forLaunchArguments: args)
         if let launchOverrideEntitlementLevel {
@@ -183,20 +185,9 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
 
         latestReadID += 1
         let readID = latestReadID
-        var highestLevel: EntitlementLevel = .none
+        let highestLevel = await readStoreLevel()
 
-        for await result in Transaction.currentEntitlements {
-            if let transaction = try? Self.checkVerified(result) {
-                let level = levelFor(productID: transaction.productID)
-                if level == .elite {
-                    highestLevel = .elite
-                } else if level == .base && highestLevel == .none {
-                    highestLevel = .base
-                }
-            }
-        }
-
-        // A slow read that a newer one replaced may still unlock Pro, but must not downgrade it.
+        // A slow read that a newer read or a purchase replaced may still unlock Pro, but must not downgrade it.
         guard readID == latestReadID || !isPro else { return .alreadyUnlocked }
 
         let wasPro = isPro
@@ -216,6 +207,16 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         }
 
         return .notFound
+    }
+
+    static func currentStoreLevel() async -> EntitlementLevel {
+        var highestLevel: EntitlementLevel = .none
+        for await result in Transaction.currentEntitlements {
+            guard let transaction = try? checkVerified(result) else { continue }
+            let level = levelFor(productID: transaction.productID)
+            if level == .elite || highestLevel == .none { highestLevel = level }
+        }
+        return highestLevel
     }
 
     // MARK: - Transaction Listener
@@ -243,7 +244,9 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
     }
 
     private func updateEntitlement(for productID: String) {
-        let newLevel = levelFor(productID: productID)
+        // Any read still running started before this purchase, so its answer is out of date.
+        latestReadID += 1
+        let newLevel = Self.levelFor(productID: productID)
         // Only upgrade, don't downgrade via this path (downgrades handled by restore/currentEntitlements)
         if newLevel == .elite {
             entitlementLevel = .elite
@@ -258,7 +261,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         }
     }
 
-    private func levelFor(productID: String) -> EntitlementLevel {
+    private static func levelFor(productID: String) -> EntitlementLevel {
         switch productID {
         case Self.eliteProductID: return .elite
         case Self.monthlyProductID: return .elite

@@ -23,6 +23,12 @@ class UnitSummaryTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("3 passed, 0 failed, 1 skipped", run.stdout)
 
+    def test_names_each_failure_and_its_reason(self):
+        run = self.run_gate(result="Failed", failedTests=1, passedTests=2, testFailures=[
+            dict(testIdentifierString="BuyTests/testBuy()", failureText="none is not\nequal to base")])
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("::error::BuyTests/testBuy(): none is not equal to base", run.stderr)
+
     def test_rejects_empty_skipped_failing_and_invalid_runs(self):
         for changes in (
             dict(totalTestCount=0, passedTests=0, skippedTests=0),
