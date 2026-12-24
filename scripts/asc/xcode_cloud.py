@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -26,7 +27,7 @@ for _p in (_ASC_DIR, _SCRIPTS_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from asc_client import ASCClient, AscClientError
+from asc_client import APP_STORE_CONNECT_API, ASCClient, AscClientError
 from ensure_internal_distribution import TestFlightInternalDistributor
 
 DEFAULT_BUNDLE_ID = "com.igorganapolsky.randomtimer"
@@ -784,41 +785,146 @@ def wait_for_build_run(
         time.sleep(poll_interval_seconds)
 
 
-def _find_push_run(client: ASCClient, workflow_id: str, branch: str, commit_sha: str) -> Optional[str]:
-    """Find the latest native branch build. Manual runs and PRs can share the same SHA."""
-    runs = client.get(
-        f"/ciWorkflows/{workflow_id}/buildRuns", params={"sort": "-number", "limit": 50}
+def _matches_revision(attrs: dict[str, Any], sha: str, allow_manual: bool) -> bool:
+    return (
+        attrs.get("isPullRequestBuild") is False
+        and (attrs.get("sourceCommit") or {}).get("commitSha") == sha
+        and (attrs.get("startReason") == "GIT_REF_CHANGE" or (allow_manual and attrs.get("startReason") == "MANUAL"))
     )
-    for run in runs.get("data", []):
-        attrs = run.get("attributes") or {}
-        if (
-            not run.get("id")
-            or attrs.get("startReason") != "GIT_REF_CHANGE"
-            or attrs.get("isPullRequestBuild") is not False
-            or (attrs.get("sourceCommit") or {}).get("commitSha") != commit_sha
-        ):
-            continue
-        # Relationship links alone do not identify a branch. Request the Git reference.
-        detail = client.get(f"/ciBuildRuns/{run['id']}", params={"include": "sourceBranchOrTag,workflow"})
+
+
+def _matches_run(
+    client: ASCClient, run_id: str, workflow_id: str, branch: str, sha: str, allow_manual: bool,
+    *, ref_id: Optional[str] = None, deadline: float = 0,
+) -> bool:
+    # Apple may queue a newly created run before resolving its commit. Only repeat the pinned GET.
+    while True:
+        detail = client.get(f"/ciBuildRuns/{run_id}", params={"include": "sourceBranchOrTag,workflow"})
         data = detail.get("data") or {}
-        rel = data.get("relationships") or {}
-        workflow = (rel.get("workflow") or {}).get("data") or {}
-        ref = (rel.get("sourceBranchOrTag") or {}).get("data") or {}
-        if data.get("id") != run["id"] or workflow.get("id") != workflow_id or not ref.get("id"):
-            continue
-        if any(
+        attrs = data.get("attributes") or {}
+        if (data.get("id") != run_id or (attrs.get("sourceCommit") or {}).get("commitSha")
+                or attrs.get("executionProgress") not in {"PENDING", "RUNNING"} or time.monotonic() >= deadline):
+            break
+        time.sleep(min(10, max(0, deadline - time.monotonic())))
+    rel = data.get("relationships") or {}
+    workflow = (rel.get("workflow") or {}).get("data") or {}
+    ref = (rel.get("sourceBranchOrTag") or {}).get("data") or {}
+    return (
+        data.get("id") == run_id
+        and _matches_revision(attrs, sha, allow_manual)
+        and workflow.get("id") == workflow_id
+        and bool(ref.get("id"))
+        and (not ref_id or ref["id"] == ref_id)
+        and any(
             item.get("type") == "scmGitReferences"
             and item.get("id") == ref["id"]
             and (item.get("attributes") or {}).get("canonicalName") == f"refs/heads/{branch}"
             for item in detail.get("included") or []
-        ):
-            return str(run["id"])
-    return None
+        )
+    )
+
+
+def _find_push_run(
+    client: ASCClient, workflow_id: str, branch: str, commit_sha: str,
+    *, allow_manual: bool = False, require_idle: bool = False,
+) -> Optional[str]:
+    """Before a recovery, check all pages and reject ambiguous, active or colliding runs."""
+    path = f"/ciWorkflows/{workflow_id}/buildRuns"
+    seen = set()
+    page = client.get(path, params={"sort": "-number", "limit": 200 if require_idle else 50})
+    while True:
+        if not isinstance(page.get("data"), list):
+            raise RuntimeError("invalid_workflow_run_list")
+        for run in page["data"]:
+            attrs = run.get("attributes") or {}
+            if run.get("id") and _matches_revision(attrs, commit_sha, allow_manual):
+                if _matches_run(client, run["id"], workflow_id, branch, commit_sha, allow_manual):
+                    return str(run["id"])
+            if require_idle:
+                sha = (attrs.get("sourceCommit") or {}).get("commitSha") or ""
+                if (not run.get("id") or attrs.get("executionProgress") != "COMPLETE"
+                        or not re.fullmatch(r"[a-fA-F0-9]{40}", sha) or sha.lower() == commit_sha):
+                    raise RuntimeError("unsafe_recovery_active_or_ambiguous_workflow_run")
+        next_url = (page.get("links") or {}).get("next")
+        if not require_idle or not next_url:
+            return None
+        if next_url in seen or not next_url.startswith(f"{APP_STORE_CONNECT_API}{path}?"):
+            raise RuntimeError("unexpected_workflow_run_page")
+        seen.add(next_url)
+        page = client.get(next_url)
+
+
+def _check_develop_head(sha: str) -> None:
+    path = f"repos/{DEFAULT_REPO_OWNER}/{DEFAULT_REPO_NAME}/git/ref/heads/{DEFAULT_BRANCH}"
+    try:
+        head = subprocess.check_output(
+            ["gh", "api", "--hostname", "github.com", path, "--jq", ".object.sha"],
+            text=True, timeout=30, stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError("github_develop_head_unavailable") from None
+    if head != sha:
+        raise RuntimeError("develop_head_changed")
+
+
+def _recover_missing_start(
+    client: ASCClient, status: dict[str, Any], sha: str, deadline: float,
+) -> tuple[str, bool]:
+    """Only a first-attempt develop push can request one branch build. Never retry a POST."""
+    repository = f"{DEFAULT_REPO_OWNER}/{DEFAULT_REPO_NAME}"
+    expected = {
+        "GITHUB_EVENT_NAME": "push", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_REPOSITORY": repository,
+        "GITHUB_REF": f"refs/heads/{DEFAULT_BRANCH}", "GITHUB_SHA": sha,
+    }
+    if any(os.environ.get(key) != value for key, value in expected.items()):
+        raise RuntimeError("recovery_requires_original_develop_push")
+    _check_develop_head(sha)
+    current = inspect_status(client)
+    matches = [wf for wf in current["workflows"] if wf["name"] == DEFAULT_WORKFLOW_NAME]
+    if (not current["xcode_cloud_ready"] or len(matches) != 1
+            or matches[0]["id"] != status["matching_workflow"]["id"]):
+        raise RuntimeError("changed_or_ambiguous_apple_workflow")
+    repo = current["scm_repository"]
+    if (repo["owner"], repo["name"]) != (DEFAULT_REPO_OWNER, DEFAULT_REPO_NAME) or not repo["id"]:
+        raise RuntimeError("unexpected_apple_repository")
+    workflow_id = status["matching_workflow"]["id"]
+    refs = client.get_all(f"/scmRepositories/{repo['id']}/gitReferences", params={"limit": 200})
+    ids = [
+        ref.get("id") for ref in refs
+        if (ref.get("attributes") or {}).get("canonicalName") == expected["GITHUB_REF"]
+        and ref["attributes"].get("kind") == "BRANCH"
+        and ref["attributes"].get("isDeleted") is False
+    ]
+    if len(ids) != 1 or not ids[0]:
+        raise RuntimeError("missing_or_ambiguous_develop_reference")
+    existing = _find_push_run(client, workflow_id, DEFAULT_BRANCH, sha, allow_manual=True, require_idle=True)
+    if existing:
+        return existing, False
+    _check_develop_head(sha)
+    if time.monotonic() >= deadline:
+        raise RuntimeError("recovery_deadline_expired")
+    print(f"Requesting one Xcode Cloud recovery for {sha}.", file=sys.stderr)
+    created = client.request("POST", "/ciBuildRuns", payload={"data": {
+        "type": "ciBuildRuns",
+        "attributes": {"clean": False},
+        "relationships": {
+            "workflow": {"data": {"type": "ciWorkflows", "id": workflow_id}},
+            "sourceBranchOrTag": {"data": {"type": "scmGitReferences", "id": ids[0]}},
+        },
+    }})
+    run_id = (created.get("data") or {}).get("id")
+    if not run_id or not _matches_run(
+        client, run_id, workflow_id, DEFAULT_BRANCH, sha, True,
+        ref_id=ids[0], deadline=min(deadline, time.monotonic() + 180),
+    ):
+        raise RuntimeError("recovery_run_revision_or_relationship_unverified")
+    return run_id, True
 
 
 def observe_push(
     client: ASCClient,
     *,
+    recover_after: Optional[int] = None,
     branch: str,
     commit_sha: str,
     verify_marketing_version: str,
@@ -831,10 +937,18 @@ def observe_push(
     repo_name: str = DEFAULT_REPO_NAME,
     workflow_name: str = DEFAULT_WORKFLOW_NAME,
 ) -> tuple[int, dict[str, Any]]:
-    """Spend one timeout budget on discovery and TestFlight verification, without creating a build."""
+    """Observe the exact push and TestFlight delivery. Recovery is explicitly opt-in."""
+    recovery = recover_after is not None
+    if recover_after is not None and (
+        not 600 <= recover_after < timeout_seconds
+        or (branch, repo_owner, repo_name, bundle_id, workflow_name)
+        != (DEFAULT_BRANCH, DEFAULT_REPO_OWNER, DEFAULT_REPO_NAME, DEFAULT_BUNDLE_ID, DEFAULT_WORKFLOW_NAME)
+    ):
+        return EXIT_ERROR, {"reason": "invalid_develop_recovery_scope_or_grace_period"}
     if not re.fullmatch(r"[a-fA-F0-9]{40}", commit_sha) or not branch.strip() or not verify_marketing_version.strip():
         return EXIT_ERROR, {"reason": "branch_full_commit_sha_and_version_required"}
-    deadline = time.monotonic() + timeout_seconds
+    started = time.monotonic()
+    deadline = started + timeout_seconds
     status = inspect_status(
         client, bundle_id=bundle_id, repo_owner=repo_owner, repo_name=repo_name, workflow_name=workflow_name
     )
@@ -850,9 +964,16 @@ def observe_push(
         "commit_sha": commit_sha.lower(),
     }
     while True:
-        run_id = _find_push_run(client, workflow["id"], branch, commit_sha.lower())
+        due = recover_after is not None and time.monotonic() - started >= recover_after
+        run_id = _find_push_run(
+            client, workflow["id"], branch, commit_sha.lower(), allow_manual=recovery, require_idle=due,
+        )
+        if not run_id and due:
+            print(f"No Xcode Cloud start found for {commit_sha} after {recover_after}s.", file=sys.stderr)
+            run_id, result["triggered"] = _recover_missing_start(client, status, commit_sha.lower(), deadline)
         remaining = deadline - time.monotonic()
         if run_id:
+            print(f"Matched Xcode Cloud run {run_id} for {commit_sha}.", file=sys.stderr)
             code, verification = wait_for_build_run(
                 client,
                 build_run_id=run_id,
@@ -907,10 +1028,11 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     p_trig.add_argument("--verify-groups", default=DEFAULT_INTERNAL_GROUP)
     p_trig.add_argument("--verify-testers", default=DEFAULT_REQUIRED_TESTER)
 
-    p_observe = sub.add_parser("observe", help="Verify the native push build without starting another build")
+    p_observe = sub.add_parser("observe", help="Verify the push build (read-only by default)")
     p_observe.add_argument("--branch", required=True)
     p_observe.add_argument("--commit-sha", required=True)
     p_observe.add_argument("--timeout", type=int, default=1800)
+    p_observe.add_argument("--recover-after", type=int, help="Recover one missing develop start after at least 600s")
     p_observe.add_argument("--verify-version", required=True)
     p_observe.add_argument("--verify-groups", default=DEFAULT_INTERNAL_GROUP)
     p_observe.add_argument("--verify-testers", default=DEFAULT_REQUIRED_TESTER)
@@ -995,6 +1117,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 workflow_name=args.workflow_name,
                 branch=args.branch,
                 commit_sha=args.commit_sha,
+                recover_after=args.recover_after,
                 timeout_seconds=args.timeout,
                 verify_marketing_version=args.verify_version,
                 verify_groups=[g.strip() for g in args.verify_groups.split(",") if g.strip()],

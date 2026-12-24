@@ -71,9 +71,10 @@ jobs:
           printf '%s' "$APPSTORE_PRIVATE_KEY" > "$KEY_PATH"
           python scripts/normalize_pem.py "$KEY_PATH"
 
-      - name: Observe native push or handle a manual build request
+      - name: Verify Apple delivery and recover a missing start
         id: dispatch
         env:
+          GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode || 'auto' }}
           TARGET_REF: ${{ inputs.ref || github.sha }}
           BRANCH_FOR_XC: ${{ inputs.ref || github.ref_name || 'develop' }}
@@ -87,21 +88,21 @@ jobs:
           echo "target_ref=${TARGET_REF}" >> "$GITHUB_OUTPUT"
           VERSION="$(python scripts/source_versions.py --repo-root . --format value --key IOS_VERSION_NAME)"
 
-          # Apple already starts a branch build. A delayed receipt must never start another one.
+          # Allow one guarded recovery only if Apple has no matching or pending build.
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             echo "need_fastlane_fallback=false" >> "$GITHUB_OUTPUT"
             echo "setup_url=" >> "$GITHUB_OUTPUT"
             if python scripts/asc/xcode_cloud.py --json observe \
-              --branch "$BRANCH_FOR_XC" --commit-sha "$TARGET_REF" --timeout 1800 \
+              --branch "$BRANCH_FOR_XC" --commit-sha "$TARGET_REF" --recover-after 600 --timeout 2400 \
               --verify-version "$VERSION" --verify-groups "$TESTFLIGHT_INTERNAL_GROUPS" \
               --verify-testers "$TESTFLIGHT_REQUIRED_TESTERS"; then
               echo "xcode_cloud_status=verified" >> "$GITHUB_OUTPUT"
-              echo "Verified the native Xcode Cloud run and internal TestFlight delivery for $TARGET_REF." >> "$GITHUB_STEP_SUMMARY"
+              echo "Verified the Xcode Cloud run and internal TestFlight delivery for $TARGET_REF." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             else
               rc=$?
               echo "xcode_cloud_status=unverified" >> "$GITHUB_OUTPUT"
-              echo "::error::Could not verify the native Xcode Cloud run for $TARGET_REF. Check Apple before requesting a manual build."
+              echo "::error::Could not verify the Xcode Cloud run for $TARGET_REF. Check Apple before requesting a manual build."
               exit "$rc"
             fi
           fi

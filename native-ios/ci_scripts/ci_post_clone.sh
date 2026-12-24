@@ -52,14 +52,14 @@ if [[ -n "${GOOGLE_SERVICE_INFO_PLIST_B64:-}" ]]; then
 elif [[ -n "${GOOGLE_SERVICE_INFO_PLIST:-}" ]]; then
   printf '%s' "${GOOGLE_SERVICE_INFO_PLIST}" > "${GOOGLE_PLIST}"
   echo "[xcode-cloud] Hydrated GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST"
-else
-  echo "[xcode-cloud] GoogleService-Info.plist env not set; build phase will skip Firebase Crashlytics cleanly"
+elif [[ ! -s "${GOOGLE_PLIST}" ]]; then
+  echo "warning: GoogleService-Info.plist is missing. Crashlytics will be disabled for this build."
 fi
 
 if [[ -n "${POSTHOG_API_KEY:-}" ]]; then
   echo "[xcode-cloud] POSTHOG_API_KEY is configured in environment"
 else
-  echo "[xcode-cloud] POSTHOG_API_KEY not set in environment; using build setting default"
+  echo "warning: POSTHOG_API_KEY is missing from the Xcode Cloud environment. Check the analytics build setting."
 fi
 
 # 3. Guarantee monotonic TestFlight build number above historical Fastlane builds (458+).
