@@ -1,1 +1,1 @@
-React faster under pressure. Random MMA timer with combat cues and Pro sounds.
+Random timer for boxing, MMA, BJJ and HIIT. React to the cue, not the clock.
