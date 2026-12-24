@@ -51,4 +51,4 @@ WORKS FOR:
 - HIIT and CrossFit WOD timer that punishes predictability
 - Unpredictable round timer for sparring and pad work
 
-No ads in the training experience. Optional anonymous product analytics (for example via PostHog) may be used to improve stability and features—see the Privacy Policy linked on the store listing. Optional Pro subscription unlocks advanced training features above.
+No ads in the training experience. The app collects usage analytics (via PostHog) and crash reports to improve stability and features—see the Privacy Policy linked on the store listing. Optional Pro subscription unlocks advanced training features above.

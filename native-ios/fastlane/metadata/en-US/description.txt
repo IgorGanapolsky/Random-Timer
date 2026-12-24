@@ -34,7 +34,7 @@ FAQ
 SUBSCRIPTION INFO
 Pro Tactical is offered as auto-renewable subscriptions (monthly and annual options where available). A one-time upgrade may be offered depending on App Store configuration in your region. Example list pricing when configured in App Store Connect: $3.99/month and $29.99/year; actual price is shown on Apple’s purchase confirmation sheet before you buy. Payment is charged to your Apple ID account at confirmation of purchase. Subscription automatically renews unless canceled at least 24 hours before the end of the current period. Manage subscriptions in Settings > Apple ID > Subscriptions.
 
-Optional product analytics may be collected to improve stability and features—see the Privacy Policy below.
+The app collects usage analytics and crash reports to improve stability and features—see the Privacy Policy below.
 
 Privacy Policy: https://igorganapolsky.github.io/Random-Timer/privacy-policy/
 Terms of Use (EULA): https://igorganapolsky.github.io/Random-Timer/eula/
