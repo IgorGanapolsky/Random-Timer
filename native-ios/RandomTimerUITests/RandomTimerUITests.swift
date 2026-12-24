@@ -400,3 +400,36 @@ private func capturePausedStorefront(_ app: XCUIApplication, isPadCapture: Bool,
         outputDir: outputDir
     )
 }
+
+/// Scratch only: walks the real screens slowly while the simulator is recorded.
+@MainActor
+final class PreviewWalk: XCTestCase {
+    func testWalk() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        func shot(_ n: String) {
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a)
+        }
+        sleep(3); shot("home")
+        for d in ["Sparring", "Rounds", "Shadow"] {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", d)).firstMatch.tap(); sleep(2)
+        }
+        let start = app.buttons.matching(NSPredicate(format: "label IN {'Start First Drill', 'Start Timer'}")).firstMatch
+        start.tap(); sleep(3); shot("running")
+        let silence = app.buttons["Silence"]
+        XCTAssertTrue(silence.waitForExistence(timeout: 45)); sleep(2); shot("alarm")
+        app.buttons["Stop"].tap(); sleep(3); shot("after stop")
+        if app.buttons["Not now"].exists { app.buttons["Not now"].tap(); sleep(1) }
+        app.buttons["Settings"].tap(); sleep(3); shot("settings")
+        app.swipeUp(velocity: .slow); sleep(2); shot("settings lower")
+        app.buttons["Done"].tap(); sleep(2)
+        app.buttons["Custom range, open settings"].tap(); sleep(3); shot("custom")
+        app.buttons["Done"].tap(); sleep(1)
+        app.buttons["Unlock Pro"].tap(); sleep(4); shot("pro")
+        app.swipeUp(velocity: .slow); sleep(3); shot("pro lower")
+        app.buttons["Not now"].tap(); sleep(1); shot("end")
+    }
+}
