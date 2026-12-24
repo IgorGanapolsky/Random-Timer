@@ -41,7 +41,7 @@ jobs:
           xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" \
             -only-testing:${{ matrix.what }} -resultBundlePath build/P.xcresult \
-            'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI' CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|Test Suite|XCTAssert|\*\*|SKInternal|ASDError" | head -150
+            'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI' CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|Test Suite|XCTAssert|\*\*|SKInternal|ASDError|failed:|Executed" | head -400
       - uses: actions/upload-artifact@v7
         if: always()
         with:
