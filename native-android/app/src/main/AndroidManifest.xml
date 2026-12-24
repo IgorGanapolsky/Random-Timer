@@ -68,8 +68,10 @@
                 <data
                     android:scheme="https"
                     android:host="igorganapolsky.github.io" />
+                <!-- Only the pages that lead to the app: the privacy and terms pages must open in a browser. -->
                 <data android:path="/Random-Timer" />
-                <data android:pathPrefix="/Random-Timer/" />
+                <data android:path="/Random-Timer/" />
+                <data android:pathPrefix="/Random-Timer/download" />
             </intent-filter>
 
             <!-- Custom URL scheme for campaign tracking -->
