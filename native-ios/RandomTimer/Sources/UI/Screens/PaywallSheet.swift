@@ -796,9 +796,12 @@ private struct PlanOptionRow: View {
                     .stroke(isSelected ? Color.accentPrimary : Color.textSecondary.opacity(0.3),
                             lineWidth: isSelected ? 2 : 1)
             )
+            // An unselected row has a clear fill, so without this its empty middle ignores taps.
+            .contentShape(Rectangle())
             .padding(.horizontal)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

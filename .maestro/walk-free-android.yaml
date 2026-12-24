@@ -42,9 +42,13 @@ appId: com.iganapolsky.randomtimer
 - tapOn: "Fire Alarm"
 - tapOn: "PREVIEW"
 - takeScreenshot: out/shots/free-03-settings
+# The sound list starts open; the label closes and opens it
 - scrollUntilVisible:
-    element: "Preview Sounds"
+    element: "Hide Sound Arsenal"
     direction: DOWN
+    visibilityPercentage: 60
+- tapOn: "Hide Sound Arsenal"
+- assertNotVisible: "Klaxon.*"
 - takeScreenshot: out/shots/free-04-settings-lower
 - tapOn: "Preview Sounds"
 - scrollUntilVisible:
