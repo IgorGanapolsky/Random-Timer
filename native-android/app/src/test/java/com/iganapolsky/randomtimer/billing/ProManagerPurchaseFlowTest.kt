@@ -30,7 +30,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -136,9 +135,9 @@ class ProManagerPurchaseFlowTest {
     fun `restore finds an earlier purchase, and nothing when there is none`() =
         runBlocking {
             val manager = launchApp()
-            assertFalse(manager.restorePurchasesFromPaywall("test"))
+            assertEquals(ProRestoreResult.NOT_FOUND, manager.restorePurchasesFromPaywall("test"))
             ownedInApp = listOf(purchase(ProManager.BASE_PRODUCT_ID, acknowledged = true))
-            assertTrue(manager.restorePurchasesFromPaywall("test"))
+            assertEquals(ProRestoreResult.RESTORED, manager.restorePurchasesFromPaywall("test"))
             assertEquals(EntitlementLevel.BASE, manager.entitlementLevel.value)
         }
 
@@ -158,7 +157,7 @@ class ProManagerPurchaseFlowTest {
             val manager = launchApp()
             assertEquals(EntitlementLevel.BASE, manager.entitlementLevel.value)
             queryCode = BillingResponseCode.NETWORK_ERROR
-            manager.restorePurchasesFromPaywall("test")
+            assertEquals(ProRestoreResult.FAILED, manager.restorePurchasesFromPaywall("test"))
             assertEquals(EntitlementLevel.BASE, manager.entitlementLevel.value)
         }
 
@@ -168,6 +167,14 @@ class ProManagerPurchaseFlowTest {
         assertEquals(EntitlementLevel.ELITE, launchApp().entitlementLevel.value)
         queryCode = BillingResponseCode.SERVICE_UNAVAILABLE
         assertEquals(EntitlementLevel.ELITE, launchApp().entitlementLevel.value)
+    }
+
+    @Test
+    fun `buying something already owned unlocks it`() {
+        val manager = launchApp()
+        ownedInApp = listOf(purchase(ProManager.BASE_PRODUCT_ID, acknowledged = true))
+        updates.onPurchasesUpdated(result(BillingResponseCode.ITEM_ALREADY_OWNED), null)
+        assertEquals(EntitlementLevel.BASE, manager.entitlementLevel.value)
     }
 
     @Test

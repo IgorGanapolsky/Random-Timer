@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.iganapolsky.randomtimer.analytics.AnalyticsScreens
 import com.iganapolsky.randomtimer.analytics.PaywallValueFraming
 import com.iganapolsky.randomtimer.billing.ProManager
+import com.iganapolsky.randomtimer.billing.ProRestoreResult
 import com.iganapolsky.randomtimer.monetization.QualifiedTrainingPaywallPolicy
 import com.iganapolsky.randomtimer.monetization.QualifiedTrainingPaywallStore
 import com.iganapolsky.randomtimer.ui.screens.ActiveTimerScreen
@@ -94,13 +95,17 @@ fun RandomTimerNavHost(
     var paywallValueFramingVariant by remember { mutableStateOf(PaywallValueFraming.CONTROL) }
     val qualifiedTrainingPaywallStore = remember { QualifiedTrainingPaywallStore(context) }
 
+    suspend fun loadPaywallPrices() {
+        proPrice = viewModel.proManager.getFormattedPrice(ProManager.PRO_PRODUCT_ID)
+        monthlyPrice = viewModel.proManager.getFormattedMonthlyPrice()
+        lifetimePrice = viewModel.proManager.getFormattedPrice(ProManager.BASE_PRODUCT_ID)
+    }
+
     fun presentPaywallForFeature(feature: String) {
         viewModel.trackFeatureGateHit(feature)
         scope.launch {
-            proPrice = viewModel.proManager.getFormattedPrice(ProManager.PRO_PRODUCT_ID)
-            monthlyPrice = viewModel.proManager.getFormattedMonthlyPrice()
-            lifetimePrice = viewModel.proManager.getFormattedPrice(ProManager.BASE_PRODUCT_ID)
             paywallAvailableProductIds = viewModel.proManager.availablePaywallProductIds()
+            loadPaywallPrices()
             paywallBillingCatalogProbed = true
             paywallBillingReady = viewModel.proManager.isBillingClientReady()
             paywallEntryPoint = paywallEntryPointForFeature(feature)
@@ -280,6 +285,7 @@ fun RandomTimerNavHost(
         if (!showPaywall) return@LaunchedEffect
         repeat(PAYWALL_BILLING_REFRESH_MAX_ATTEMPTS) { attempt ->
             paywallAvailableProductIds = viewModel.proManager.availablePaywallProductIds()
+            loadPaywallPrices()
             paywallBillingReady = viewModel.proManager.isBillingClientReady()
             paywallBillingCatalogProbed = true
             val snapshot =
@@ -366,9 +372,14 @@ fun RandomTimerNavHost(
             },
             onRestore = {
                 scope.launch {
-                    val restored = viewModel.proManager.restorePurchasesFromPaywall(paywallEntryPoint)
-                    if (restored) {
+                    val result = viewModel.proManager.restorePurchasesFromPaywall(paywallEntryPoint)
+                    if (result == ProRestoreResult.RESTORED) {
                         showPaywall = false
+                    }
+                    result.message?.let { message ->
+                        android.widget.Toast
+                            .makeText(context, message, android.widget.Toast.LENGTH_LONG)
+                            .show()
                     }
                 }
             },
