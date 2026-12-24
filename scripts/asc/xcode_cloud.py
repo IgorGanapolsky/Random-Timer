@@ -12,11 +12,15 @@ Allows any agent or CI runner with App Store Connect API credentials to:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
 import sys
 import time
+import urllib.error
+import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any, Optional
 
@@ -43,6 +47,83 @@ EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_SCM_NOT_LINKED = 3
 EXIT_POST_ACTION_REQUIRED = 4
+
+
+def _extract_diagnostic_log_lines(download_url: str, *, max_lines: int = 30) -> list[str]:
+    if not download_url.startswith("https://"):
+        return []
+    try:
+        with urllib.request.urlopen(download_url, timeout=20) as resp:
+            raw = resp.read(20 * 1024 * 1024)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return []
+
+    pattern = re.compile(r"(\[xcode-cloud\]|Crashlytics|Bundled GoogleService-Info\.plist|GoogleService-Info\.plist not present|error:|ERROR:)")
+    matches: list[str] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            for name in sorted(zf.namelist()):
+                if not name.endswith((".log", ".txt")):
+                    continue
+                with zf.open(name) as fh:
+                    text = fh.read(5 * 1024 * 1024).decode("utf-8", errors="replace")
+                for line in text.splitlines():
+                    if pattern.search(line):
+                        matches.append(line.strip()[:240])
+                        if len(matches) >= max_lines:
+                            return matches
+    except (zipfile.BadZipFile, OSError, KeyError):
+        return []
+    return matches
+
+
+def _fetch_run_diagnostics(client: ASCClient, build_run_id: str) -> dict[str, Any]:
+    """Fetch non-secret action statuses, ciIssues, and filtered log excerpts for a build run."""
+    actions_summary: list[dict[str, Any]] = []
+    try:
+        actions = client.get(f"/ciBuildRuns/{build_run_id}/actions", params={"limit": 10}).get("data", [])
+    except (AscClientError, AssertionError, KeyError, TypeError):
+        return {}
+
+    for act in actions:
+        act_id = str(act.get("id") or "")
+        attrs = act.get("attributes") or {}
+        entry: dict[str, Any] = {
+            "id": act_id,
+            "name": attrs.get("name"),
+            "action_type": attrs.get("actionType"),
+            "execution_progress": attrs.get("executionProgress"),
+            "completion_status": attrs.get("completionStatus"),
+            "issue_counts": attrs.get("issueCounts"),
+            "issues": [],
+            "log_highlights": [],
+        }
+        if act_id:
+            try:
+                issues = client.get(f"/ciBuildActions/{act_id}/issues", params={"limit": 20}).get("data", [])
+                for iss in issues:
+                    ia = iss.get("attributes") or {}
+                    entry["issues"].append(
+                        {
+                            "issue_type": ia.get("issueType"),
+                            "category": ia.get("category"),
+                            "message": str(ia.get("message") or "")[:300],
+                        }
+                    )
+            except (AscClientError, AssertionError, KeyError, TypeError):
+                pass
+            try:
+                artifacts = client.get(f"/ciBuildActions/{act_id}/artifacts", params={"limit": 20}).get("data", [])
+                for art in artifacts:
+                    aa = art.get("attributes") or {}
+                    if aa.get("fileType") == "LOG_BUNDLE" and aa.get("downloadUrl"):
+                        entry["log_highlights"] = _extract_diagnostic_log_lines(str(aa["downloadUrl"]))
+                        break
+            except (AscClientError, AssertionError, KeyError, TypeError):
+                pass
+        actions_summary.append(entry)
+
+    return {"build_run_id": build_run_id, "actions": actions_summary}
 
 
 def _workflow_has_testflight_delivery(workflow_attrs: dict[str, Any]) -> bool:
@@ -363,6 +444,12 @@ def inspect_status(
     elif not matching_workflow.get("has_testflight_post_action"):
         reason = "testflight_distribution_post_action_missing"
 
+    latest_run_diagnostics: dict[str, Any] | None = None
+    if recent_runs and recent_runs[0].get("id"):
+        diag = _fetch_run_diagnostics(client, str(recent_runs[0]["id"]))
+        if diag:
+            latest_run_diagnostics = diag
+
     return {
         "app_id": app_id,
         "bundle_id": bundle_id,
@@ -384,6 +471,7 @@ def inspect_status(
         "workflows": workflows,
         "matching_workflow": matching_workflow,
         "recent_build_runs": recent_runs,
+        "latest_run_diagnostics": latest_run_diagnostics,
         "beta_groups": beta_groups,
         "recent_testflight_builds": recent_builds,
     }
@@ -768,6 +856,9 @@ def wait_for_build_run(
                 )
                 if not result["testflight_verification"].get("passed"):
                     return EXIT_ERROR, result
+            diag = _fetch_run_diagnostics(client, build_run_id)
+            if diag:
+                result["diagnostics"] = diag
             return (EXIT_OK if succeeded else EXIT_ERROR), result
 
         if time.monotonic() >= deadline:
