@@ -2,9 +2,8 @@
 # This workflow is kept as manual-only for ad-hoc audio pack testing.
 name: Monthly Pro Audio Pack (Manual Only)
 
-# Legacy manual generator only. Scheduled release automation is owned by
-# monthly-pro-content-release.yml, which performs version bump, regression
-# gates, store submission, and downstream public store read-back.
+# Legacy manual generator only. monthly-pro-content-release.yml performs the
+# version bump and regression gates. Neither workflow submits to a store.
 on:
   workflow_dispatch:
 

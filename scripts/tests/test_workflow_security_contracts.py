@@ -61,7 +61,6 @@ def test_monthly_pro_release_workflow_has_explicit_ci_guards() -> None:
     assert "if: ${{ secrets." not in contents
     assert "FREESOUND_API_TOKEN not configured; skipping optional Freesound fetch." in contents
     assert contents.count("timeout-minutes:") >= 4
-    assert "actions: write" in contents
     assert "--body \"Auto-generated monthly Pro content update." in contents
     assert '--release-month "${{ steps.meta.outputs.release_month }}"' in contents
     assert "git push origin develop" not in contents
@@ -70,14 +69,23 @@ def test_monthly_pro_release_workflow_has_explicit_ci_guards() -> None:
     assert "--delete-branch" in contents
     assert "/trunk merge" not in contents
     assert 'gh pr comment "${CONTENT_PR_NUMBER}"' not in contents
-    assert "-f submit_review=true" in contents
-    assert "-f submit_review=false" not in contents
-    assert "-f skip_internal_signoff=false" in contents
-    assert "-f skip_internal_signoff=true" not in contents
     assert "gh pr create" in contents and "|| true" not in contents.split("gh pr create", 1)[1].split("echo \"changes_committed=true\"", 1)[0]
     assert "Public store availability must still be proven by public-store-version-readback.yml" in contents
     assert "Release branch ${RELEASE_BRANCH} already exists" in contents
     assert "git push origin \"${RELEASE_BRANCH}\" --force-with-lease" in contents
+
+
+def test_monthly_pro_workflow_never_starts_a_store_release() -> None:
+    contents = _read(".github/workflows/monthly-pro-content-release.yml")
+
+    assert "schedule:" not in contents
+    assert "cron:" not in contents
+    assert "gh workflow run" not in contents
+    assert "submit_review" not in contents
+    assert "skip_production_signoff" not in contents
+    assert "skip_internal_signoff" not in contents
+    assert "actions: write" not in contents
+    assert "release mandate" in contents
 
 
 def test_public_store_version_readback_requires_public_evidence() -> None:

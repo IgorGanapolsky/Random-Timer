@@ -1,64 +1,66 @@
 ---
 name: asc-after-approval-auto-release
 description: >-
-  Forces App Store Connect releaseType AFTER_APPROVAL and releases PENDING_DEVELOPER_RELEASE
-  versions via API. Use for Random Timer iOS publish automation, Fastlane automatic_release,
-  appStoreVersionReleaseRequests, or when a version sits after Apple approval.
+  How an approved Random Timer iPhone version goes public: App Store Connect releaseType
+  MANUAL by default, and the deliberate release step. Use for releaseType, AFTER_APPROVAL
+  vs MANUAL, appStoreVersionReleaseRequests, or when a version sits in
+  PENDING_DEVELOPER_RELEASE after Apple approval.
 ---
 
-# ASC AFTER_APPROVAL auto-release
+# Releasing an approved iPhone version
 
-## Goal
+The folder keeps its old name so that links to it still work. Automatic release after
+approval is no longer the default.
 
-Remove humans from the post-approval publish click for Random Timer iOS
-(`com.igorganapolsky.randomtimer`, ASC app id `6758355312`).
+App: `com.igorganapolsky.randomtimer`, ASC app id `6758355312`.
 
-## Primary path (preferred)
+## Release mandate
 
-1. Fastlane deliver / `upload_to_app_store`: set **`automatic_release: true`**.
-2. That sets ASC **`releaseType: AFTER_APPROVAL`**.
-3. After App Review passes, Apple moves the version toward live (`READY_FOR_SALE` /
-   `PENDING_APPLE_RELEASE` / processing) **without** a developer click.
+Igor, December 24, 2026, permanent: before anything is released to any store, the exact
+build must be fully tested end to end on iPhone and Android, including payments, links,
+and the store texts, screenshots and videos. Anything failed or untested holds the
+release. A yes to a release does not skip the test.
 
-Verify:
+## Default: MANUAL
 
-```bash
-python3 scripts/asc/asc_poll_version_state.py --version <X.Y.Z> --json
-# Prefer attributes including releaseType AFTER_APPROVAL when the poll script exposes it
-```
+1. `asc_submit_for_review.py` sets `releaseType: MANUAL` right before it submits, reads it
+   back, and does not submit if that fails. `ios-submit-review.yml` and
+   `native-release.yml` both submit through it.
+2. After Apple approves, the version waits in `PENDING_DEVELOPER_RELEASE`. That is the
+   expected state, not a fault to repair.
+3. `store-release-watcher.yml` only reports the state. It never changes the release type
+   and never releases.
 
-## Safety net (MANUAL leftovers)
-
-If state is **`PENDING_DEVELOPER_RELEASE`**:
-
-```bash
-python3 scripts/asc_release_version.py --version <X.Y.Z> --json
-```
-
-This POSTs `/v1/appStoreVersionReleaseRequests` (Apple: manually release approved version).
-Idempotent if already `READY_FOR_SALE`.
-
-Wire this into `store-release-watcher.yml` so cron fires the release — do not wait for
-`workflow_dispatch` on `ios-release-approved-version.yml`.
-
-## In-flight PATCH
-
-If a version is already submitted with `releaseType: MANUAL` and ASC still allows edits:
+Hold a version that is already waiting for or in review (the command fails if App Store
+Connect refuses the change):
 
 ```bash
-python3 scripts/asc/asc_set_release_type.py --version <X.Y.Z> --release-type AFTER_APPROVAL --json
+python3 -m scripts.asc.asc_set_release_type --version <X.Y.Z> --release-type MANUAL --json
 ```
 
-If PATCH is rejected while `WAITING_FOR_REVIEW` / `IN_REVIEW`, keep the safety net;
-do not cancel review just to flip the flag unless CEO orders it.
+If it is refused, say so at once: the version can go live by itself on approval.
 
-## Evidence rules
+## Releasing
 
-- Never claim LIVE until iTunes lookup or ASC state shows the version live.
-- Public listing lag (hours) ≠ not released — use ASC state as ground truth for release action.
+Release only when both are true:
 
-## Hard don'ts
+- the mandate's test has passed on this exact build, and Igor has the report;
+- Igor has said yes to releasing this version.
 
-- Do not leave `automatic_release: false` in Fastfile for routine point releases.
-- Do not ask the CEO to open ASC and click Release This Version.
-- Do not watch only develop tip when an older marketing version is still in review.
+Then run `ios-release-approved-version.yml` with the version. It posts
+`/v1/appStoreVersionReleaseRequests`. Do not ask Igor to click in App Store Connect.
+
+Use `--release-type AFTER_APPROVAL` only when both conditions are already met before Apple
+approves and Igor asked for automatic release of that version.
+
+## Evidence
+
+- Never say LIVE until the public store page or the App Store Connect state shows it.
+- The public page can lag by hours. "Approved" and "released" are different facts.
+
+## Don't
+
+- Don't use the Fastfile lane `submit_review`: it still has `automatic_release: true`.
+  The workflows don't call it.
+- Don't add a schedule, a watcher step or a retry that releases a version.
+- Don't watch only the develop version when an older version is still in review.

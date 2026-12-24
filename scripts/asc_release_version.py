@@ -16,7 +16,7 @@ def release_version(client: ASCClient, *, version_id: str) -> dict:
     return client.request(
         "POST",
         "/appStoreVersionReleaseRequests",
-        json_body={
+        payload={
             "data": {
                 "type": "appStoreVersionReleaseRequests",
                 "relationships": {
