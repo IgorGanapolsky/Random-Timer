@@ -313,7 +313,10 @@ struct TimerSetupScreen: View {
                 }
                 .accessibilityLabel("Unlock Pro")
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pro_upsell_card")
     }
 
     // MARK: - Settings sheet
