@@ -16,6 +16,7 @@ struct RandomTimerApp: App {
 
     /// Non-nil when the App Store advertises a newer version than this build.
     @State private var storeUpdateVersion: String?
+    @State private var askAboutUsageData = UsageDataChoice.shouldAsk()
 
     private let storeUpdateService = StoreUpdateService()
 
@@ -57,8 +58,18 @@ struct RandomTimerApp: App {
                     AnalyticsService.shared.trackDeepLink(url)
                     deepLinkRouter.handle(url)
                 }
+                // Never over a running timer or a ringing alarm.
+                .sheet(isPresented: Binding(
+                    get: { askAboutUsageData && timerManager.timerState == nil },
+                    set: { _ in }
+                )) {
+                    UsageDataQuestionView { allowed in
+                        UsageDataChoice.apply(allowed: allowed)
+                        askAboutUsageData = false
+                    }
+                }
                 .alert("Update Available", isPresented: Binding(
-                    get: { storeUpdateVersion != nil },
+                    get: { storeUpdateVersion != nil && !askAboutUsageData },
                     set: { if !$0 { storeUpdateVersion = nil } }
                 )) {
                     Button("Update") {

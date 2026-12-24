@@ -19,13 +19,7 @@ object PostHogAnalyticsConfigFactory {
             captureScreenViews = false
             preloadFeatureFlags = true
             errorTrackingConfig.autoCapture = !isInternalUser
-            if (!isInternalUser) {
-                sessionReplay = true
-                sessionReplayConfig.maskAllTextInputs = true
-                sessionReplayConfig.maskAllImages = true
-                sessionReplayConfig.captureLogcat = true
-                sessionReplayConfig.screenshot = true
-                sessionReplayConfig.debouncerDelayMs = 1000L
-            }
+            // The question the user answers doesn't mention screen recordings, so there are none.
+            sessionReplay = false
         }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import FirebaseCore
 import FirebaseCrashlytics
 
 /// Crash reporting service using Firebase Crashlytics
@@ -8,10 +9,17 @@ final class CrashReportingService {
 
     private init() {}
 
+    /// Info.plist turns automatic collection off; this turns it on only when the user agreed.
     func initialize() {
-        // Crashlytics is automatically initialized via GoogleService-Info.plist
-        // Enable collection
-        Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
+        setCollectionAllowed(UsageDataChoice.load() == .allowed)
+    }
+
+    func setCollectionAllowed(_ allowed: Bool) {
+        guard FirebaseApp.app() != nil else { return }
+        Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(allowed)
+        if !allowed {
+            Crashlytics.crashlytics().deleteUnsentReports()
+        }
     }
 
     func setUserId(_ userId: String) {

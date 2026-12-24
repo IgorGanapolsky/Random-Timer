@@ -1,6 +1,7 @@
 package com.iganapolsky.randomtimer.ui.navigation
 
 import android.app.Activity
+import android.app.Application
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,8 +23,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.iganapolsky.randomtimer.BuildConfig
 import com.iganapolsky.randomtimer.analytics.AnalyticsScreens
 import com.iganapolsky.randomtimer.analytics.PaywallValueFraming
+import com.iganapolsky.randomtimer.analytics.UsageDataChoice
 import com.iganapolsky.randomtimer.billing.ProManager
 import com.iganapolsky.randomtimer.billing.ProRestoreResult
 import com.iganapolsky.randomtimer.monetization.QualifiedTrainingPaywallPolicy
@@ -37,6 +40,7 @@ import com.iganapolsky.randomtimer.ui.screens.shouldContinuePaywallBillingRefres
 import kotlinx.coroutines.delay
 import com.iganapolsky.randomtimer.ui.screens.isPaywallPurchaseAllowed
 import com.iganapolsky.randomtimer.ui.screens.TimerSetupScreen
+import com.iganapolsky.randomtimer.ui.screens.UsageDataQuestion
 import com.iganapolsky.randomtimer.ui.viewmodel.TimerViewModel
 import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
@@ -93,6 +97,26 @@ fun RandomTimerNavHost(
     var paywallBillingReady by remember { mutableStateOf(false) }
     var paywallDefaultToAnnual by remember { mutableStateOf(false) }
     var paywallValueFramingVariant by remember { mutableStateOf(PaywallValueFraming.CONTROL) }
+    var usageDataChoice by remember { mutableStateOf(UsageDataChoice.load(context)) }
+
+    fun answerUsageData(allowed: Boolean) {
+        viewModel.setUsageDataAllowed(context.applicationContext as Application, allowed)
+        usageDataChoice = UsageDataChoice.load(context)
+    }
+
+    // Never over a running timer or a ringing alarm.
+    val askAboutUsageData =
+        timerState == null &&
+            currentRoute == Screen.Setup.route &&
+            UsageDataChoice.shouldAsk(
+                choice = usageDataChoice,
+                isDebugBuild = BuildConfig.DEBUG,
+                requestedByTest =
+                    activity?.intent?.getBooleanExtra(UsageDataChoice.EXTRA_SHOW_QUESTION, false) == true,
+            )
+    if (askAboutUsageData) {
+        UsageDataQuestion(onAnswer = ::answerUsageData)
+    }
     val qualifiedTrainingPaywallStore = remember { QualifiedTrainingPaywallStore(context) }
 
     suspend fun loadPaywallPrices() {
@@ -213,6 +237,8 @@ fun RandomTimerNavHost(
                 proSoundTrialActive = proSoundTrialActive,
                 showRewardedAdOffer = showRewardedAdOffer,
                 onWatchRewardedAd = viewModel::requestRewardedProSoundUnlock,
+                usageDataAllowed = usageDataChoice == UsageDataChoice.ALLOWED,
+                onUsageDataAllowedChange = ::answerUsageData,
                 onUpgradeTap = { feature ->
                     presentPaywallForFeature(feature)
                 },

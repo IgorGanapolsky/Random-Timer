@@ -325,6 +325,7 @@ struct TimerSetupScreen: View {
                     alarmSoundCard
                     repeatLoopCard
                     arsenalSection
+                    UsageDataSettingCard()
 
                     Spacer(minLength: 24)
                 }

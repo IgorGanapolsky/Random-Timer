@@ -1,5 +1,6 @@
 package com.iganapolsky.randomtimer.ui.viewmodel
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.ServiceConnection
 import android.os.IBinder
@@ -111,6 +112,13 @@ class TimerViewModel
                 serviceController.unbindService(serviceConnection)
                 bound = false
             }
+        }
+
+        fun setUsageDataAllowed(
+            application: Application,
+            allowed: Boolean,
+        ) {
+            analyticsService.setUsageDataAllowed(application, allowed)
         }
 
         fun rewardedAdOfferVisible(): Boolean =
