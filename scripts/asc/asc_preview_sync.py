@@ -20,7 +20,7 @@ from scripts.asc.asc_resolve_version import _is_editable_state
 from scripts.asc.asc_verify_ready import _get_app_id, _list_app_store_versions
 
 DEFAULT_BUNDLE_ID = "com.igorganapolsky.randomtimer"
-DEFAULT_VIDEO = "native-ios/fastlane/app_previews/en-US/iphone_69.mp4"
+PREVIEW_VIDEO = Path("native-ios/fastlane/app_previews/en-US/iphone_69.mp4")
 DEFAULT_GROUP = "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE"
 PLACEMENT_TYPE = "APP_PREVIEW"
 UNUSABLE_STATES = {"AWAITING_UPLOAD", "FAILED"}
@@ -175,7 +175,6 @@ def _editable_localization(client: AscClient, app_id: str, version: str, locale:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--video", type=Path, default=Path(DEFAULT_VIDEO))
     parser.add_argument("--version", help="Editable App Store version to place the video on. Omit to only upload.")
     parser.add_argument("--locale", default="en-US")
     parser.add_argument("--bundle-id", default=DEFAULT_BUNDLE_ID)
@@ -188,7 +187,7 @@ def main() -> int:
         localization = (
             _editable_localization(client, app_id, args.version, args.locale) if args.version else None
         )
-        video = ensure_video(client, app_id, args.video)
+        video = ensure_video(client, app_id, PREVIEW_VIDEO)
         accepted = _groups_accepting(client, str(video["attributes"].get("specId")))
         if localization:
             place_video(client, localization, video, args.group)
