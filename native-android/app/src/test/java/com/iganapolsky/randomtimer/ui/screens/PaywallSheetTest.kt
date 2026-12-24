@@ -17,18 +17,13 @@ class PaywallSheetTest {
             "Pro turns every session into live pressure — longer random windows, combat callouts, and member-only sounds.",
             PAYWALL_SUBHEADLINE,
         )
-        assertEquals("All for under $0.15 a day with Pro.", PAYWALL_DAILY_PRICE_HOOK)
-        assertEquals(
-            "Plans from about $3.99/mo or save with annual (store price on checkout). Cancel anytime; subscription auto-renews until cancelled.",
-            PAYWALL_PRICING_FOOTER,
-        )
+        assertEquals("Pay once. Keep Pro for good.", PAYWALL_LIFETIME_HOOK)
         assertEquals(
             listOf(
                 "Full-length 60-minute random windows",
                 "Combat + MMA callouts with live time checks",
                 "Member-only sound arsenal — bells, horns, sirens",
                 "Round-capped loops for pads, sparring, circuits",
-                "Ad-free Elite training — no rewarded-ad breaks",
                 "Effortless setup — train, don't tinker",
             ),
             PAYWALL_FEATURE_ROWS,
@@ -124,26 +119,28 @@ class PaywallSheetTest {
     }
 
     @Test
-    fun `setup upgrade defaults to lifetime while experiments can still force annual`() {
+    fun `paywall defaults to lifetime unless the experiment forces annual`() {
+        assertEquals(SubscriptionPlanSelection.LIFETIME, initialPlanSelection(defaultToAnnualPlan = false))
+        assertEquals(SubscriptionPlanSelection.ANNUAL, initialPlanSelection(defaultToAnnualPlan = true))
+    }
+
+    @Test
+    fun `paywall terms describe the selected plan only`() {
         assertEquals(
-            SubscriptionPlanSelection.LIFETIME,
-            initialPlanSelection(entryPoint = "setup_upgrade_cta", defaultToAnnualPlan = false),
+            "One payment of £4.99. No subscription, nothing renews.",
+            paywallTerms(SubscriptionPlanSelection.LIFETIME, "£4.99", hasFreeTrial = false),
         )
         assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "range_gate", defaultToAnnualPlan = false),
+            "£29.99 a year. Renews every year until you cancel. Cancel anytime.",
+            paywallTerms(SubscriptionPlanSelection.ANNUAL, "£29.99/yr", hasFreeTrial = false),
         )
         assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "voice_gate", defaultToAnnualPlan = false),
+            "7 days free, then £29.99 a year. Renews every year until you cancel. Cancel anytime.",
+            paywallTerms(SubscriptionPlanSelection.ANNUAL, "£29.99", hasFreeTrial = true),
         )
         assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "qualified_training_gate", defaultToAnnualPlan = false),
-        )
-        assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "setup_upgrade_cta", defaultToAnnualPlan = true),
+            "£3.99 a month. Renews every month until you cancel. Cancel anytime.",
+            paywallTerms(SubscriptionPlanSelection.MONTHLY, "£3.99/mo", hasFreeTrial = false),
         )
     }
 
@@ -232,7 +229,6 @@ class PaywallSheetTest {
         assertEquals(
             SubscriptionPlanSelection.ANNUAL,
             initialPlanSelection(
-                entryPoint = "range_gate",
                 defaultToAnnualPlan = false,
                 availableProductIds = available,
                 billingCatalogProbed = true,

@@ -79,28 +79,22 @@ enum PaywallPlanSelection {
     case lifetime
 }
 
-private let highIntentAnnualEntryPoints: Set<PaywallEntryPoint> = [
-    .qualifiedTrainingGate,
-    .voiceGate,
-    .rangeGate,
-    .soundArsenalGate,
-    .repeatGate,
-]
+/// Lifetime unlocks the same Pro features as annual for less, so it is the plan we open on.
+func initialPaywallPlanSelection(defaultToAnnualExperiment: Bool) -> PaywallPlanSelection {
+    defaultToAnnualExperiment ? .annual : .lifetime
+}
 
-func initialPaywallPlanSelection(
-    entryPoint: PaywallEntryPoint,
-    defaultToAnnualExperiment: Bool
-) -> PaywallPlanSelection {
-    if defaultToAnnualExperiment {
-        return .annual
+/// What the buyer agrees to for the selected plan, using the store's own price.
+func paywallTerms(for plan: PaywallPlanSelection, price: String, hasFreeTrial: Bool) -> String {
+    let trial = hasFreeTrial ? "7 days free, then " : ""
+    switch plan {
+    case .lifetime:
+        return "One payment of \(price). No subscription, nothing renews."
+    case .annual:
+        return "\(trial)\(price) a year. Renews every year until you cancel. Cancel anytime."
+    case .monthly:
+        return "\(trial)\(price) a month. Renews every month until you cancel. Cancel anytime."
     }
-    if entryPoint == .setupUpgradeCTA {
-        return .lifetime
-    }
-    if highIntentAnnualEntryPoints.contains(entryPoint) {
-        return .annual
-    }
-    return .monthly
 }
 
 func shouldShowPaywallPlan(
@@ -147,17 +141,13 @@ struct PaywallSheet: View {
     static let subheadlineOutcomesFirst =
         "Longer random windows, combat callouts, and full-spectrum sounds — "
         + "built so every rep feels closer to live pressure."
-    static let dailyPriceHook = "All for under $0.15 a day with Pro."
-    static let subscriptionFooter =
-        "Plans from about $3.99/mo or save with annual (store price on checkout). Cancel anytime; "
-        + "subscription auto-renews until cancelled."
+    static let lifetimeHook = "Pay once. Keep Pro for good."
     static let featureTitle = "PRO FEATURES"
     static let featureRows = [
         "Full-length 60-minute random windows",
         "Combat + MMA callouts with live time checks",
         "Member-only sound arsenal — bells, horns, sirens",
         "Round-capped loops for pads, sparring, circuits",
-        "Ad-free Elite training — no rewarded-ad breaks",
         "Effortless setup — train, don't tinker",
     ]
 
@@ -183,7 +173,6 @@ struct PaywallSheet: View {
         self.defaultToAnnualExperiment = defaultToAnnualExperiment
         self.valueFramingVariant = valueFramingVariant
         _selectedPlan = State(initialValue: initialPaywallPlanSelection(
-            entryPoint: entryPoint,
             defaultToAnnualExperiment: defaultToAnnualExperiment
         ))
     }
@@ -224,6 +213,10 @@ struct PaywallSheet: View {
         case .annual: return ProManager.annualProductID
         case .lifetime: return ProManager.paywallProductID
         }
+    }
+
+    private var selectedPrice: String {
+        proManager.formattedPrice(for: selectedProductID)
     }
 
     private var productsEligibilityKey: String {
@@ -296,10 +289,11 @@ struct PaywallSheet: View {
 
                 VStack(spacing: 4) {
                     Text(displaySubheadline)
-                    Text(Self.dailyPriceHook)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.accentText)
-                    Text(Self.subscriptionFooter)
+                    if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
+                        Text(Self.lifetimeHook)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.accentText)
+                    }
                 }
                 .font(.caption)
                 .foregroundColor(.textSecondary)
@@ -356,8 +350,8 @@ struct PaywallSheet: View {
                 if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
                         title: "Lifetime",
-                        priceLabel: lifetimePrice,
-                        badge: "One-time",
+                        priceLabel: "\(lifetimePrice) once",
+                        badge: "Best Value",
                         isSelected: selectedPlan == .lifetime
                     ) {
                         selectedPlan = .lifetime
@@ -373,7 +367,7 @@ struct PaywallSheet: View {
                     PlanOptionRow(
                         title: "Annual",
                         priceLabel: "\(annualPrice)/year",
-                        badge: "Best Value",
+                        badge: nil,
                         isSelected: selectedPlan == .annual
                     ) {
                         selectedPlan = .annual
@@ -428,6 +422,16 @@ struct PaywallSheet: View {
                 .font(.footnote)
                 .foregroundColor(.textSecondary)
                 .multilineTextAlignment(.center)
+        } else {
+            Text(paywallTerms(
+                for: selectedPlan,
+                price: selectedPrice,
+                hasFreeTrial: introOfferEligibleProductIDs.contains(selectedProductID)
+            ))
+            .font(.footnote)
+            .foregroundColor(.textSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
         }
         PrimaryButton(title: ctaButtonTitle) {
             guard canPurchaseSelectedPlan else { return }
