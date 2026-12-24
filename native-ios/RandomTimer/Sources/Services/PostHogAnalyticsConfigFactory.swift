@@ -13,15 +13,8 @@ enum PostHogAnalyticsConfigFactory {
         config.captureApplicationLifecycleEvents = false
         config.captureScreenViews = false
         config.errorTrackingConfig.autoCapture = !isInternalUser
-        if !isInternalUser {
-            config.sessionReplay = true
-            config.sessionReplayConfig.maskAllTextInputs = true
-            config.sessionReplayConfig.maskAllImages = true
-            config.sessionReplayConfig.captureLogs = true
-            config.sessionReplayConfig.captureNetworkTelemetry = true
-            config.sessionReplayConfig.screenshotMode = true
-            config.sessionReplayConfig.throttleDelay = 1.0
-        }
+        // The question the user answers doesn't mention screen recordings, so there are none.
+        config.sessionReplay = false
         return config
     }
 #endif

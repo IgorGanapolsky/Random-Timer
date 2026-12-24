@@ -16,6 +16,11 @@ class PostHogAnalyticsConfigFactoryTest {
     }
 
     @Test
+    fun `screen recording is off`() {
+        assertFalse(PostHogAnalyticsConfigFactory.create(apiKey = "phc_test", isInternalUser = false).sessionReplay)
+    }
+
+    @Test
     fun `error tracking autocapture disabled for internal users`() {
         val config =
             PostHogAnalyticsConfigFactory.create(

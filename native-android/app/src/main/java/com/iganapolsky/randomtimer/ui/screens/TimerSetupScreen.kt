@@ -189,6 +189,8 @@ fun TimerSetupScreen(
     proSoundTrialActive: Boolean = false,
     showRewardedAdOffer: Boolean = false,
     onWatchRewardedAd: () -> Unit = {},
+    usageDataAllowed: Boolean = false,
+    onUsageDataAllowedChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -993,6 +995,7 @@ fun TimerSetupScreen(
                 AlarmSoundCard()
                 RepeatLoopCard()
                 SoundArsenalSection()
+                UsageDataSettingCard(allowed = usageDataAllowed, onAllowedChange = onUsageDataAllowedChange)
             }
         }
     }

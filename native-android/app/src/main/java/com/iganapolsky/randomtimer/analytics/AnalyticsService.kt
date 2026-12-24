@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.firebase.perf.FirebasePerformance
 import com.iganapolsky.randomtimer.BuildConfig
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
@@ -34,10 +36,42 @@ class AnalyticsService
         @Volatile
         private var lastPaywallExperimentVariant: String? = null
 
+        /** Remembers the user's answer and starts or stops sending at once. */
+        fun setUsageDataAllowed(
+            application: Application,
+            allowed: Boolean,
+        ) {
+            UsageDataChoice.save(
+                application,
+                if (allowed) UsageDataChoice.ALLOWED else UsageDataChoice.DECLINED,
+            )
+            if (allowed) {
+                initialize(application)
+                return
+            }
+            applyFirebaseCollection(allowed = false)
+            if (initialized) PostHog.optOut()
+            initialized = false
+        }
+
+        /** The manifest turns Firebase collection off; this turns it on only when the user agreed. */
+        private fun applyFirebaseCollection(allowed: Boolean) {
+            runCatching {
+                val crashlytics = FirebaseCrashlytics.getInstance()
+                crashlytics.isCrashlyticsCollectionEnabled = allowed
+                if (!allowed) crashlytics.deleteUnsentReports()
+            }
+            runCatching { FirebasePerformance.getInstance().isPerformanceCollectionEnabled = allowed }
+        }
+
         fun initialize(application: Application) {
             if (initialized) return
 
             prefs = application.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
+
+            val allowed = UsageDataChoice.load(application) == UsageDataChoice.ALLOWED
+            applyFirebaseCollection(allowed)
+            if (!allowed) return
 
             val isPersistentInternal = prefs?.getBoolean(KEY_IS_INTERNAL_USER, false) ?: false
             val distributionChannel = resolveDistributionChannel(application)
@@ -72,6 +106,8 @@ class AnalyticsService
                 )
 
             PostHogAndroid.setup(application, config)
+            // An earlier "Don't share" is stored by the SDK and outlives the app launch.
+            PostHog.optIn()
             analyticsContextProperties =
                 mapOf(
                     "platform" to "android",
@@ -287,7 +323,7 @@ class AnalyticsService
         }
 
         fun trackFirstTimerCompletedIfNeeded() {
-            if (!initialized) return
+            // The home screen reads this flag, so it is stored even when nothing is sent.
             val hasCompleted = prefs?.getBoolean(KEY_HAS_COMPLETED, false) ?: false
             if (!hasCompleted) {
                 track(AnalyticsEvents.FIRST_TIMER_COMPLETED)

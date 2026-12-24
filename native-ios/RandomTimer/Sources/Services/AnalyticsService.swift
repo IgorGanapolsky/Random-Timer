@@ -165,8 +165,22 @@ final class AnalyticsService { // swiftlint:disable:this type_body_length
         return props
     }
 
+    var isCollecting: Bool { initialized }
+
+    /// Starts or stops sending after the user changes their choice.
+    func setCollectionAllowed(_ allowed: Bool) {
+        if allowed {
+            initialize()
+            return
+        }
+#if canImport(PostHog)
+        if initialized { PostHogSDK.shared.optOut() }
+#endif
+        initialized = false
+    }
+
     func initialize() {
-        guard !initialized else { return }
+        guard !initialized, UsageDataChoice.load() == .allowed else { return }
         guard !apiKey.isEmpty else {
             let distinctId = getOrCreateDistinctId()
             CrashReportingService.shared.setUserId(distinctId)
@@ -177,6 +191,8 @@ final class AnalyticsService { // swiftlint:disable:this type_body_length
 #if canImport(PostHog)
         let config = PostHogAnalyticsConfigFactory.make(apiKey: apiKey, isInternalUser: isInternalUser)
         PostHogSDK.shared.setup(config)
+        // An earlier "Don't Share" is stored by the SDK and outlives the app launch.
+        PostHogSDK.shared.optIn()
 #endif
         initialized = true
         let distinctId = getOrCreateDistinctId()
@@ -453,7 +469,7 @@ final class AnalyticsService { // swiftlint:disable:this type_body_length
     }
 
     func trackFirstTimerCompletedIfNeeded() {
-        guard initialized else { return }
+        // The home screen reads this flag, so it is stored even when nothing is sent.
         let defaults = UserDefaults.standard
         guard !defaults.bool(forKey: hasFirstCompletedKey) else { return }
         track(AnalyticsEvents.firstTimerCompleted)

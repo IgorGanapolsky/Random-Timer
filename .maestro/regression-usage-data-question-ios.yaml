@@ -1,0 +1,26 @@
+appId: com.igorganapolsky.randomtimer
+---
+# The usage-data question comes first, takes "Don't Share", and can be changed in Settings.
+- launchApp:
+    clearState: true
+    arguments:
+      "-show-usage-data-question": "true"
+- extendedWaitUntil:
+    visible: "Share usage data?"
+    timeout: 20000
+- takeScreenshot: evidence/ios-usage-data-question
+- tapOn:
+    id: "usage_data_decline"
+- extendedWaitUntil:
+    visible:
+      id: "open_settings"
+    timeout: 10000
+- tapOn:
+    id: "open_settings"
+- scrollUntilVisible:
+    element:
+      id: "usage_data_toggle"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: evidence/ios-usage-data-setting
+- stopApp
