@@ -286,6 +286,7 @@ struct PaywallSheet: View {
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundColor(.textPrimary)
+                    .multilineTextAlignment(.center)
 
                 VStack(spacing: 4) {
                     Text(displaySubheadline)
