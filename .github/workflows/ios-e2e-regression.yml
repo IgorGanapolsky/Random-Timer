@@ -11,7 +11,6 @@ jobs:
       matrix:
         include:
           - {what: RandomTimerTests, os: macos-15, cfg: Debug}
-          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-15, cfg: Debug}
           - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-15, cfg: Release}
           - {what: RandomTimerUITests/RandomTimerUITests, os: macos-15, cfg: Debug}
           - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-26, cfg: Release}
