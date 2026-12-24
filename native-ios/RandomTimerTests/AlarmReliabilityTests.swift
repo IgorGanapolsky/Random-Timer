@@ -219,6 +219,48 @@ final class AlarmReliabilityTests: XCTestCase {
         await manager.cancelTimer()
     }
 
+    // MARK: - A timer started while the old one is still being restored
+
+    func testAnExpiredTimerFromLastTimeDoesNotStopANewOne() async {
+        await checkNewTimerSurvivesRestore(of: makeState(target: 10, startedSecondsAgo: 300, remaining: 8))
+    }
+
+    func testARunningTimerFromLastTimeDoesNotReplaceANewOne() async {
+        await checkNewTimerSurvivesRestore(of: makeState(target: 600, startedSecondsAgo: 60, remaining: 540))
+    }
+
+    func testAnExpiredTimerFromLastTimeIsClearedWhenNothingNewWasStarted() async {
+        let storage = makeRealStorage()
+        await storage.saveTimerState(makeState(target: 10, startedSecondsAgo: 300, remaining: 8))
+        let (manager, _) = makeManager(storage: storage)
+
+        await waitUntil { storage.loadTimerStateSync() == nil }
+
+        XCTAssertNil(storage.loadTimerStateSync())
+        XCTAssertNil(manager.timerState)
+    }
+
+    private func checkNewTimerSurvivesRestore(
+        of old: RandomTimer.TimerState,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let storage = makeRealStorage()
+        await storage.saveTimerState(old)
+        let liveActivity = HeldLiveActivity()
+        let (manager, _) = makeManager(storage: storage, liveActivity: liveActivity)
+
+        // Started, but not saved yet, while the app is still ending old Live Activities.
+        let new = makeState(target: 45, startedSecondsAgo: 0, remaining: 45)
+        manager._setTimerStateForTesting(new)
+        await waitUntil { liveActivity.waiting > 0 }
+        liveActivity.isHeld = false
+        try? await Task.sleep(for: .milliseconds(500))
+
+        XCTAssertEqual(manager.timerState?.targetDuration, 45, file: file, line: line)
+        await manager.cancelTimer()
+    }
+
     // MARK: - The chosen range is kept
 
     /// Rounds is 30-120 s, which is also the old default that the app moves to 5-30 s once.
@@ -308,12 +350,15 @@ final class AlarmReliabilityTests: XCTestCase {
         }
     }
 
-    private func makeManager(storage: TimerStorage = EmptyStorage()) -> (TimerManager, FakeNotifications) {
+    private func makeManager(
+        storage: TimerStorage = EmptyStorage(),
+        liveActivity: TimerLiveActivityHandling = NoLiveActivity()
+    ) -> (TimerManager, FakeNotifications) {
         let notifications = FakeNotifications()
         let manager = TimerManager(
             storageService: storage,
             notificationService: notifications,
-            liveActivityService: NoLiveActivity(),
+            liveActivityService: liveActivity,
             backgroundVoiceKeepAliveService: NoKeepAlive()
         )
         return (manager, notifications)
@@ -425,6 +470,21 @@ private struct NoLiveActivity: TimerLiveActivityHandling {
     func update(state: RandomTimer.TimerState) async {}
     func end() async {}
     func endAll() async {}
+}
+
+/// Ending the old Live Activities takes as long as the test wants.
+@MainActor
+private final class HeldLiveActivity: TimerLiveActivityHandling {
+    var isHeld = true
+    private(set) var waiting = 0
+
+    func start(state: RandomTimer.TimerState) async {}
+    func update(state: RandomTimer.TimerState) async {}
+    func end() async {}
+    func endAll() async {
+        waiting += 1
+        while isHeld { try? await Task.sleep(for: .milliseconds(20)) }
+    }
 }
 
 @MainActor
