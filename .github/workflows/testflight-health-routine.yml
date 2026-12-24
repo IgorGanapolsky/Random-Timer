@@ -1,168 +1,31 @@
 name: TestFlight & Xcode Cloud Daily Routine
-
+# Scratch branch, never merge: holds iOS 1.3.63 for a manual release after approval.
 on:
-  schedule:
-    # 8:00 AM America/New_York (EST = 13:00 UTC)
-    - cron: '0 13 * * *'
   workflow_dispatch:
-    inputs:
-      auto_heal:
-        description: 'Auto-trigger TestFlight push if latest develop iOS commit failed or missed TestFlight'
-        required: false
-        default: true
-        type: boolean
-
 concurrency:
-  group: testflight-daily-routine
-  cancel-in-progress: true
-
+  group: hold-ios-1363
 permissions:
   contents: read
-  actions: write
-
 jobs:
-  health-and-auto-heal:
-    name: Daily TestFlight & Xcode Cloud Watchdog
+  hold:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: develop
-          fetch-depth: 50
-
-      - name: Setup Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-
-      - name: Install App Store Connect Python dependencies
-        run: |
-          python -m pip install --only-binary :all: pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
-
-      - name: Write App Store Connect API key
+      - run: python -m pip install --only-binary :all: pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
+      - name: Read, set manual release if still in review, read back
         env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
-          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          for name in APPSTORE_PRIVATE_KEY APPSTORE_KEY_ID APPSTORE_ISSUER_ID; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing required secret: $name"
-              exit 1
-            fi
-          done
-          mkdir -p ~/.appstoreconnect/private_keys
-          KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8
-          printf '%s' "$APPSTORE_PRIVATE_KEY" > "$KEY_PATH"
-          python scripts/normalize_pem.py "$KEY_PATH"
-
-      - name: Audit Xcode Cloud, auto-bootstrap if newly linked, and verify TestFlight visibility
-        id: audit
-        env:
-          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
-          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
-          APPSTORE_PRIVATE_KEY_PATH: ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.APPSTORE_KEY_ID }}.p8
-          TESTFLIGHT_INTERNAL_GROUPS: ${{ vars.TESTFLIGHT_INTERNAL_GROUPS || secrets.TESTFLIGHT_GROUPS || 'Internal Testers' }}
-          TESTFLIGHT_REQUIRED_TESTERS: ${{ vars.TESTFLIGHT_INTERNAL_TESTERS || secrets.TESTFLIGHT_INTERNAL_TESTERS || 'iganapolsky@gmail.com' }}
-        run: |
-          set -euo pipefail
-          VERSION="$(python scripts/source_versions.py --repo-root . --format value --key IOS_VERSION_NAME)"
-
-          set +e
-          STATUS_JSON="$(python scripts/asc/xcode_cloud.py --json status)"
-          STATUS_RC=$?
-          set -e
-          printf '%s\n' "$STATUS_JSON"
-
-          PARSED="$(printf '%s' "$STATUS_JSON" | python -c 'import json, sys; d = json.load(sys.stdin); b = d.get("recent_testflight_builds") or []; t = b[0] if b else {}; mv = t.get("marketing_version"); bn = t.get("build_number"); ps = t.get("processing_state"); print(str(bool(d.get("scm_linked"))).lower()); print(str(bool(d.get("xcode_cloud_ready"))).lower()); print(str(d.get("setup_url") or "")); print(f"{mv} ({bn}) {ps}" if b else "none")')"
-
-          SCM_LINKED="$(printf '%s\n' "$PARSED" | sed -n '1p')"
-          XC_READY="$(printf '%s\n' "$PARSED" | sed -n '2p')"
-          SETUP_URL="$(printf '%s\n' "$PARSED" | sed -n '3p')"
-          LATEST_BUILD="$(printf '%s\n' "$PARSED" | sed -n '4p')"
-
-          # If Igor recently completed the one-time GitHub link in App Store Connect, bootstrap workflow automatically.
-          BOOTSTRAP_NOTE="Not needed"
-          if [ "$SCM_LINKED" = "true" ] && [ "$XC_READY" != "true" ]; then
-            set +e
-            BOOT_OUT="$(python scripts/asc/xcode_cloud.py --json bootstrap --branch develop)"
-            BOOT_RC=$?
-            set -e
-            printf '%s\n' "$BOOT_OUT"
-            BOOTSTRAP_NOTE="Auto-bootstrap executed (rc=${BOOT_RC})"
-          elif [ "$SCM_LINKED" != "true" ]; then
-            BOOTSTRAP_NOTE="Waiting on one-time GitHub SCM link in ASC (${SETUP_URL}); Fastlane zero-approval rail active."
-          fi
-
-          # Verify Igor's iPhone TestFlight internal visibility for current marketing version.
-          set +e
-          VIS_OUT="$(python scripts/ensure_internal_distribution.py \
-            --platform ios \
-            --ios-version "$VERSION" \
-            --ios-groups "$TESTFLIGHT_INTERNAL_GROUPS" \
-            --ios-required-testers "$TESTFLIGHT_REQUIRED_TESTERS" 2>&1)"
-          VIS_RC=$?
-          set -e
-          printf '%s\n' "$VIS_OUT"
-
-          {
-            echo "### Random Timer Daily TestFlight & Xcode Cloud Routine"
-            echo "- Marketing Version: \`${VERSION}\`"
-            echo "- Latest ASC Build: \`${LATEST_BUILD}\`"
-            echo "- TestFlight Visibility (\`${TESTFLIGHT_REQUIRED_TESTERS}\`): $([ "$VIS_RC" -eq 0 ] && echo 'VISIBLE' || echo 'NEEDS_ATTENTION')"
-            echo "- Xcode Cloud SCM Linked: \`${SCM_LINKED}\` | Ready: \`${XC_READY}\`"
-            echo "- Xcode Cloud Note: ${BOOTSTRAP_NOTE}"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          echo "vis_rc=${VIS_RC}" >> "$GITHUB_OUTPUT"
-
-      - name: Check develop delivery and recover only on explicit dispatch
-        if: github.event_name == 'schedule' || inputs.auto_heal == true
-        env:
-          GH_TOKEN: ${{ secrets.ADMIN_TOKEN || github.token }}
-          REPO: ${{ github.repository }}
-          VIS_RC: ${{ steps.audit.outputs.vis_rc }}
-        run: |
-          set -euo pipefail
-          DEVELOP_SHA="$(gh api "repos/${REPO}/commits/develop" --jq '.sha')"
-          LATEST_IOS_SHA="$(git log -n 1 --format=%H -- native-ios content/pro_audio || true)"
-          RUNS_JSON="$(gh run list --repo "$REPO" --workflow "Xcode Cloud & TestFlight Push" --branch develop --limit 10 --json databaseId,headSha,status,conclusion,createdAt)"
-
-          ACTIVE_COUNT="$(printf '%s' "$RUNS_JSON" | jq '[.[] | select(.status == "in_progress" or .status == "queued")] | length')"
-          LAST_CONCLUSION="$(printf '%s' "$RUNS_JSON" | jq -r '.[0].conclusion // "none"')"
-          LAST_SUCCESS_SHA="$(printf '%s' "$RUNS_JSON" | jq -r '[.[] | select(.conclusion == "success")][0].headSha // ""')"
-
-          IOS_BEHIND="false"
-          if [ -n "$LATEST_IOS_SHA" ]; then
-            if [ -z "$LAST_SUCCESS_SHA" ]; then
-              IOS_BEHIND="true"
-            elif ! git merge-base --is-ancestor "$LATEST_IOS_SHA" "$LAST_SUCCESS_SHA" 2>/dev/null; then
-              IOS_BEHIND="true"
-            fi
-          fi
-
-          echo "develop=${DEVELOP_SHA:0:10} latest_ios=${LATEST_IOS_SHA:0:10} last_success=${LAST_SUCCESS_SHA:0:10} ios_behind=${IOS_BEHIND} last_conclusion=${LAST_CONCLUSION} vis_rc=${VIS_RC}"
-
-          if [ "$ACTIVE_COUNT" -gt 0 ]; then
-            echo "A TestFlight push is already active/queued; skipping duplicate dispatch."
-            exit 0
-          fi
-
-          if [ "$VIS_RC" -ne 0 ] || [ "$LAST_CONCLUSION" = "failure" ] || [ "$IOS_BEHIND" = "true" ]; then
-            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
-              echo "::error::TestFlight delivery unverified. Check the native Xcode Cloud build before requesting manual recovery."
-              echo "- Delivery needs investigation. No replacement build requested." >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
-            echo "Triggering auto-heal Xcode Cloud & TestFlight Push for develop (${DEVELOP_SHA:0:10})..."
-            gh workflow run xcode-cloud-testflight.yml \
-              --repo "$REPO" \
-              --ref develop \
-              -f mode=auto \
-              -f ref=develop
-            echo "- Auto-Heal: Dispatched recovery run for \`develop\` (\`${DEVELOP_SHA:0:10}\`, ios_behind=\`${IOS_BEHIND}\`)." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "TestFlight delivery is healthy; no recovery dispatch needed."
-            echo "- Auto-Heal: Healthy (latest iOS commit \`${LATEST_IOS_SHA:0:10}\` already delivered)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY="$HOME/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8"
+          printf '%s' "$APPSTORE_PRIVATE_KEY" > "$KEY"
+          python scripts/normalize_pem.py "$KEY"
+          python scripts/hold_release.py
