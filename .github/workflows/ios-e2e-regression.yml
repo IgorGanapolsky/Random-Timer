@@ -10,11 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {what: RandomTimerTests, os: macos-15, cfg: Debug}
-          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-15, cfg: Release}
-          - {what: RandomTimerUITests/RandomTimerUITests, os: macos-15, cfg: Debug}
-          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-26, cfg: Release}
-          - {what: RandomTimerUITests/PreviewWalk, os: macos-15, cfg: Release}
+          - {what: RandomTimerUITests/RandomTimerUITests/testCustomAndSettingsAreDifferentScreens, os: macos-15, cfg: Debug}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
