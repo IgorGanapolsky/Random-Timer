@@ -45,20 +45,30 @@ if "group.com.iganapolsky.randomtimer" not in groups:
 print("[xcode-cloud] Entitlements verified clean:", sorted(data.keys()))
 PY
 
-# 2. Optional Firebase GoogleService-Info.plist hydration from Xcode Cloud secret env vars.
+# 2. Optional Firebase GoogleService-Info.plist + POSTHOG_API_KEY hydration from env vars or GCP Secret Manager.
 if [[ -n "${GOOGLE_SERVICE_INFO_PLIST_B64:-}" ]]; then
   printf '%s' "${GOOGLE_SERVICE_INFO_PLIST_B64}" | tr -d '\n\r ' | base64 --decode > "${GOOGLE_PLIST}"
   echo "[xcode-cloud] Hydrated GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST_B64"
 elif [[ -n "${GOOGLE_SERVICE_INFO_PLIST:-}" ]]; then
   printf '%s' "${GOOGLE_SERVICE_INFO_PLIST}" > "${GOOGLE_PLIST}"
   echo "[xcode-cloud] Hydrated GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST"
-else
+fi
+
+if [[ -n "${GCP_XCODE_CLOUD_SA_JSON_B64:-}" || -n "${GCP_XCODE_CLOUD_SA_JSON:-}" ]]; then
+  if [[ ! -f "${GOOGLE_PLIST}" || -z "${POSTHOG_API_KEY:-}" ]]; then
+    python3 "${SCRIPT_DIR}/hydrate_gcp_secrets.py" \
+      --plist "${GOOGLE_PLIST}" \
+      --pbxproj "${PBXPROJ}"
+  fi
+fi
+
+if [[ ! -f "${GOOGLE_PLIST}" ]]; then
   echo "[xcode-cloud] GoogleService-Info.plist env not set; build phase will skip Firebase Crashlytics cleanly"
 fi
 
 if [[ -n "${POSTHOG_API_KEY:-}" ]]; then
   echo "[xcode-cloud] POSTHOG_API_KEY is configured in environment"
-else
+elif [[ -z "${GCP_XCODE_CLOUD_SA_JSON_B64:-}" && -z "${GCP_XCODE_CLOUD_SA_JSON:-}" ]]; then
   echo "[xcode-cloud] POSTHOG_API_KEY not set in environment; using build setting default"
 fi
 
