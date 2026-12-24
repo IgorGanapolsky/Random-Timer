@@ -207,6 +207,22 @@ final class RandomTimerUITests: XCTestCase {
         XCTAssertTrue(detailSummary.waitForExistence(timeout: 2.0))
     }
 
+    func testProOwnersFindPrivacyAndTermsInSettings() {
+        let app = launchProApp()
+        ensureSetupScreen(app)
+        openSettingsSheet(app)
+
+        for label in ["Privacy Policy", "Terms of Use (EULA)"] {
+            let link = app.descendants(matching: .any)[label].firstMatch
+            for _ in 0..<6 where !link.isHittable { app.swipeUp() }
+            XCTAssertTrue(link.isHittable, label)
+        }
+
+        app.descendants(matching: .any)["Privacy Policy"].firstMatch.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15.0))
+    }
+
     func testProSetupShowsVoiceCalloutsOffByDefault() {
         let app = launchProApp()
         ensureSetupScreen(app)

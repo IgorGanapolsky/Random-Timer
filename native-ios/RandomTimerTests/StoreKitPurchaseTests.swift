@@ -31,7 +31,7 @@ final class StoreKitPurchaseTests: XCTestCase {
         let manager = ProManager()
         await manager.fetchProduct()
         XCTAssertEqual(Set(manager.products.map(\.id)), ProManager.productIDs)
-        XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$4.99")
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$59.99")
         XCTAssertEqual(manager.formattedPrice(for: ProManager.monthlyProductID), "$3.99")
         XCTAssertEqual(manager.formattedPrice(for: ProManager.annualProductID), "$29.99")
     }

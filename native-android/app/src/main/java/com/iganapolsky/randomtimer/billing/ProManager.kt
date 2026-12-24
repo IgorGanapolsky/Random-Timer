@@ -56,6 +56,9 @@ class ProManager
             const val ELITE_PRODUCT_ID = "elite_tactical"
             const val PRO_PRODUCT_ID = ELITE_PRODUCT_ID
 
+            /** Shown only when Google Play has not sent the store price. Keep it equal to the US store price. */
+            const val FALLBACK_LIFETIME_PRICE = "$59.99"
+
             /** Monthly subscription: $3.99/month. Must be created in Google Play Console as a
              *  subscription product with billing period P1M under the same base plan as ELITE. */
             const val MONTHLY_PRODUCT_ID = "elite_tactical_monthly"
@@ -758,7 +761,7 @@ class ProManager
                     selectSubscriptionOfferByPeriod(details?.toSubscriptionOffers().orEmpty(), "P1M")
                         ?.displayPrice ?: "$3.99"
                 else ->
-                    details?.oneTimePurchaseOfferDetails?.formattedPrice ?: "$4.99"
+                    details?.oneTimePurchaseOfferDetails?.formattedPrice ?: FALLBACK_LIFETIME_PRICE
             }
         }
 
@@ -813,7 +816,7 @@ class ProManager
                 }
                 else -> {
                     // One-time purchase
-                    val micros = details?.oneTimePurchaseOfferDetails?.priceAmountMicros ?: 4_990_000L // fallback: $4.99
+                    val micros = details?.oneTimePurchaseOfferDetails?.priceAmountMicros ?: 59_990_000L // fallback: $59.99
                     micros / 1_000_000.0
                 }
             }

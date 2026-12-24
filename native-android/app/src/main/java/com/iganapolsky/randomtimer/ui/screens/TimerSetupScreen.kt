@@ -98,6 +98,7 @@ import com.iganapolsky.randomtimer.ui.components.DrillPresetSection
 import com.iganapolsky.randomtimer.ui.components.FullHeightSheet
 import com.iganapolsky.randomtimer.ui.components.GlassCard
 import com.iganapolsky.randomtimer.ui.components.IconLabel
+import com.iganapolsky.randomtimer.ui.components.LegalLinks
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
 import com.iganapolsky.randomtimer.ui.components.ProLockChip
 import com.iganapolsky.randomtimer.ui.components.ProUpsellCard
@@ -990,6 +991,7 @@ fun TimerSetupScreen(
                 AlarmSoundCard()
                 RepeatLoopCard()
                 SoundArsenalSection()
+                LegalLinks()
             }
         }
     }
