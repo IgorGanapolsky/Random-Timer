@@ -5,14 +5,18 @@ permissions:
   contents: read
 jobs:
   purchase:
-    name: Purchase tests (${{ matrix.what }}, ${{ matrix.os }})
+    name: Purchase tests (${{ matrix.what }}, ${{ matrix.os }}, ${{ matrix.cfg }})
     strategy:
       fail-fast: false
       matrix:
-        what: [RandomTimerTests, RandomTimerUITests/PaywallPurchaseUITests, RandomTimerUITests/RandomTimerUITests]
-        os: [macos-15]
+        include:
+          - {what: RandomTimerTests, os: macos-15, cfg: Debug}
+          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-15, cfg: Debug}
+          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-15, cfg: Release}
+          - {what: RandomTimerUITests/RandomTimerUITests, os: macos-15, cfg: Debug}
+          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-26, cfg: Release}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - name: Versions
@@ -38,7 +42,7 @@ jobs:
         working-directory: native-ios
         run: |
           set -o pipefail
-          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer \
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -configuration ${{ matrix.cfg }} ENABLE_TESTABILITY=YES \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" \
             -only-testing:${{ matrix.what }} -resultBundlePath build/P.xcresult \
             'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI' CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|Test Suite|XCTAssert|\*\*|SKInternal|ASDError|failed:|Executed" | head -400
