@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-      - run: python -m pip install --only-binary :all: pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
+      - run: python -m pip install pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5
       - name: Read, set manual release if still in review, read back
         env:
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
