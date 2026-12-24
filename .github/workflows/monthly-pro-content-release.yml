@@ -1,8 +1,8 @@
 # Monthly Pro Content Release Pipeline
 #
-# Runs on the 1st of each month at 08:00 UTC (+ manual dispatch).
-# Generates verified Pro audio updates via ElevenLabs, then dispatches store release automation.
-# Public store availability must still be proven by store read-back; App Review timing is not guaranteed.
+# Started by hand only. Generates Pro audio updates via ElevenLabs (paid credits), merges them
+# into develop and prepares a release branch. It stops there: under the release mandate, nothing
+# goes to a store until the exact build is fully tested end to end and Igor has said yes.
 #
 # Required Secrets:
 #   ELEVENLABS_API_KEY  — ElevenLabs API key (voice callouts + sound generation)
@@ -11,13 +11,11 @@
 # Optional Secrets:
 #   FREESOUND_API_TOKEN — Freesound OAuth token (bonus CC0 sound effects)
 #
-# Store publishing secrets (Android + iOS) are documented in native-release.yml.
+# Store publishing is separate: ios-submit-review.yml and native-release.yml.
 
 name: Monthly Pro Content Release
 
 on:
-  schedule:
-    - cron: "0 8 1 * *"
   workflow_dispatch:
     inputs:
       skip_voice:
@@ -25,7 +23,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: "Dry-run: generate content but do not commit or publish"
+        description: "Dry-run: generate content but do not commit it"
         type: boolean
         default: false
 
@@ -393,37 +391,17 @@ jobs:
           python -m pytest "${test_files[@]}" -v --tb=short
 
   # ============================================================
-  # Job 4 — Submit store release
+  # Job 4 — Report the prepared release (nothing is sent to a store)
   # ============================================================
-  publish-production:
-    name: "Submit App Store + publish Play Store"
+  release-prepared:
+    name: "Report prepared release branch"
     needs: [generate-content, merge-and-cut-release, regression-gate]
     if: needs.merge-and-cut-release.outputs.release_branch != '' && needs.regression-gate.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
+    timeout-minutes: 5
+    permissions: {}
 
     steps:
-      - name: Dispatch Native App Release
-        env:
-          GH_TOKEN: ${{ secrets.PROJECT_PAT }}
-          RELEASE_BRANCH: ${{ needs.merge-and-cut-release.outputs.release_branch }}
-          RELEASE_VERSION: ${{ needs.merge-and-cut-release.outputs.release_version }}
-        run: |
-          set -euo pipefail
-          gh workflow run "Native App Release" \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref "${RELEASE_BRANCH}" \
-            -f platform=both \
-            -f android_track=production \
-            -f submit_review=true \
-            -f confirm_ios_only_release=false \
-            -f skip_internal_signoff=false \
-            -f skip_production_signoff=true
-          echo "Dispatched Native App Release for ${RELEASE_BRANCH}"
-
       - name: Pipeline summary
         env:
           RELEASE_VERSION: ${{ needs.merge-and-cut-release.outputs.release_version }}
@@ -431,15 +409,14 @@ jobs:
           RELEASE_BRANCH: ${{ needs.merge-and-cut-release.outputs.release_branch }}
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" <<SUMMARY
-          ## Monthly Pro Content Release — Dispatch Complete
+          ## Monthly Pro Content: release branch prepared
 
-          | Field           | Value                                              |
-          |-----------------|----------------------------------------------------|
-          | Version         | ${RELEASE_VERSION}                                 |
-          | Month           | ${MONTH_LABEL//-/ }                                |
-          | Release branch  | ${RELEASE_BRANCH}                                  |
-          | Platforms       | iOS App Review submission + Android Play production |
+          | Field           | Value                |
+          |-----------------|----------------------|
+          | Version         | ${RELEASE_VERSION}   |
+          | Month           | ${MONTH_LABEL//-/ }  |
+          | Release branch  | ${RELEASE_BRANCH}    |
 
-          Native App Release dispatched. Use that run for final store-upload evidence.
+          Nothing was sent to a store. The release mandate comes first: full end-to-end test of the exact build, then Igor's yes.
           Public store availability must still be proven by public-store-version-readback.yml before publication is claimed.
           SUMMARY
