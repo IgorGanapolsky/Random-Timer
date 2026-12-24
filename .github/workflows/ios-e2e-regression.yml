@@ -10,7 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {what: RandomTimerUITests/RandomTimerUITests/testCustomAndSettingsAreDifferentScreens, os: macos-15, cfg: Debug}
+          - {what: RandomTimerTests/RetryDiag, os: macos-15, cfg: Debug}
+          - {what: RandomTimerTests/RetryDiag, os: macos-26, cfg: Debug}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -46,7 +47,7 @@ jobs:
           xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -configuration ${{ matrix.cfg }} ENABLE_TESTABILITY=YES \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.sim_id }}" \
             -only-testing:${{ matrix.what }} -resultBundlePath build/P.xcresult \
-            'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI' CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|Test Suite|XCTAssert|\*\*|SKInternal|ASDError|failed:|Executed" | head -400
+            'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI' CODE_SIGN_IDENTITY=- 2>&1 | grep -E "error:|Test Case|Test Suite|XCTAssert|DIAG|\*\*|SKInternal|ASDError|failed:|Executed" | head -400
       - uses: actions/upload-artifact@v7
         if: always()
         with:

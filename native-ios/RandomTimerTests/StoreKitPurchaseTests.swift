@@ -154,3 +154,49 @@ final class StoreKitPurchaseTests: XCTestCase {
         return condition()
     }
 }
+
+/// Scratch only: finds what lets a purchase through again after a simulated failure.
+@MainActor
+final class RetryDiag: XCTestCase {
+    private func make() throws -> SKTestSession {
+        let config = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("RandomTimer/StoreKit/RandomTimer.storekit")
+        let s = try SKTestSession(contentsOf: config)
+        s.resetToDefaultState(); s.disableDialogs = true; s.clearTransactions()
+        return s
+    }
+    private func buy(_ tag: String) async {
+        do {
+            let p = try await Product.products(for: [ProManager.baseProductID])
+            guard let p = p.first else { print("DIAG \(tag) no product"); return }
+            let r = try await p.purchase()
+            print("DIAG \(tag) result", String(describing: r).prefix(60))
+        } catch { print("DIAG \(tag) error", String(reflecting: error).prefix(500)) }
+    }
+    func testNetworkError() async throws {
+        var s = try make()
+        await buy("net0-clean"); s.clearTransactions()
+        try await s.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .purchase)
+        await buy("net1-failing")
+        try await s.setSimulatedError(nil, forAPI: .purchase)
+        print("DIAG simulated now", String(describing: await s.simulatedError(forAPI: .purchase)))
+        await buy("net2-cleared")
+        try await Task.sleep(for: .seconds(3)); await buy("net3-after3s")
+        s.resetToDefaultState(); s.disableDialogs = true; await buy("net4-reset")
+        s = try make(); await buy("net5-newsession")
+    }
+    func testPurchaseError() async throws {
+        let s = try make()
+        try await s.setSimulatedError(.purchase(.productUnavailable), forAPI: .purchase)
+        await buy("pur1-failing")
+        try await s.setSimulatedError(nil, forAPI: .purchase)
+        await buy("pur2-cleared")
+    }
+    func testUnknownError() async throws {
+        let s = try make()
+        try await s.setSimulatedError(.generic(.unknown), forAPI: .purchase)
+        await buy("unk1-failing")
+        try await s.setSimulatedError(nil, forAPI: .purchase)
+        await buy("unk2-cleared")
+    }
+}
