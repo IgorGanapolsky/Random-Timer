@@ -1,49 +1,32 @@
 TRAIN FOR CHAOS. NOT RHYTHM.
 
-Random Tactical Timer is an unpredictable interval and round timer built for combat sports, reaction training, and HIIT—not another metronome you can anticipate.
+A normal round timer teaches you when to expect the bell. This one goes off at a random moment, so it trains reaction instead of rhythm.
 
-Set a min–max window; the app fires at a random moment inside it. You stay ready, react to the cue, and train real composure under pressure.
+Pick a range, like 5 to 30 seconds. Tap Start. The time left stays hidden until the alarm sounds, and then you move.
 
-WHY FIGHTERS & COACHES USE IT
-• Stop counting down—train response to the signal
-• Pattern-interrupt rounds for sparring, pads, and conditioning
-• Hidden countdown so athletes cannot watch the clock
-• Loop mode for continuous random rounds (Pro: cap rounds 1–100)
+HOW FIGHTERS USE IT
+• Shadowboxing: throw a combination every time it sounds
+• Heavy bag: work light, then explode on the cue
+• Pads and sparring: start, switch or sprint when it goes off
+• BJJ and wrestling: scramble or reset position on the signal
+• HIIT and conditioning: no clock to pace yourself against
 
-BUILT FOR
-• Boxing: pad rounds, bag work, shadowboxing flurries
-• MMA, Muay Thai, kickboxing: reaction and combo drills
-• BJJ & wrestling: scrambles, transitions, positional drills
-• Military combatives, self-defense scenarios, first-responder drills
-• HIIT, Tabata, CrossFit WODs that punish predictability
+FREE
+• Four drills ready to go: Shadow, Sparring, Rounds and Circuit
+• Your own range, up to 5 minutes
+• Loop mode: a new random interval starts by itself
+• Loud alarms and vibration
 
-KEY FEATURES
-• True random trigger inside your chosen range
-• Loud alarms, haptics, and volume control for gym floor use
-• Reliable background timing (Android foreground service)
+PRO
+• Random ranges up to 60 minutes
+• Male or female voice callouts during the round
+• Every alarm sound: bell, gong, air horn, buzzer, whistle, siren and more
+• Stop after a set number of rounds, 1 to 100
 
-PRO TACTICAL (OPTIONAL)
-• Coach voice callouts—male or female cues mid-round
-• Command-style previews and elapsed-time callouts for pressure drills
-• Sound Arsenal: bells, horns, sirens, and expanded alarm library
-• Up to 60-minute sessions and structured round loops
-• Fresh Pro voice callouts and sounds added monthly
+Pro is a one-time purchase that you keep. Monthly and yearly subscriptions are also offered.
 
-HOW IT WORKS
-1. Set your range (e.g. 15 seconds to 3 minutes)
-2. Tap Start and train—move, drill, spar, or hold position
-3. Explode on the cue; loop for stress rounds
+No account needed.
 
-FAQ (FOR ATHLETES & COACHES)
-• What is Random Tactical Timer? Random Tactical Timer is a random interval / round timer that fires inside your min–max range so you train reaction, not rhythm.
-• Who is Random Tactical Timer for? Boxers, MMA, BJJ, wrestling, Muay Thai, kickboxing, HIIT, and tactical coaches who need unpredictable cues.
-• How is Random Tactical Timer different from Tabata or fixed round timers? Fixed timers teach anticipation. Random Tactical Timer removes the predictable beep.
-• Where can I learn more? https://igorganapolsky.github.io/Random-Timer/ai-visibility/
+Subscriptions renew until you cancel them in Google Play. The price is shown before you buy.
 
-SEARCH TERMS THIS APP SERVES
-Random interval timer • Round timer • Boxing timer • MMA timer • BJJ timer • Reaction training • Tabata timer • HIIT timer • Sparring timer • Wrestling drills
-
-SUBSCRIPTION
-Pro is optional. Monthly and annual plans and regional pricing appear on the purchase sheet before you confirm. A one-time upgrade may be offered depending on Play configuration in your region.
-
-Privacy Policy and terms are linked on this store listing. Optional anonymous product analytics may be used to improve stability and features.
+The app sends usage analytics and crash reports so problems get fixed. See the Privacy Policy.

@@ -13,7 +13,8 @@ def test_android_store_copy_uses_reaction_positioning() -> None:
     ).read_text(encoding="utf-8").strip()
 
     assert "TRAIN FOR CHAOS. NOT RHYTHM." in full_description
-    assert "unpredictable interval" in full_description.lower()
+    assert "random moment" in full_description.lower()
+    assert "search terms" not in full_description.lower()  # Google Play treats keyword lists as spam
     assert "reaction" in full_description.lower()
     assert "wrestling" in full_description.lower()
     assert "serious fighters and operators" not in full_description
@@ -44,7 +45,7 @@ def test_ios_store_copy_matches_reaction_positioning() -> None:
     assert "wrestling" in description.lower()
     assert len(subtitle) <= 30
     assert "react" in subtitle.lower()
-    assert "pressure" in subtitle.lower()
+    assert "boxing" in subtitle.lower()
     assert len(promotional_text) <= 170
     assert "unpredictable" in promotional_text.lower()
     assert "ai coach" not in promotional_text.lower()
@@ -54,3 +55,23 @@ def test_ios_store_copy_matches_reaction_positioning() -> None:
     assert "boxing" not in keyword_tokens
     assert "bjj" in keyword_tokens
     assert "wrestling" in keyword_tokens
+
+
+def test_store_names_carry_the_phrase_people_search_for() -> None:
+    ios_name = (REPO_ROOT / "native-ios/fastlane/metadata/en-US/name.txt").read_text(encoding="utf-8").strip()
+    android_title = (
+        REPO_ROOT / "native-android/fastlane/metadata/android/en-US/title.txt"
+    ).read_text(encoding="utf-8").strip()
+
+    for name in (ios_name, android_title):
+        assert len(name) <= 30
+        assert name == "Random Tactical Interval Timer"
+
+
+def test_ios_store_copy_promises_no_plan_or_price_the_store_does_not_offer() -> None:
+    description = (
+        REPO_ROOT / "native-ios/fastlane/metadata/en-US/description.txt"
+    ).read_text(encoding="utf-8").lower()
+
+    assert "$" not in description
+    assert "month" not in description
