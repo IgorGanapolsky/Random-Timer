@@ -1,8 +1,4 @@
-More reliable timers.
+A clearer Pro screen.
 
-• Alarms no longer go off early after you pause, resume, leave the app and come back
-• A loop with a set number of rounds stops at that number, even in the background
-• A paused timer is still there after you quit the app
-• The Rounds drill stays selected
-• Fixed a crash that could happen to Pro users just after opening the app
-• You're told about new audio only when a new pack comes out
+• It opens on the one-time plan: pay once and keep Pro
+• It shows the price and terms of the plan you pick, and nothing else

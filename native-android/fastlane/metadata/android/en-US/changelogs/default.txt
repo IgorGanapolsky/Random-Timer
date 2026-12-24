@@ -1,6 +1,3 @@
-• New look: pick a drill and tap one big Start button
-• Custom Range and Settings now have their own screens
-• Alarms keep sounding when your phone is locked
-• A timer comes back after your phone restarts
-• After you silence an alarm and tap Reset, the next one shows its full alert again
-• The notification shows your range, not the exact time of the alarm
+• Clearer Pro screen: it opens on the one-time plan, so you pay once and keep Pro
+• It shows the price and terms of the plan you pick, and nothing else
+• Your range is readable again when you turn the phone sideways

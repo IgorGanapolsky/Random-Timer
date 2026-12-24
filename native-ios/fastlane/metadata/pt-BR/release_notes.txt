@@ -1,8 +1,4 @@
-Timers mais confiáveis.
+Uma tela Pro mais clara.
 
-• O alarme não toca mais antes da hora depois que você pausa, retoma, sai do app e volta
-• Um loop com número definido de rounds para nesse número, mesmo em segundo plano
-• Um timer pausado continua lá depois que você fecha o app
-• O treino Rounds continua selecionado
-• Corrigida uma falha que podia fechar o app para usuários Pro logo após a abertura
-• Você só é avisado sobre novos áudios quando sai um pacote novo
+• Ela abre no plano de pagamento único: pague uma vez e fique com o Pro
+• Ela mostra só o preço e as condições do plano que você escolher
