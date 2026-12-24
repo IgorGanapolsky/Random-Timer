@@ -426,15 +426,25 @@ final class PreviewWalk: XCTestCase {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", d)).firstMatch.tap(); sleep(2)
         }
         let start = app.buttons.matching(NSPredicate(format: "label IN {'Start First Drill', 'Start Timer'}")).firstMatch
-        start.tap(); sleep(3); shot("running")
         let silence = app.buttons["Silence"]
+        // First timer ever: leave the notification question open; the timer must still go off.
+        start.tap(); sleep(3); shot("question open")
+        print("DIAG question open: \(allow.exists)")
+        XCTAssertTrue(silence.waitForExistence(timeout: 45), "first timer must go off behind the question")
+        print("DIAG alarm while question open: \(allow.exists)"); shot("alarm behind question")
+        if allow.exists { allow.tap(); sleep(2) }
+        XCTAssertTrue(silence.exists, "answering must not restart the timer"); shot("after allow")
+        app.buttons["Stop"].tap(); sleep(3)
+        if app.buttons["Not now"].exists { app.buttons["Not now"].tap(); sleep(1) }
+        print("DIAG clean walk starts \(Date().timeIntervalSince1970)")
+        start.tap(); sleep(3); shot("running")
         XCTAssertTrue(silence.waitForExistence(timeout: 45)); sleep(2); shot("alarm")
         app.buttons["Stop"].tap(); sleep(3); shot("after stop")
         if app.buttons["Not now"].exists { app.buttons["Not now"].tap(); sleep(1) }
         app.buttons["Settings"].tap(); sleep(3); shot("settings")
         app.swipeUp(velocity: .slow); sleep(2); shot("settings lower")
         app.buttons["Done"].tap(); sleep(2)
-        app.buttons["Custom range, open settings"].tap(); sleep(3); shot("custom")
+        app.buttons["open_custom_range"].tap(); sleep(3); shot("custom")
         app.buttons["Done"].tap(); sleep(1)
         app.buttons["Unlock Pro"].tap(); sleep(4); shot("pro")
         app.swipeUp(velocity: .slow); sleep(3); shot("pro lower")

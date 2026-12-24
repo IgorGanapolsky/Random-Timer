@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {what: RandomTimerTests/RetryDiag, os: macos-15, cfg: Debug}
-          - {what: RandomTimerTests/RetryDiag, os: macos-26, cfg: Debug}
+          - {what: RandomTimerTests, os: macos-26, cfg: Debug}
+          - {what: RandomTimerUITests/PreviewWalk, os: macos-26, cfg: Debug}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -41,7 +41,7 @@ jobs:
           set -o pipefail
           if [ "${{ matrix.what }}" = RandomTimerUITests/PreviewWalk ]; then
             xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-            (xcrun simctl io booted recordVideo --codec h264 --force /tmp/preview.mp4 & echo $! > /tmp/rec.pid)
+            date +'DIAG recording starts %s'; (xcrun simctl io booted recordVideo --codec h264 --force /tmp/preview.mp4 & echo $! > /tmp/rec.pid)
             trap 'kill -INT $(cat /tmp/rec.pid); sleep 5' EXIT
           fi
           xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimer -configuration ${{ matrix.cfg }} ENABLE_TESTABILITY=YES \
