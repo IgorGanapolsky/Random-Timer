@@ -509,11 +509,11 @@ enum SubscriptionFunnelSteps {
 }
 
 enum PaywallExperimentVariants {
-    static let monthlyDefault = "monthly_default"
+    static let lifetimeDefault = "lifetime_default"
     static let annualDefault = "annual_default"
 
     static func label(defaultAnnual: Bool) -> String {
-        defaultAnnual ? annualDefault : monthlyDefault
+        defaultAnnual ? annualDefault : lifetimeDefault
     }
 }
 

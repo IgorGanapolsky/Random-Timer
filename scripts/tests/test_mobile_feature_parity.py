@@ -82,8 +82,11 @@ def test_paywall_single_offer_parity():
     assert "React Faster. Train Harder. Stay Unpredictable." in ios_paywall
     assert "Full-length 60-minute random windows" in android_paywall
     assert "Full-length 60-minute random windows" in ios_paywall
-    assert "All for under $0.15 a day with Pro." in android_paywall
-    assert "All for under $0.15 a day with Pro." in ios_paywall
+    assert "Pay once. Keep Pro for good." in android_paywall
+    assert "Pay once. Keep Pro for good." in ios_paywall
+    # The App Store returns no monthly plan, and prices differ by country, so no fixed price in the copy.
+    assert "$3.99/mo or" not in android_paywall
+    assert "$3.99/mo or" not in ios_paywall
     assert "Start Monthly" in android_paywall
     assert "Start Annual" in android_paywall
     assert "Start Monthly" in ios_paywall

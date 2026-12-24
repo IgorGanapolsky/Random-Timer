@@ -53,19 +53,16 @@ internal const val HIDDEN_UNLOCK_HOLD_DURATION_MS = 8_000L
 internal const val PAYWALL_HEADLINE = "React Faster. Train Harder. Stay Unpredictable."
 internal const val PAYWALL_SUBHEADLINE =
     "Pro turns every session into live pressure — longer random windows, combat callouts, and member-only sounds."
-internal const val PAYWALL_DAILY_PRICE_HOOK = "All for under $0.15 a day with Pro."
+internal const val PAYWALL_LIFETIME_HOOK = "Pay once. Keep Pro for good."
 internal const val PAYWALL_HEADLINE_OUTCOMES_FIRST = "Stress Less About Timing. Focus On The Fight."
 internal const val PAYWALL_SUBHEADLINE_OUTCOMES_FIRST =
     "Longer random windows, combat callouts, and full-spectrum sounds — built so every rep feels closer to live pressure."
-internal const val PAYWALL_PRICING_FOOTER =
-    "Plans from about $3.99/mo or save with annual (store price on checkout). Cancel anytime; subscription auto-renews until cancelled."
 internal val PAYWALL_FEATURE_ROWS =
     listOf(
         "Full-length 60-minute random windows",
         "Combat + MMA callouts with live time checks",
         "Member-only sound arsenal — bells, horns, sirens",
         "Round-capped loops for pads, sparring, circuits",
-        "Ad-free Elite training — no rewarded-ad breaks",
         "Effortless setup — train, don't tinker",
     )
 
@@ -74,8 +71,8 @@ internal data class PaywallFeatureContext(
     val valueCopy: String,
 )
 
-/** Gates with strong purchase intent — default to annual and emit initial offer_select on open. */
-internal val HIGH_INTENT_ANNUAL_ENTRY_POINTS: Set<String> =
+/** Gates with strong purchase intent: these emit the initial offer_select on open. */
+internal val HIGH_INTENT_ENTRY_POINTS: Set<String> =
     setOf(
         "qualified_training_gate",
         "voice_gate",
@@ -86,7 +83,7 @@ internal val HIGH_INTENT_ANNUAL_ENTRY_POINTS: Set<String> =
 
 /** High-intent gates keep dismiss in the sticky footer only so users see value + CTA first. */
 internal fun shouldShowTopPaywallDismiss(entryPoint: String): Boolean =
-    entryPoint !in HIGH_INTENT_ANNUAL_ENTRY_POINTS
+    entryPoint !in HIGH_INTENT_ENTRY_POINTS
 
 internal fun paywallFeatureContext(entryPoint: String): PaywallFeatureContext =
     when (entryPoint) {
@@ -156,7 +153,6 @@ fun PaywallSheet(
     val haptic = LocalHapticFeedback.current
     val initialSelection =
         initialPlanSelection(
-            entryPoint = entryPoint,
             defaultToAnnualPlan = defaultToAnnualPlan,
             availableProductIds = availableProductIds,
             billingCatalogProbed = billingCatalogProbed,
@@ -175,7 +171,7 @@ fun PaywallSheet(
     LaunchedEffect(entryPoint, billingCatalogProbed, hasPurchasablePlan, selectedPlan) {
         if (
             !initialOfferSelectTracked &&
-                entryPoint in HIGH_INTENT_ANNUAL_ENTRY_POINTS &&
+                entryPoint in HIGH_INTENT_ENTRY_POINTS &&
                 hasPurchasablePlan
         ) {
             initialOfferSelectTracked = true
@@ -208,6 +204,17 @@ fun PaywallSheet(
             lifetimePrice = lifetimePrice,
             trialEligibilityByProductId = trialEligibilityByProductId,
         )
+    val termsText =
+        paywallTerms(
+            plan = selectedPlan,
+            price =
+                when (selectedPlan) {
+                    SubscriptionPlanSelection.MONTHLY -> monthlyPrice
+                    SubscriptionPlanSelection.ANNUAL -> proPrice
+                    SubscriptionPlanSelection.LIFETIME -> lifetimePrice
+                },
+            hasFreeTrial = trialEligibilityByProductId[purchaseProductId] == true,
+        )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -234,6 +241,14 @@ fun PaywallSheet(
                         Text(
                             text = "Purchases are temporarily unavailable. Please try again later.",
                             style = MaterialTheme.typography.bodyMedium,
+                            color = TimerColors.TextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    } else if (hasPurchasablePlan) {
+                        Text(
+                            text = termsText,
+                            style = MaterialTheme.typography.bodySmall,
                             color = TimerColors.TextSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(bottom = 12.dp),
@@ -360,13 +375,15 @@ fun PaywallSheet(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = PAYWALL_DAILY_PRICE_HOOK,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TimerColors.AccentText,
-                    textAlign = TextAlign.Center,
-                )
+                if (shouldShowPaywallPlan(SubscriptionPlanSelection.LIFETIME, availableProductIds, billingCatalogProbed)) {
+                    Text(
+                        text = PAYWALL_LIFETIME_HOOK,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.AccentText,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -392,13 +409,6 @@ fun PaywallSheet(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = PAYWALL_PRICING_FOOTER,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TimerColors.TextSecondary,
-                    textAlign = TextAlign.Center,
-                )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -431,8 +441,8 @@ fun PaywallSheet(
                 if (shouldShowPaywallPlan(SubscriptionPlanSelection.LIFETIME, availableProductIds, billingCatalogProbed)) {
                     PlanOptionCard(
                         title = "Lifetime",
-                        priceLabel = stripPriceSuffix(lifetimePrice),
-                        badge = "One-time",
+                        priceLabel = "${stripPriceSuffix(lifetimePrice)} once",
+                        badge = "Best Value",
                         isSelected = selectedPlan == SubscriptionPlanSelection.LIFETIME,
                         onClick = {
                             selectedPlan = SubscriptionPlanSelection.LIFETIME
@@ -462,7 +472,7 @@ fun PaywallSheet(
                     PlanOptionCard(
                         title = "Annual",
                         priceLabel = "${stripPriceSuffix(proPrice)}/year",
-                        badge = "Best Value",
+                        badge = null,
                         isSelected = selectedPlan == SubscriptionPlanSelection.ANNUAL,
                         onClick = {
                             selectedPlan = SubscriptionPlanSelection.ANNUAL
@@ -491,19 +501,14 @@ internal fun planNameForSelection(plan: SubscriptionPlanSelection): String =
         SubscriptionPlanSelection.LIFETIME -> "lifetime"
     }
 
+/** Lifetime unlocks the same Pro features as annual for less, so it is the plan we open on. */
 internal fun initialPlanSelection(
-    entryPoint: String,
     defaultToAnnualPlan: Boolean,
     availableProductIds: Set<String> = emptySet(),
     billingCatalogProbed: Boolean = false,
 ): SubscriptionPlanSelection {
     val preferred =
-        when {
-            defaultToAnnualPlan -> SubscriptionPlanSelection.ANNUAL
-            entryPoint == "setup_upgrade_cta" -> SubscriptionPlanSelection.LIFETIME
-            entryPoint in HIGH_INTENT_ANNUAL_ENTRY_POINTS -> SubscriptionPlanSelection.ANNUAL
-            else -> SubscriptionPlanSelection.MONTHLY
-        }
+        if (defaultToAnnualPlan) SubscriptionPlanSelection.ANNUAL else SubscriptionPlanSelection.LIFETIME
     if (!billingCatalogProbed || availableProductIds.isEmpty()) {
         return preferred
     }
@@ -564,6 +569,24 @@ internal fun fallbackPaywallPlan(
         SubscriptionPlanSelection.MONTHLY,
     ).firstOrNull { shouldShowPaywallPlan(it, availableProductIds, billingCatalogProbed) }
         ?: SubscriptionPlanSelection.ANNUAL
+
+/** What the buyer agrees to for the selected plan, using the store's own price. */
+internal fun paywallTerms(
+    plan: SubscriptionPlanSelection,
+    price: String,
+    hasFreeTrial: Boolean,
+): String {
+    val storePrice = stripPriceSuffix(price)
+    val trial = if (hasFreeTrial) "7 days free, then " else ""
+    return when (plan) {
+        SubscriptionPlanSelection.LIFETIME ->
+            "One payment of $storePrice. No subscription, nothing renews."
+        SubscriptionPlanSelection.ANNUAL ->
+            "$trial$storePrice a year. Renews every year until you cancel. Cancel anytime."
+        SubscriptionPlanSelection.MONTHLY ->
+            "$trial$storePrice a month. Renews every month until you cancel. Cancel anytime."
+    }
+}
 
 internal fun ctaLabelForPlan(
     selectedPlan: SubscriptionPlanSelection,

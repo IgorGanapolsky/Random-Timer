@@ -15,11 +15,7 @@ final class TimerConfigProClampingTests: XCTestCase {
             "Pro turns every session into live pressure — longer random windows, combat callouts, "
                 + "and member-only sounds."
         )
-        XCTAssertEqual(PaywallSheet.dailyPriceHook, "All for under $0.15 a day with Pro.")
-        let expectedFooter =
-            "Plans from about $3.99/mo or save with annual (store price on checkout). Cancel anytime; "
-            + "subscription auto-renews until cancelled."
-        XCTAssertEqual(PaywallSheet.subscriptionFooter, expectedFooter)
+        XCTAssertEqual(PaywallSheet.lifetimeHook, "Pay once. Keep Pro for good.")
         XCTAssertEqual(
             PaywallSheet.featureRows,
             [
@@ -27,14 +23,13 @@ final class TimerConfigProClampingTests: XCTestCase {
                 "Combat + MMA callouts with live time checks",
                 "Member-only sound arsenal — bells, horns, sirens",
                 "Round-capped loops for pads, sparring, circuits",
-                "Ad-free Elite training — no rewarded-ad breaks",
                 "Effortless setup — train, don't tinker",
             ]
         )
     }
 
     func testPaywallExperimentVariantLabelsMatchAndroid() {
-        XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: false), "monthly_default")
+        XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: false), "lifetime_default")
         XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: true), "annual_default")
         XCTAssertEqual(PostHogExperimentKeys.paywallDefaultPlanAnnual, "paywall_default_plan_annual")
         XCTAssertEqual(PostHogExperimentKeys.paywallValueFraming, "paywall_value_framing")
@@ -108,26 +103,27 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertFalse(hasAnyPurchasablePaywallPlan(availableProductIDs: []))
     }
 
-    func testSetupUpgradeDefaultsToLifetimePlan() {
+    func testPaywallDefaultsToLifetimeUnlessTheExperimentForcesAnnual() {
+        XCTAssertEqual(initialPaywallPlanSelection(defaultToAnnualExperiment: false), .lifetime)
+        XCTAssertEqual(initialPaywallPlanSelection(defaultToAnnualExperiment: true), .annual)
+    }
+
+    func testPaywallTermsDescribeTheSelectedPlanOnly() {
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .setupUpgradeCTA, defaultToAnnualExperiment: false),
-            .lifetime
+            paywallTerms(for: .lifetime, price: "£4.99", hasFreeTrial: false),
+            "One payment of £4.99. No subscription, nothing renews."
         )
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .rangeGate, defaultToAnnualExperiment: false),
-            .annual
+            paywallTerms(for: .annual, price: "£29.99", hasFreeTrial: false),
+            "£29.99 a year. Renews every year until you cancel. Cancel anytime."
         )
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .voiceGate, defaultToAnnualExperiment: false),
-            .annual
+            paywallTerms(for: .annual, price: "£29.99", hasFreeTrial: true),
+            "7 days free, then £29.99 a year. Renews every year until you cancel. Cancel anytime."
         )
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .qualifiedTrainingGate, defaultToAnnualExperiment: false),
-            .annual
-        )
-        XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .setupUpgradeCTA, defaultToAnnualExperiment: true),
-            .annual
+            paywallTerms(for: .monthly, price: "£3.99", hasFreeTrial: false),
+            "£3.99 a month. Renews every month until you cancel. Cancel anytime."
         )
     }
 
