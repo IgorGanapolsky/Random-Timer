@@ -12,7 +12,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -309,17 +308,12 @@ fun TimerSetupScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = TimerColors.AccentText,
                 modifier =
-                    Modifier.combinedClickable(
+                    Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {
-                            onUpgradeTap("extended_range")
-                        },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSecretUnlock()
-                        },
-                    ),
+                    ) {
+                        onUpgradeTap("extended_range")
+                    },
             )
         }
 

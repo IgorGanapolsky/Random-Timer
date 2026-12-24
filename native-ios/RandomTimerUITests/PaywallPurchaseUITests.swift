@@ -40,6 +40,15 @@ final class PaywallPurchaseUITests: XCTestCase {
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 5))
     }
 
+    func testHoldingTheProLockDoesNotUnlockPro() {
+        let app = launch()
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 10))
+        proLock(app).press(forDuration: 1.5)
+        let notNow = app.buttons["Not now"]
+        if notNow.waitForExistence(timeout: 5) { notNow.tap() }
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 5), "Holding the lock must not give Pro away")
+    }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launch()
