@@ -221,17 +221,24 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
     // MARK: - Transaction Listener
 
     private func listenForTransactions() -> Task<Void, Never> {
-        Task.detached {
+        Task.detached { [weak self] in
             for await result in Transaction.updates {
                 if let transaction = try? Self.checkVerified(result) {
-                    let productID = transaction.productID
-                    await MainActor.run { [weak self] in
-                        guard self?.debugOverrideActive != true else { return }
-                        self?.updateEntitlement(for: productID)
-                    }
+                    await self?.apply(transaction)
                     await transaction.finish()
                 }
             }
+        }
+    }
+
+    /// Refunds and ended subscriptions arrive here too, and those must not unlock Pro.
+    private func apply(_ transaction: Transaction) async {
+        guard !debugOverrideActive else { return }
+        let isExpired = transaction.expirationDate.map { $0 <= Date() } ?? false
+        if transaction.revocationDate == nil, !isExpired {
+            updateEntitlement(for: transaction.productID)
+        } else {
+            _ = await readCurrentEntitlements()
         }
     }
 

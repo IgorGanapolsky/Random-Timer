@@ -56,12 +56,12 @@ final class StoreKitPurchaseTests: XCTestCase {
     func testFailedPurchaseKeepsProLockedAndCanBeRetried() async throws {
         let manager = ProManager()
         await manager.fetchProduct()
-        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .purchase)
+        session.failTransactionsEnabled = true
         let failed = await manager.purchase(productID: ProManager.baseProductID)
         XCTAssertEqual(failed, .failed)
         XCTAssertFalse(manager.isPro)
 
-        try await session.setSimulatedError(nil, forAPI: .purchase)
+        session.failTransactionsEnabled = false
         let retried = await manager.purchase(productID: ProManager.baseProductID)
         XCTAssertEqual(retried, .success)
         XCTAssertTrue(manager.isPro)
@@ -100,6 +100,8 @@ final class StoreKitPurchaseTests: XCTestCase {
         let bought = try XCTUnwrap(session.allTransactions().first)
         try session.disableAutoRenewForTransaction(identifier: bought.identifier)
         try session.expireSubscription(productIdentifier: ProManager.annualProductID)
+        // The test store needs a moment to pass the change on to the app.
+        for _ in 0..<100 where await hasEntitlement() { try await Task.sleep(for: .milliseconds(100)) }
         let relaunched = ProManager()
         let result = await relaunched.restorePurchases(timeout: .seconds(20))
         XCTAssertEqual(result, .notFound)
@@ -126,6 +128,11 @@ final class StoreKitPurchaseTests: XCTestCase {
         XCTAssertEqual(relaunched.entitlementLevel, level, file: file, line: line)
         let tapped = await relaunched.restorePurchases(timeout: .seconds(20))
         XCTAssertEqual(tapped, .alreadyUnlocked, file: file, line: line)
+    }
+
+    private func hasEntitlement() async -> Bool {
+        for await _ in Transaction.currentEntitlements { return true }
+        return false
     }
 
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
