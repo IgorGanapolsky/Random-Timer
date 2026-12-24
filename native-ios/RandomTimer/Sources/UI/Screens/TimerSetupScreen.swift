@@ -192,7 +192,7 @@ struct TimerSetupScreen: View {
                                 .stroke(Color.glassBorder, lineWidth: 1)
                         )
                     }
-                    .accessibilityLabel("Custom range, open settings")
+                    .accessibilityLabel("Custom range, fine-tune")
                     .accessibilityIdentifier("open_custom_range")
                 }
                 .padding(.vertical, 4)
