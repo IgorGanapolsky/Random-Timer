@@ -92,7 +92,7 @@ def test_public_store_version_readback_requires_public_evidence() -> None:
     contents = _read(".github/workflows/public-store-version-readback.yml")
 
     assert "workflow_run:" in contents
-    assert 'workflows: ["Native App Release"]' in contents
+    assert 'workflows: ["Native App Release", "Play Promote Internal to Production"]' in contents
     assert 'cron: "0 */6 1-7 * *"' in contents
     assert "scripts/verify_public_store_versions.py" in contents
     assert "GH_TOKEN: ${{ github.token }}" in contents

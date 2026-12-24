@@ -378,16 +378,36 @@ class TestedBuildSelectionTests(unittest.TestCase):
 class PromoteTestedAndroidBuildTests(unittest.TestCase):
     """Google Play gets the uploaded bundle that was tested, after both sign-offs."""
 
-    def test_promotion_waits_for_both_signoffs(self):
-        jobs = yaml.safe_load(
+    def _jobs(self):
+        return yaml.safe_load(
             (ROOT / ".github/workflows/play-promote-to-production.yml").read_text(encoding="utf-8")
         )["jobs"]
-        self.assertEqual(jobs["firebase-signoff"]["environment"], "firebase-signoff")
+
+    def _script(self, job):
+        return "\n".join(step.get("run", "") for step in self._jobs()[job]["steps"])
+
+    def test_promotion_waits_for_both_signoffs(self):
+        jobs = self._jobs()
+        proof = self._script("internal-proof")
+        self.assertIn("commits/${COMMIT}/status", proof)
+        self.assertIn("scripts/internal_signoff_gate.py --platform android", proof)
         self.assertEqual(jobs["production-signoff"]["environment"], "production-signoff")
-        self.assertEqual(jobs["production-signoff"]["needs"], ["firebase-signoff"])
+        self.assertEqual(jobs["production-signoff"]["needs"], ["internal-proof"])
         self.assertEqual(jobs["promote"]["needs"], ["production-signoff"])
         for job in jobs.values():
             self.assertNotIn("if", job)
+
+    def test_promotion_records_the_release_on_the_tested_commit(self):
+        jobs = self._jobs()
+        self.assertEqual(jobs["record-release"]["needs"], ["promote"])
+        script = self._script("record-release")
+        self.assertIn('git tag -a "$TAG" "$COMMIT"', script)
+        self.assertIn('gh release create "$TAG"', script)
+        self.assertNotIn("GITHUB_SHA", script)
+
+    def test_promotion_triggers_the_public_read_back(self):
+        source = (ROOT / ".github/workflows/public-store-version-readback.yml").read_text(encoding="utf-8")
+        self.assertIn("Play Promote Internal to Production", source)
 
     def test_promotion_never_builds(self):
         source = (ROOT / ".github/workflows/play-promote-to-production.yml").read_text(encoding="utf-8")

@@ -25,7 +25,7 @@ deliberate step.
 | Submit for review | After the test passes and Igor says yes | `ios-submit-review.yml` with `build_number` = the tested build |
 | App Review | No | Apple |
 | Approved version goes public (iPhone) | No, `releaseType: MANUAL` | `ios-release-approved-version.yml` |
-| Google Play production | After the test passes and Igor says yes | `play-promote-to-production.yml` with the tested `version_code`, after both sign-offs. `native-release.yml` builds a new bundle, so don't use it for a tested release |
+| Google Play production | After the test passes and Igor says yes | `play-promote-to-production.yml` with the tested `version_code` and `commit`, after both sign-offs. The Firebase one is recorded on that commit by `internal-distribution.yml`. `native-release.yml` builds a new bundle, so don't use it for a tested release |
 | Store state reports | Yes, read-only | `store-release-watcher.yml` |
 | Rejection | Mostly | Skill `store-rejection-auto-heal` |
 
