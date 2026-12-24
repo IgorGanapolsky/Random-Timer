@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.ui.theme.RandomTimerTheme
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
@@ -219,13 +221,6 @@ fun CircularTimer(
                 textAlign = TextAlign.Center,
             )
         } else if (rangeText.isNotEmpty()) {
-            val rangeTextStyle =
-                if (rangeText.length >= 14) {
-                    MaterialTheme.typography.titleLarge
-                } else {
-                    MaterialTheme.typography.headlineLarge
-                }
-
             Column(
                 modifier = Modifier.fillMaxWidth(0.82f),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -237,14 +232,9 @@ fun CircularTimer(
                     color = if (status == TimerStatus.PAUSED) TimerColors.TextSecondary else TimerColors.TextMuted,
                     textAlign = TextAlign.Center,
                 )
-                Text(
+                RangeText(
                     text = rangeText,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = rangeTextStyle,
                     color = TimerColors.TextPrimary.copy(alpha = pulseAlpha),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else {
@@ -257,6 +247,32 @@ fun CircularTimer(
             )
         }
     }
+}
+
+/** The range on one line. The circle is small on a sideways phone, so the text shrinks to fit. */
+@Composable
+internal fun RangeText(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val style =
+        if (text.length >= 14) {
+            MaterialTheme.typography.titleLarge
+        } else {
+            MaterialTheme.typography.headlineLarge
+        }
+
+    Text(
+        text = text,
+        modifier = modifier.fillMaxWidth(),
+        style = style,
+        color = color,
+        textAlign = TextAlign.Center,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 fun formatDuration(duration: Duration): String {
