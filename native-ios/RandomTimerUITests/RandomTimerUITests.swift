@@ -64,15 +64,17 @@ final class RandomTimerUITests: XCTestCase {
         let app = launchApp()
         ensureSetupScreen(app)
 
+        // The home screen behind both sheets also says "Timer Range", so look at the sheet titles.
+        let customTitle = app.navigationBars["Custom Range"]
         openCustomRangeSheet(app)
-        XCTAssertTrue(app.staticTexts["Timer Range"].waitForExistence(timeout: 3.0))
+        XCTAssertTrue(customTitle.waitForExistence(timeout: 3.0))
         XCTAssertFalse(app.staticTexts["Alarm Sound"].exists, "Custom must not show the Settings content")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["Timer Range"].waitForNonExistence(timeout: 5.0))
+        XCTAssertTrue(customTitle.waitForNonExistence(timeout: 5.0))
 
         openSettingsSheet(app)
         XCTAssertTrue(app.staticTexts["Alarm Sound"].waitForExistence(timeout: 3.0))
-        XCTAssertFalse(app.staticTexts["Timer Range"].exists, "Settings must not be the Custom range screen")
+        XCTAssertFalse(customTitle.exists, "Settings must not be the Custom range screen")
     }
 
     private func primaryStartButton(in app: XCUIApplication) -> XCUIElement {
