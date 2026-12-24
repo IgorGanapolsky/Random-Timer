@@ -11,6 +11,7 @@ jobs:
       matrix:
         include:
           - {what: RandomTimerTests, os: macos-26, cfg: Debug, dev: iPhone, old: 'no'}
+          - {what: RandomTimerTests/AlarmReliabilityTests, os: macos-26, cfg: Debug, dev: iPhone, old: 'yes'}
           - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
           - {what: RandomTimerUITests/RandomTimerUITests, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
           - {what: RandomTimerUITests/RandomTimerUITests, os: macos-15, cfg: Debug, dev: iPad, old: 'no'}
@@ -18,6 +19,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
       - name: Versions
         run: xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep -E '^--|iPhone' | head -60
       - name: Pick simulator
@@ -41,7 +43,7 @@ jobs:
         working-directory: native-ios
         run: |
           set -o pipefail
-          if [ '${{ matrix.old }}' = yes ]; then sed -i '' '/^        latestReadID += 1$/{N;/newLevel/s/^[^\n]*\n//;}' RandomTimer/Sources/Services/ProManager.swift; git diff --stat; git diff; fi
+          if [ '${{ matrix.old }}' = yes ]; then git show 34dd9616b8aa4e5aa7c5c1cd0d507f750e874eb4:native-ios/RandomTimer/Sources/Services/TimerManager.swift > RandomTimer/Sources/Services/TimerManager.swift; git diff --stat; fi
           if [ "${{ matrix.what }}" = RandomTimerUITests/PreviewWalk ]; then
             xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
             rm -f /tmp/walk-go /tmp/walk-end
