@@ -534,6 +534,129 @@ class CiScriptsTests(unittest.TestCase):
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("com.apple.developer.private-cloud-compute", res.stdout + res.stderr)
 
+    def test_hydrate_gcp_secrets_mints_jwt_writes_plist_injects_posthog_without_leaks(self) -> None:
+        import base64
+        import importlib.util
+        import io
+        import json
+        import urllib.error
+
+        spec = importlib.util.spec_from_file_location(
+            "hydrate_gcp_secrets",
+            REPO_ROOT / "native-ios" / "ci_scripts" / "hydrate_gcp_secrets.py",
+        )
+        self.assertIsNotNone(spec)
+        assert spec is not None
+        self.assertIsNotNone(spec.loader)
+        assert spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key_path = root / "test-sa.pem"
+            subprocess.run(
+                [
+                    "openssl",
+                    "genpkey",
+                    "-algorithm",
+                    "RSA",
+                    "-pkeyopt",
+                    "rsa_keygen_bits:2048",
+                    "-out",
+                    str(key_path),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            private_key = key_path.read_text(encoding="utf-8")
+            sa = {
+                "client_email": "rt-xc-secret-reader@test-proj.iam.gserviceaccount.com",
+                "private_key": private_key,
+                "project_id": "test-proj",
+                "token_uri": "https://oauth2.googleapis.com/token",
+            }
+            sa_b64 = base64.b64encode(json.dumps(sa).encode("utf-8")).decode("ascii")
+
+            fake_plist = plistlib.dumps(
+                {
+                    "BUNDLE_ID": "com.igorganapolsky.randomtimer",
+                    "GOOGLE_APP_ID": "1:99999:ios:abcdef123456",
+                    "API_KEY": "AIzaSySUPER_PRIVATE_KEY_VALUE",
+                }
+            )
+            fake_posthog = "phc_SuperSecretPostHogKey987"
+            fake_token = "ya29.super-secret-oauth-token"
+
+            plist_out = root / "RandomTimer" / "GoogleService-Info.plist"
+            pbx_out = root / "project.pbxproj"
+            shutil.copy2(REPO_ROOT / "native-ios" / "RandomTimer.xcodeproj" / "project.pbxproj", pbx_out)
+
+            class _FakeResponse(io.BytesIO):
+                def __enter__(self) -> "_FakeResponse":
+                    return self
+
+                def __exit__(self, *_args: object) -> None:
+                    self.close()
+
+            seen_urls: list[str] = []
+
+            def fake_urlopen(req: Any, timeout: int = 30) -> _FakeResponse:
+                seen_urls.append(req.full_url)
+                if req.full_url == "https://oauth2.googleapis.com/token":
+                    return _FakeResponse(json.dumps({"access_token": fake_token}).encode("utf-8"))
+                if "random-timer-ios-google-service-info-plist" in req.full_url:
+                    self.assertEqual(req.headers.get("Authorization"), f"Bearer {fake_token}")
+                    return _FakeResponse(
+                        json.dumps({"payload": {"data": base64.b64encode(fake_plist).decode("ascii")}}).encode("utf-8")
+                    )
+                if "random-timer-ios-posthog-api-key" in req.full_url:
+                    self.assertEqual(req.headers.get("Authorization"), f"Bearer {fake_token}")
+                    return _FakeResponse(
+                        json.dumps({"payload": {"data": base64.b64encode(fake_posthog.encode()).decode("ascii")}}).encode("utf-8")
+                    )
+                raise AssertionError(f"Unexpected URL: {req.full_url}")
+
+            captured = io.StringIO()
+            with patch.object(mod.urllib.request, "urlopen", side_effect=fake_urlopen), patch("sys.stdout", captured):
+                result = mod.hydrate(
+                    plist_path=plist_out,
+                    pbxproj_path=pbx_out,
+                    env={"GCP_XCODE_CLOUD_SA_JSON_B64": sa_b64},
+                )
+
+            self.assertTrue(result["hydrated_plist"])
+            self.assertTrue(result["hydrated_posthog"])
+            self.assertEqual(result["posthog_entries"], 2)
+            self.assertEqual(plist_out.read_bytes(), fake_plist)
+            self.assertEqual(stat.S_IMODE(plist_out.stat().st_mode), 0o600)
+
+            pbx_text = pbx_out.read_text(encoding="utf-8")
+            self.assertEqual(pbx_text.count(f'POSTHOG_API_KEY = "{fake_posthog}";'), 2)
+            self.assertNotIn('POSTHOG_API_KEY = "$(POSTHOG_API_KEY)";', pbx_text)
+
+            # Verify zero secret bytes leaked to stdout
+            stdout = captured.getvalue()
+            for secret_value in (fake_posthog, fake_token, "AIzaSySUPER_PRIVATE_KEY_VALUE", "1:99999:ios:abcdef123456", private_key[:40]):
+                self.assertNotIn(secret_value, stdout)
+
+            # Verify fail-closed on HTTP error without leaking bearer token
+            def fake_403(req: Any, timeout: int = 30) -> _FakeResponse:
+                if req.full_url == "https://oauth2.googleapis.com/token":
+                    return _FakeResponse(json.dumps({"access_token": fake_token}).encode("utf-8"))
+                raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b"secret error"))
+
+            with patch.object(mod.urllib.request, "urlopen", side_effect=fake_403):
+                with self.assertRaises(SystemExit) as ctx:
+                    mod.hydrate(
+                        plist_path=root / "missing.plist",
+                        pbxproj_path=pbx_out,
+                        env={"GCP_XCODE_CLOUD_SA_JSON_B64": sa_b64},
+                    )
+            self.assertIn("HTTP 403", str(ctx.exception))
+            self.assertNotIn(fake_token, str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
