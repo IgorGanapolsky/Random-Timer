@@ -40,6 +40,45 @@ final class PaywallPurchaseUITests: XCTestCase {
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 5))
     }
 
+    /// Closes Apple's own purchase sheet, as a user who changes their mind does.
+    func testCancellingApplesPurchaseSheetKeepsProLocked() {
+        session.disableDialogs = false
+        let app = launch()
+        openPaywall(app)
+        tapCTA(app, "Unlock Lifetime")
+
+        let hosts = ["com.apple.springboard", "com.apple.ios.StoreKitUIService", "com.apple.AppStore.ProductPageExtension"]
+            .map { XCUIApplication(bundleIdentifier: $0) }
+        let wanted = NSPredicate(format: "label IN {'Cancel', 'Close', 'close', 'xmark'} OR identifier IN {'Cancel', 'Close', 'xmark'}")
+        var closed = false
+        for _ in 0..<15 where !closed {
+            for host in hosts {
+                let button = host.buttons.matching(wanted).firstMatch
+                if button.exists, button.isHittable {
+                    attach("Apple sheet")
+                    button.tap()
+                    closed = true
+                    break
+                }
+            }
+            if !closed { sleep(1) }
+        }
+        if !closed {
+            attach("No cancel button")
+            for host in hosts { print("DIAG \(host.buttons.allElementsBoundByIndex.map { $0.label + "|" + $0.identifier })") }
+        }
+        XCTAssertTrue(closed, "Apple's purchase sheet must offer a way out")
+
+        XCTAssertFalse(app.alerts["Purchase Issue"].waitForExistence(timeout: 4), "Cancelling is not an error")
+        attach("After cancel")
+        XCTAssertTrue(app.staticTexts["CHOOSE A PLAN"].exists, "The Pro screen must still be usable")
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 5), "Cancelling must not give Pro away")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 15))
+    }
+
     func testHoldingTheProLockDoesNotUnlockPro() {
         let app = launch()
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 10))
