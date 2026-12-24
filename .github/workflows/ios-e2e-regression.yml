@@ -11,7 +11,11 @@ jobs:
       matrix:
         include:
           - {what: RandomTimerUITests/PreviewWalk, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
-          - {what: RandomTimerUITests/PaywallPurchaseUITests/testRestoreBringsBackAPurchaseMadeOutsideTheApp, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
+          - {what: RandomTimerUITests/RandomTimerUITests, os: macos-26, cfg: Debug, dev: iPad, old: 'no'}
+          - {what: RandomTimerUITests/RandomTimerUITests/testProCardIsAsWideAsTheRestOfTheHomeScreen, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
+          - {what: RandomTimerUITests/RandomTimerUITests/testProCardIsAsWideAsTheRestOfTheHomeScreen, os: macos-26, cfg: Release, dev: iPhone, old: 'yes'}
+          - {what: RandomTimerUITests/RandomTimerUITests/testProCardIsAsWideAsTheRestOfTheHomeScreen, os: macos-26, cfg: Debug, dev: iPad, old: 'yes'}
+          - {what: RandomTimerUITests/StoreHome, os: macos-26, cfg: Debug, dev: iPad, old: 'no'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -30,7 +34,7 @@ jobs:
               if not m: continue
               v=(int(m[1]),int(m[2]))
               for x in l:
-                  if x['name'].startswith('${{ matrix.dev }}') and ('${{ matrix.what }}'!='RandomTimerUITests/PreviewWalk' or 'Pro Max' in x['name']): c.append((v,x['udid'],x['name']))
+                  if x['name'].startswith('${{ matrix.dev }}') and ('${{ matrix.dev }}'=='iPhone' or 'Pro 13-inch' in x['name']) and ('${{ matrix.what }}'!='RandomTimerUITests/PreviewWalk' or 'Pro Max' in x['name']): c.append((v,x['udid'],x['name']))
           ok=[x for x in c if x[0] not in ((18,4),(26,4),(26,5))] or c
           b=max(ok); print(b[1]); print(b,file=sys.stderr)")
           echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
@@ -40,7 +44,11 @@ jobs:
         working-directory: native-ios
         run: |
           set -o pipefail
-          if [ '${{ matrix.old }}' = yes ]; then git show 34dd9616b8aa4e5aa7c5c1cd0d507f750e874eb4:native-ios/RandomTimer/Sources/Services/TimerManager.swift > RandomTimer/Sources/Services/TimerManager.swift; git diff --stat; fi
+          if [ '${{ matrix.old }}' = yes ]; then python3 -c "
+          p='RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift'; s=open(p).read(); i=s.index('private var proUpsellCard')
+          l='            .frame(maxWidth: .infinity, alignment: .leading)\n'; assert l in s[i:i+2500]
+          open(p,'w').write(s[:i]+s[i:].replace(l,'',1))"; git diff | cat; fi
+          xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           if [ "${{ matrix.what }}" = RandomTimerUITests/PreviewWalk ]; then
             xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
             rm -f /tmp/walk-go /tmp/walk-end
@@ -63,7 +71,7 @@ jobs:
         run: |
           mkdir -p /tmp/s; cd /tmp/s; git init -q .
           xcrun xcresulttool export attachments --path "$GITHUB_WORKSPACE/native-ios/build/P.xcresult" --output-path a || true
-          for f in a/*.png; do [ -f "$f" ] && sips -Z 1100 "$f" >/dev/null; done
+          true
            ls -la /tmp/walk-* /tmp/preview.mp4 || true
           [ -f /tmp/preview.mp4 ] && cp /tmp/preview.mp4 . || true
           git add -A; git -c user.name=ci -c user.email=ci@example.com commit -qm shots

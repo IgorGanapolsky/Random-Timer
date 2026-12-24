@@ -486,3 +486,15 @@ final class PreviewWalk: XCTestCase {
         FileManager.default.createFile(atPath: "/tmp/walk-end", contents: nil); sleep(5); shot("end")
     }
 }
+
+final class StoreHome: XCTestCase {
+    func testHome() {
+        let app = XCUIApplication()
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        sleep(4)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "home"; a.lifetime = .keepAlways; add(a)
+        XCTAssertTrue(app.buttons["Settings"].exists)
+    }
+}
