@@ -67,19 +67,13 @@ final class StoreKitPurchaseTests: XCTestCase {
     func testFailedPurchaseKeepsProLockedAndCanBeRetried() async throws {
         let manager = ProManager()
         await manager.fetchProduct()
-        session.failTransactionsEnabled = true
+        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .purchase)
         let failed = await manager.purchase(productID: ProManager.baseProductID)
         XCTAssertEqual(failed, .failed)
         XCTAssertFalse(manager.isPro)
 
-        // The test store can go on refusing for a moment after it is switched back.
-        session.failTransactionsEnabled = false
-        session.clearTransactions()
-        var retried = ProPurchaseResult.failed
-        for _ in 0..<10 where retried != .success {
-            try await Task.sleep(for: .milliseconds(500))
-            retried = await manager.purchase(productID: ProManager.baseProductID)
-        }
+        try await session.setSimulatedError(nil, forAPI: .purchase)
+        let retried = await manager.purchase(productID: ProManager.baseProductID)
         XCTAssertEqual(retried, .success)
         XCTAssertTrue(manager.isPro)
     }
