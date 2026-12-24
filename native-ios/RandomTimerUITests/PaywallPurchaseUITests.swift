@@ -1,0 +1,95 @@
+import StoreKitTest
+import XCTest
+
+/// Buys Pro by tapping the real screens, against Apple's local test store (no real store, no money).
+@MainActor
+final class PaywallPurchaseUITests: XCTestCase {
+    private var session: SKTestSession!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        let config = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("RandomTimer/StoreKit/RandomTimer.storekit")
+        session = try SKTestSession(contentsOf: config)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+    }
+
+    func testBuyingLifetimeOnThePaywallUnlocksProAfterRelaunchToo() {
+        buy(plan: "Lifetime", cta: "Unlock Lifetime")
+    }
+
+    func testBuyingAnnualOnThePaywallUnlocksProAfterRelaunchToo() {
+        buy(plan: "Annual", cta: "Start Annual")
+    }
+
+    func testBuyingMonthlyOnThePaywallUnlocksProAfterRelaunchToo() {
+        buy(plan: "Monthly", cta: "Start Monthly")
+    }
+
+    func testFailedPurchaseShowsAMessageAndKeepsProLocked() {
+        session.failTransactionsEnabled = true
+        let app = launch()
+        openPaywall(app)
+        tapCTA(app, "Unlock Lifetime")
+        XCTAssertTrue(app.alerts["Purchase Issue"].waitForExistence(timeout: 15))
+        app.alerts.buttons["OK"].tap()
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 5))
+    }
+
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        return app
+    }
+
+    private func proLock(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'PRO: 1H'")).firstMatch
+    }
+
+    private func openPaywall(_ app: XCUIApplication) {
+        XCTAssertTrue(proLock(app).waitForExistence(timeout: 10), "A free user must see the Pro lock")
+        proLock(app).tap()
+        XCTAssertTrue(app.staticTexts["CHOOSE A PLAN"].waitForExistence(timeout: 15))
+    }
+
+    private func tapCTA(_ app: XCUIApplication, _ prefix: String) {
+        let cta = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        XCTAssertTrue(cta.waitForExistence(timeout: 20), "\(prefix) button missing")
+        attach(prefix)
+        cta.tap()
+    }
+
+    private func buy(plan: String, cta: String) {
+        let app = launch()
+        openPaywall(app)
+        if plan != "Lifetime" {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", plan)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 20), "\(plan) plan missing")
+            app.swipeUp()
+            row.tap()
+        }
+        tapCTA(app, cta)
+        XCTAssertTrue(app.staticTexts["CHOOSE A PLAN"].waitForNonExistence(timeout: 20), "Buying must close the paywall")
+        XCTAssertTrue(proLock(app).waitForNonExistence(timeout: 10), "Buying must remove the Pro lock")
+        attach("\(plan) unlocked")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(proLock(app).waitForNonExistence(timeout: 15), "Pro must survive a restart")
+        attach("\(plan) after relaunch")
+    }
+
+    private func attach(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

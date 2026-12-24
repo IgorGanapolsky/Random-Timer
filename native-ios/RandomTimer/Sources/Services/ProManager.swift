@@ -38,7 +38,8 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
     private var transactionListener: Task<Void, Never>?
     private let launchOverrideEntitlementLevel: EntitlementLevel?
 
-    private init() {
+    /// The app uses `shared`. Tests create more to act out a restart.
+    init() {
         let args = ProcessInfo.processInfo.arguments
         launchOverrideEntitlementLevel = Self.entitlementOverride(forLaunchArguments: args)
         if let launchOverrideEntitlementLevel {
