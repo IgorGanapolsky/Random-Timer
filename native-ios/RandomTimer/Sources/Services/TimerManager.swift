@@ -675,7 +675,9 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     }
 
     private func restoreActiveTimer() async {
-        guard let saved = await storageService.loadTimerState() else { return }
+        // A timer started while the app was still opening wins over the one from last time.
+        // Nothing may wait between this check and the last change to timerState, so read and clear directly.
+        guard timerState == nil, let saved = storageService.loadTimerStateSync() else { return }
 
         // If the saved state was already in alarm or complete, clear it and go to home
         // This prevents alarm from replaying when force-closing during alarm and reopening
@@ -689,8 +691,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
                 AnalyticsProperties.entitlementLevel: ProManager.shared.entitlementLevel.rawValue,
             ])
             AnalyticsService.shared.trackFirstTimerCompletedIfNeeded()
-            await storageService.clearTimerState()
-            timerState = nil
+            storageService.clearTimerStateSync()
             return
         }
 
@@ -723,8 +724,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
                 AnalyticsProperties.entitlementLevel: ProManager.shared.entitlementLevel.rawValue,
             ])
             AnalyticsService.shared.trackFirstTimerCompletedIfNeeded()
-            await storageService.clearTimerState()
-            timerState = nil
+            storageService.clearTimerStateSync()
         }
     }
 
