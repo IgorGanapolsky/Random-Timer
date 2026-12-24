@@ -5,6 +5,7 @@ Allows any agent or CI runner with App Store Connect API credentials to:
   - inspect live Xcode Cloud + TestFlight state (`status`)
   - idempotently create/update the automatic TestFlight Xcode Cloud workflow (`bootstrap`)
   - trigger an on-demand Xcode Cloud build on any branch (`trigger`)
+  - observe Apple's automatic build of an exact pushed commit (`observe`)
   - wait for build completion and verify Internal TestFlight visibility (`wait`)
 """
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -782,6 +784,101 @@ def wait_for_build_run(
         time.sleep(poll_interval_seconds)
 
 
+def _find_push_run(client: ASCClient, workflow_id: str, branch: str, commit_sha: str) -> Optional[str]:
+    """Find the latest native branch build. Manual runs and PRs can share the same SHA."""
+    runs = client.get(
+        f"/ciWorkflows/{workflow_id}/buildRuns", params={"sort": "-number", "limit": 50}
+    )
+    for run in runs.get("data", []):
+        attrs = run.get("attributes") or {}
+        if (
+            not run.get("id")
+            or attrs.get("startReason") != "GIT_REF_CHANGE"
+            or attrs.get("isPullRequestBuild") is not False
+            or (attrs.get("sourceCommit") or {}).get("commitSha") != commit_sha
+        ):
+            continue
+        # Relationship links alone do not identify a branch. Request the Git reference.
+        detail = client.get(f"/ciBuildRuns/{run['id']}", params={"include": "sourceBranchOrTag,workflow"})
+        data = detail.get("data") or {}
+        rel = data.get("relationships") or {}
+        workflow = (rel.get("workflow") or {}).get("data") or {}
+        ref = (rel.get("sourceBranchOrTag") or {}).get("data") or {}
+        if data.get("id") != run["id"] or workflow.get("id") != workflow_id or not ref.get("id"):
+            continue
+        if any(
+            item.get("type") == "scmGitReferences"
+            and item.get("id") == ref["id"]
+            and (item.get("attributes") or {}).get("canonicalName") == f"refs/heads/{branch}"
+            for item in detail.get("included") or []
+        ):
+            return str(run["id"])
+    return None
+
+
+def observe_push(
+    client: ASCClient,
+    *,
+    branch: str,
+    commit_sha: str,
+    verify_marketing_version: str,
+    verify_groups: Optional[list[str]] = None,
+    verify_testers: Optional[list[str]] = None,
+    timeout_seconds: int = 1800,
+    poll_interval_seconds: int = 20,
+    bundle_id: str = DEFAULT_BUNDLE_ID,
+    repo_owner: str = DEFAULT_REPO_OWNER,
+    repo_name: str = DEFAULT_REPO_NAME,
+    workflow_name: str = DEFAULT_WORKFLOW_NAME,
+) -> tuple[int, dict[str, Any]]:
+    """Spend one timeout budget on discovery and TestFlight verification, without creating a build."""
+    if not re.fullmatch(r"[a-fA-F0-9]{40}", commit_sha) or not branch.strip() or not verify_marketing_version.strip():
+        return EXIT_ERROR, {"reason": "branch_full_commit_sha_and_version_required"}
+    deadline = time.monotonic() + timeout_seconds
+    status = inspect_status(
+        client, bundle_id=bundle_id, repo_owner=repo_owner, repo_name=repo_name, workflow_name=workflow_name
+    )
+    workflow = status["matching_workflow"] or {}
+    if not status["xcode_cloud_ready"] or not workflow.get("id"):
+        return EXIT_ERROR, {"reason": status["reason"], "triggered": False}
+
+    result = {
+        "action": "observe",
+        "triggered": False,
+        "workflow_id": workflow["id"],
+        "branch": branch,
+        "commit_sha": commit_sha.lower(),
+    }
+    while True:
+        run_id = _find_push_run(client, workflow["id"], branch, commit_sha.lower())
+        remaining = deadline - time.monotonic()
+        if run_id:
+            code, verification = wait_for_build_run(
+                client,
+                build_run_id=run_id,
+                timeout_seconds=max(0, int(remaining)),
+                poll_interval_seconds=poll_interval_seconds,
+                verify_marketing_version=verify_marketing_version,
+                verify_groups=verify_groups,
+                verify_testers=verify_testers,
+            )
+            result.update(verification)
+            # The command is logged on public runners. Keep tester identities out of its output.
+            result.get("testflight_verification", {}).pop("details", None)
+            if code != EXIT_OK:
+                return code, {**result, "succeeded": False}
+            # The build's version field is its build number. Check the marketing version separately.
+            build_id = verification["testflight_verification"]["build_id"]
+            version = client.get(f"/builds/{build_id}/preReleaseVersion").get("data") or {}
+            result["observed_version"] = (version.get("attributes") or {}).get("version")
+            if result["observed_version"] != verify_marketing_version:
+                return EXIT_ERROR, {**result, "succeeded": False, "reason": "marketing_version_mismatch"}
+            return EXIT_OK, result
+        if remaining <= 0 or poll_interval_seconds <= 0:
+            return EXIT_ERROR, {**result, "reason": "matching_push_run_not_found"}
+        time.sleep(min(poll_interval_seconds, remaining))
+
+
 def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Manage Random Timer Xcode Cloud workflows and TestFlight builds via App Store Connect API."
@@ -809,6 +906,14 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     p_trig.add_argument("--verify-version", default="")
     p_trig.add_argument("--verify-groups", default=DEFAULT_INTERNAL_GROUP)
     p_trig.add_argument("--verify-testers", default=DEFAULT_REQUIRED_TESTER)
+
+    p_observe = sub.add_parser("observe", help="Verify the native push build without starting another build")
+    p_observe.add_argument("--branch", required=True)
+    p_observe.add_argument("--commit-sha", required=True)
+    p_observe.add_argument("--timeout", type=int, default=1800)
+    p_observe.add_argument("--verify-version", required=True)
+    p_observe.add_argument("--verify-groups", default=DEFAULT_INTERNAL_GROUP)
+    p_observe.add_argument("--verify-testers", default=DEFAULT_REQUIRED_TESTER)
 
     p_wait = sub.add_parser("wait", help="Wait for an existing Xcode Cloud build run to complete")
     p_wait.add_argument("--build-run-id", required=True)
@@ -878,6 +983,23 @@ def main(argv: Optional[list[str]] = None) -> int:
                 )
                 result["wait"] = wait_result
                 code = wait_code
+            _emit(result, args.json)
+            return code
+
+        if args.command == "observe":
+            code, result = observe_push(
+                client,
+                bundle_id=args.bundle_id,
+                repo_owner=args.repo_owner,
+                repo_name=args.repo_name,
+                workflow_name=args.workflow_name,
+                branch=args.branch,
+                commit_sha=args.commit_sha,
+                timeout_seconds=args.timeout,
+                verify_marketing_version=args.verify_version,
+                verify_groups=[g.strip() for g in args.verify_groups.split(",") if g.strip()],
+                verify_testers=[t.strip() for t in args.verify_testers.split(",") if t.strip()],
+            )
             _emit(result, args.json)
             return code
 

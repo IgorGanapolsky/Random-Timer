@@ -90,6 +90,7 @@ jobs:
             POSTHOG_API_KEY=phc_ci_dummy_key_not_real
 
       - name: Unit tests
+        id: unit
         working-directory: native-ios
         env:
           SIM_ID: ${{ steps.sim.outputs.sim_id }}
@@ -98,6 +99,14 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -skip-testing:RandomTimerUITests -resultBundlePath build/Unit.xcresult -quiet \
             CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+
+      - name: Verify unit test counts
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool get test-results summary --path native-ios/build/Unit.xcresult \
+            > native-ios/build/Unit-summary.json
+          python3 scripts/ci_xcresult_summary.py < native-ios/build/Unit-summary.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install app and grant notifications
         env:
@@ -121,7 +130,7 @@ jobs:
           failed=0
           for flow in ios-smoke-test regression-pro-paywall-opens-ios regression-paywall-sticky-cta-ios \
                       regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios \
-                      regression-custom-vs-settings-ios; do
+                      regression-custom-vs-settings-ios regression-rounds-persistence-ios; do
             echo "== $flow"
             if maestro test -p ios --device "$SIM_ID" ".maestro/$flow.yaml" --format junit --output "native-ios/build/maestro-$flow.xml"; then
               echo "PASS: $flow"
@@ -148,6 +157,7 @@ jobs:
           name: ios-e2e-evidence
           path: |
             native-ios/build/*.xcresult
+            native-ios/build/Unit-summary.json
             native-ios/build/maestro-*.xml
             ~/.maestro/tests
             ~/Library/Logs/DiagnosticReports/RandomTimer*
