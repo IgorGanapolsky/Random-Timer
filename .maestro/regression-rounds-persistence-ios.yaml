@@ -1,0 +1,14 @@
+appId: com.igorganapolsky.randomtimer
+---
+# Rounds has the same range as the legacy default. Migration must preserve an explicit choice.
+- launchApp:
+    clearState: true
+- assertVisible: "Random window from 5s to 30s"
+- tapOn: "Rounds preset, 30s - 2m"
+- assertVisible: "Random window from 30s to 2m"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Random window from 30s to 2m"
+    timeout: 10000
+- stopApp

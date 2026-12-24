@@ -110,7 +110,7 @@ def test_internal_distribution_workflow_keeps_ruby_setup_pin_in_sync_with_native
     internal_source = INTERNAL_DISTRIBUTION_WORKFLOW.read_text(encoding="utf-8")
     release_source = NATIVE_RELEASE_WORKFLOW.read_text(encoding="utf-8")
 
-    ruby_pin = "ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0"
+    ruby_pin = "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0"
     assert ruby_pin in internal_source
     assert ruby_pin in release_source
 
