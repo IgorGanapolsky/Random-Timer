@@ -32,6 +32,10 @@ jobs:
           python scripts/asc/asc_verify_iap_products.py \
             --json-out ios-iap-product-readback.json
 
+      - name: Read prices, regions and state of every product (read only)
+        if: always()
+        run: python scripts/asc/scratch_iap_detail.py
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
