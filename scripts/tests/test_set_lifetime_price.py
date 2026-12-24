@@ -57,10 +57,12 @@ class PlayPriceTests(unittest.TestCase):
         self.assertEqual(before, product())
 
     def test_stops_on_missing_region_or_other_currency(self):
-        with self.assertRaises(ValueError):
-            play.reprice(product(), play.usd("59.99"), {"US": CONVERTED["US"]}, OTHER)
-        with self.assertRaises(ValueError):
-            play.reprice(product(), play.usd("59.99"), {**CONVERTED, "JP": {"price": money("USD", "9")}}, OTHER)
+        before, target = product(), play.usd("59.99")
+        missing = {"US": CONVERTED["US"]}
+        other_currency = {**CONVERTED, "JP": {"price": money("USD", "9")}}
+        for converted in (missing, other_currency):
+            with self.subTest(converted=converted), self.assertRaises(ValueError):
+                play.reprice(before, target, converted, OTHER)
 
     def test_read_back(self):
         target = play.usd("59.99")
@@ -120,8 +122,9 @@ class ApplePriceTests(unittest.TestCase):
         self.assertEqual(fake.posts, [])
 
     def test_unknown_price_point(self):
+        fake, price = FakeApple(), Decimal("58.13")
         with self.assertRaises(ValueError):
-            asc.find_price_point(FakeApple(), "1", Decimal("58.13"))
+            asc.find_price_point(fake, "1", price)
 
 
 if __name__ == "__main__":
