@@ -1,0 +1,56 @@
+name: Set Lifetime Price
+
+# Changes what people pay on the App Store and Google Play. Run by hand, with a price Igor approved.
+# With "apply" off it only shows the current and planned prices.
+on:
+  workflow_dispatch:
+    inputs:
+      usd:
+        description: "US price, such as 59.99"
+        required: true
+      apply:
+        description: "Change the price for real"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: set-lifetime-price
+
+env:
+  USD: ${{ inputs.usd }}
+  APPLY_FLAG: ${{ inputs.apply && '--apply' || '' }}
+
+jobs:
+  app-store:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install requests pyjwt cryptography
+      - run: python scripts/tests/test_set_lifetime_price.py
+      - name: App Store price
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+        run: python scripts/asc/asc_set_lifetime_price.py --usd "$USD" $APPLY_FLAG
+
+  google-play:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install google-api-python-client google-auth google-auth-httplib2
+      - name: Google Play price
+        env:
+          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+        run: python scripts/play_set_lifetime_price.py --usd "$USD" $APPLY_FLAG
