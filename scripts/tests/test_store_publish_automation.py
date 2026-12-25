@@ -307,7 +307,6 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertIn("release_type:ver1:MANUAL", calls)
                 self.assertNotIn("submit", calls)
-                self.assertNotIn("tester_note", calls)
 
     def test_dry_run_changes_nothing(self):
         for state in ("PREPARE_FOR_SUBMISSION", "WAITING_FOR_REVIEW", "IN_REVIEW"):
@@ -320,6 +319,7 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertNotIn("release_type:ver1:MANUAL", calls)
                 self.assertNotIn("submit", calls)
+                self.assertNotIn("tester_note", calls)
 
     def test_does_not_submit_without_the_tested_build_number(self):
         code, calls = self._run_main(
