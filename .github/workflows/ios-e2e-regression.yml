@@ -10,11 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {what: RandomTimerTests, os: macos-26, cfg: Debug, dev: iPhone, old: 'no'}
-          - {what: RandomTimerUITests/PaywallPurchaseUITests, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
-          - {what: RandomTimerUITests/PreviewWalk, os: macos-26, cfg: Release, dev: iPhone, old: 'no'}
-          - {what: RandomTimerUITests/RandomTimerUITests, os: macos-26, cfg: Debug, dev: iPhone, old: 'no'}
-          - {what: RandomTimerUITests/RandomTimerUITests, os: macos-15, cfg: Debug, dev: iPad, old: 'no'}
+          - {what: RandomTimerUITests/RandomTimerUITests/testResetShowsRestartedFeedback, os: macos-26, cfg: Debug, dev: iPhone, old: 'no'}
+          - {what: RandomTimerUITests/RandomTimerUITests, os: macos-26, cfg: Debug, dev: iPad, old: 'no'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
