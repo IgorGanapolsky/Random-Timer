@@ -95,11 +95,13 @@ class PreviewSyncTests(unittest.TestCase):
         self.assertEqual(sync.ensure_video(client, "app1", self.video, poll_seconds=0)["id"], "v1")
         self.assertEqual(client.writes(), [])
 
-    def test_unfinished_upload_of_the_same_file_is_not_reused(self):
-        stale = self.ready_video("stale")
-        stale["attributes"]["state"] = "AWAITING_UPLOAD"
-        client = FakeClient(videos=[stale])
-        self.assertEqual(sync.ensure_video(client, "app1", self.video, poll_seconds=0)["id"], "new")
+    def test_unusable_copies_of_the_same_file_are_not_reused(self):
+        for state in ("AWAITING_UPLOAD", "FAILED", "REJECTED"):
+            with self.subTest(state):
+                stale = self.ready_video("stale")
+                stale["attributes"]["state"] = state
+                client = FakeClient(videos=[stale])
+                self.assertEqual(sync.ensure_video(client, "app1", self.video, poll_seconds=0)["id"], "new")
 
     def test_video_refused_by_apple_is_an_error(self):
         with self.assertRaises(AscClientError):
