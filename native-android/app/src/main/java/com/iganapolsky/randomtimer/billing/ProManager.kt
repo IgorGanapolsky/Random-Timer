@@ -66,6 +66,12 @@ class ProManager
             /** Store builds must never give Pro away. */
             internal fun canUseDebugUnlock(isDebugBuild: Boolean = BuildConfig.DEBUG): Boolean = isDebugBuild
 
+            /** The 8-second hold also works in tester APKs. Gradle refuses to put that flag in a Google Play bundle. */
+            internal fun canUseTesterUnlock(
+                isDebugBuild: Boolean = BuildConfig.DEBUG,
+                isTesterBuild: Boolean = BuildConfig.TESTER_UNLOCK,
+            ): Boolean = isDebugBuild || isTesterBuild
+
             /** When a debug unlock/force cycle is active, auto-restore must not overwrite it. */
             internal fun shouldApplyAutoRestoreEntitlement(debugOverrideActive: Boolean): Boolean =
                 !debugOverrideActive
@@ -1124,11 +1130,13 @@ class ProManager
             if (level.isPro) SoundType.entries.toList() else SoundType.FREE
 
         fun unlockProForDebug(entryPoint: String): Boolean {
-            if (!canUseDebugUnlock()) {
+            if (!canUseTesterUnlock()) {
                 return false
             }
             debugOverrideActive = true
-            setEntitlement(EntitlementLevel.ELITE)
+            // Not saved, as on iPhone: it ends when the app is fully closed and can't pass for a purchase later.
+            _entitlementLevel.value = EntitlementLevel.ELITE
+            packStore.refreshIfNeeded(isPro = true)
             // Mark as internal user persistently so future events from this device are filtered
             analyticsService.markAsInternalUser()
             analyticsService.track(
@@ -1143,11 +1151,18 @@ class ProManager
     }
 
 enum class ProRestoreResult(
-    val message: String?,
+    val title: String,
+    val hint: String,
 ) {
-    RESTORED(null),
-    NOT_FOUND("No earlier purchase found for this Google account."),
-    FAILED("Google Play didn't answer. Please try again."),
+    RESTORED("", ""),
+    NOT_FOUND(
+        "No previous purchase was found for this Google account.",
+        "If you bought Pro with a different Google account, switch to it in Google Play and try again.",
+    ),
+    FAILED(
+        "We couldn't finish checking your purchases.",
+        "Check your connection, then tap Restore purchase again.",
+    ),
 }
 
 internal data class SubscriptionPricingPhase(

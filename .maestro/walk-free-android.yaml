@@ -31,6 +31,15 @@ appId: com.iganapolsky.randomtimer
 - assertVisible: "Minimum: .*"
 - assertVisible: "Maximum: .*"
 - takeScreenshot: out/shots/free-02-custom-range
+# The screen reader names must sit on the buttons that do what they say
+- tapOn: "Increase minimum"
+- assertVisible: "Minimum: 10s"
+- tapOn: "Decrease minimum"
+- assertVisible: "Minimum: 5s"
+- tapOn: "Increase maximum"
+- assertVisible: "Maximum: 35s"
+- tapOn: "Decrease maximum"
+- assertVisible: "Maximum: 30s"
 - tapOn:
     id: "sheet_done"
 # Settings
@@ -40,7 +49,7 @@ appId: com.iganapolsky.randomtimer
 - tapOn: "15s"
 - tapOn: "Gentle"
 - tapOn: "Fire Alarm"
-- tapOn: "PREVIEW"
+- tapOn: "Preview Voice Callouts"
 - takeScreenshot: out/shots/free-03-settings
 # The sound list starts open; the label closes and opens it
 - scrollUntilVisible:
@@ -72,7 +81,12 @@ appId: com.iganapolsky.randomtimer
     direction: DOWN
     visibilityPercentage: 60
 - tapOn: "Restore purchase"
+# This emulator has no Google Play account, so the answer is that the check could not finish.
+- extendedWaitUntil:
+    visible: "We couldn.t finish checking your purchases."
+    timeout: 25000
 - takeScreenshot: out/shots/free-07-restore-answer
+- tapOn: "OK"
 - assertVisible: "Restore purchase"
 - tapOn: "Privacy Policy"
 - waitForAnimationToEnd:

@@ -16,6 +16,13 @@ class ProManagerDebugUnlockGuardTest {
     }
 
     @Test
+    fun `the 8 second hold works in debug and tester builds but never in store builds`() {
+        assertTrue(ProManager.canUseTesterUnlock(isDebugBuild = true, isTesterBuild = false))
+        assertTrue(ProManager.canUseTesterUnlock(isDebugBuild = false, isTesterBuild = true))
+        assertFalse(ProManager.canUseTesterUnlock(isDebugBuild = false, isTesterBuild = false))
+    }
+
+    @Test
     fun `auto restore applies when debug override inactive`() {
         assertTrue(ProManager.shouldApplyAutoRestoreEntitlement(debugOverrideActive = false))
     }
