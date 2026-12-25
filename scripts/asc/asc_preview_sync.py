@@ -23,7 +23,8 @@ DEFAULT_BUNDLE_ID = "com.igorganapolsky.randomtimer"
 PREVIEW_VIDEO = Path("native-ios/fastlane/app_previews/en-US/iphone_69.mp4")
 DEFAULT_GROUP = "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE"
 PLACEMENT_TYPE = "APP_PREVIEW"
-UNUSABLE_STATES = {"AWAITING_UPLOAD", "FAILED", "REJECTED"}
+REFUSED_STATES = {"FAILED", "REJECTED"}
+UNUSABLE_STATES = REFUSED_STATES | {"AWAITING_UPLOAD"}
 PROCESSING_STATES = {"AWAITING_UPLOAD", "UPLOAD_COMPLETE"}
 
 
@@ -97,7 +98,7 @@ def ensure_video(
         found = client.get(f"/appAssetLibraryVideos/{video_id}")["data"] if not usable else usable[0]
         usable = []
         state = found["attributes"].get("state")
-        if state == "FAILED":
+        if state in REFUSED_STATES:
             raise AscClientError(f"Apple refused the video: {found['attributes'].get('stateDetails')}")
         if state not in PROCESSING_STATES:
             return found

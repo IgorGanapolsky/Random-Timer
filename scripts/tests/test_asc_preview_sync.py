@@ -104,8 +104,9 @@ class PreviewSyncTests(unittest.TestCase):
                 self.assertEqual(sync.ensure_video(client, "app1", self.video, poll_seconds=0)["id"], "new")
 
     def test_video_refused_by_apple_is_an_error(self):
-        with self.assertRaises(AscClientError):
-            sync.ensure_video(FakeClient(final_state="FAILED"), "app1", self.video, poll_seconds=0)
+        for state in ("FAILED", "REJECTED"):
+            with self.subTest(state), self.assertRaises(AscClientError):
+                sync.ensure_video(FakeClient(final_state=state), "app1", self.video, poll_seconds=0)
 
     def test_new_video_replaces_the_old_one(self):
         client = FakeClient(placements=[placement("p-old", "old")])
