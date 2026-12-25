@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [tester]
+        what: [bundle]
         api: [30, 35]
 
     steps:
@@ -46,7 +46,7 @@ jobs:
       - name: Get the bundle that was uploaded to Google Play
         if: matrix.what == 'bundle'
         uses: actions/download-artifact@v7
-        with: {name: android-aab-internal, run-id: 51650659706, github-token: "${{ github.token }}", path: aab}
+        with: {name: android-aab-internal, run-id: 51857643525, github-token: "${{ github.token }}", path: aab}
       - name: Make an installable APK from that bundle
         if: matrix.what == 'bundle'
         run: |
