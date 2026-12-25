@@ -21,6 +21,9 @@ final class TimerConfigProClampingTests: XCTestCase {
 #if DEBUG
     @MainActor
     func testTesterUnlockSurvivesALaterStoreCheck() async {
+        let defaults = UserDefaults.standard
+        let saved = ["is_internal_user", "posthog_distinct_id"].map { ($0, defaults.object(forKey: $0)) }
+        defer { saved.forEach { defaults.set($0.1, forKey: $0.0) } }
         let manager = ProManager(readStoreLevel: { .none })
         let unlocked = await manager.unlockProForDebug()
         XCTAssertTrue(unlocked)

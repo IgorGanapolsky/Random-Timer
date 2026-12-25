@@ -258,6 +258,7 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
             "find_or_create_app_store_version": record("find", ("ver1", state)),
             "verify_review_detail": record("verify_review_detail"),
             "ensure_background_audio_review_note": record("note"),
+            "ensure_tester_unlock_review_note": record("tester_note"),
             "verify_age_rating": record("verify_age_rating"),
             "list_app_store_version_locale_codes": record("codes", ["en-US"]),
             "get_version_localization": record("loc", loc),
@@ -306,6 +307,7 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertIn("release_type:ver1:MANUAL", calls)
                 self.assertNotIn("submit", calls)
+                self.assertNotIn("tester_note", calls)
 
     def test_dry_run_changes_nothing(self):
         for state in ("PREPARE_FOR_SUBMISSION", "WAITING_FOR_REVIEW", "IN_REVIEW"):

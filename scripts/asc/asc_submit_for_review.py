@@ -1254,7 +1254,8 @@ def main() -> int:
     info(f"App Store version id={version_id} state={state}")
     verify_review_detail(client, version_id)
     ensure_background_audio_review_note(client, version_id)
-    ensure_tester_unlock_review_note(client, version_id)
+    if not args.dry_run:
+        ensure_tester_unlock_review_note(client, version_id)
     verify_age_rating(client, app_id, version_id)
 
     # If already in a submitted/in-review state, do nothing — unless attaching subscriptions.
