@@ -186,17 +186,51 @@ def test_hidden_debug_unlock_holds_for_8_seconds_and_unlocks_pro():
     assert "unlockProForDebug" in ios_paywall
 
 
-def test_hidden_debug_unlock_is_left_out_of_store_builds():
-    ios_paywall = IOS_PAYWALL.read_text(encoding="utf-8")
+def test_hidden_unlock_works_for_testers_but_not_in_store_builds():
+    android = ROOT / "native-android/app"
+    ios_pro_manager = (ROOT / "native-ios/RandomTimer/Sources/Services/ProManager.swift").read_text(encoding="utf-8")
     android_pro_manager = (
-        ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt"
+        android / "src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt"
     ).read_text(encoding="utf-8")
-    release_ios_paywall = re.sub(r"#if DEBUG\n.*?#endif", "", ios_paywall, flags=re.S)
+    gradle = (android / "build.gradle.kts").read_text(encoding="utf-8")
+    workflows = {
+        path.name: path.read_text(encoding="utf-8") for path in (ROOT / ".github/workflows").glob("*.yml")
+    }
 
-    assert "unlockProForDebug" not in release_ios_paywall
-    assert "LongPressGesture" not in release_ios_paywall
-    assert "isDebugBuild: Boolean = BuildConfig.DEBUG): Boolean = isDebugBuild" in android_pro_manager
+    assert "sandbox" in ios_pro_manager
+    assert "isDebugBuild || isTesterBuild" in android_pro_manager
+    assert 'it.name == "packageReleaseBundle"' in gradle and "throw GradleException" in gradle
+    tester_lines = [
+        (name, line) for name, text in workflows.items() for line in text.splitlines() if "testerUnlock" in line
+    ]
+    assert [name for name, _ in tester_lines] == ["internal-distribution.yml"]
+    assert "assembleRelease" in tester_lines[0][1] and "bundle" not in tester_lines[0][1]
 
+
+def test_plans_are_listed_in_the_same_order():
+    android = ANDROID_PAYWALL.read_text(encoding="utf-8")
+    ios = IOS_PAYWALL.read_text(encoding="utf-8")
+    order = ["Lifetime", "Annual", "Monthly"]
+
+    assert re.findall(r'title = "(Lifetime|Annual|Monthly)"', android) == order
+    assert re.findall(r'title: "(Lifetime|Annual|Monthly)"', ios) == order
+
+
+def test_screen_reader_labels_match():
+    android = ANDROID_SETUP_SCREEN.read_text(encoding="utf-8")
+    ios = IOS_SETUP_SCREEN.read_text(encoding="utf-8")
+
+    for label in (
+        "Decrease minimum",
+        "Increase minimum",
+        "Decrease maximum",
+        "Increase maximum",
+        "Preview Voice Callouts",
+        "Unlock Voice Callouts",
+        "Unlock Sound Arsenal",
+    ):
+        assert f'"{label}"' in android, label
+        assert f'"{label}"' in ios, label
 
 def test_voice_preview_actions_and_copy_match_across_mobile_platforms():
     android_setup = ANDROID_SETUP_SCREEN.read_text(encoding="utf-8")

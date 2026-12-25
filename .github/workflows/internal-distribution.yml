@@ -704,7 +704,7 @@ jobs:
           set -euo pipefail
           # build.gradle.kts reads ciVersionCode Gradle property only (not ANDROID_VERSION_CODE env)
           echo "Firebase internal APK: ciVersionCode=${{ github.run_number }} (workflow run_number)"
-          ./gradlew -PciVersionCode="${{ github.run_number }}" assembleRelease --no-daemon
+          ./gradlew -PciVersionCode="${{ github.run_number }}" -PtesterUnlock=true assembleRelease --no-daemon
 
       - name: Distribute to Firebase
         uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1

@@ -24,6 +24,10 @@ SUBSCRIPTION_REVIEW_DOC_URL = (
     "https://developer.apple.com/documentation/appstoreconnectapi/"
     "submitting-subscriptions-and-subscription-groups-for-app-review"
 )
+TESTER_UNLOCK_REVIEW_NOTE = (
+    "Tester unlock: in TestFlight and App Review installs, holding the Pro screen headline for 8 seconds unlocks Pro "
+    "for testing. It does nothing in the App Store version."
+)
 BACKGROUND_AUDIO_REVIEW_NOTE = (
     "Background audio testing: This build declares UIBackgroundModes=audio because Random Tactical Timer plays "
     "user-enabled training audio while an active timer continues in the background or with the screen locked. "
@@ -774,6 +778,24 @@ def ensure_background_audio_review_note(
     info("Updated App Review notes with background-audio test instructions.")
 
 
+def ensure_tester_unlock_review_note(client: ASCClient, version_id: str) -> None:
+    detail = client.request("GET", f"/appStoreVersions/{version_id}/appStoreReviewDetail").get("data") or {}
+    current_notes = ((detail.get("attributes") or {}).get("notes") or "").strip()
+    if TESTER_UNLOCK_REVIEW_NOTE in current_notes:
+        return
+    detail_id = detail.get("id") or ""
+    if not detail_id:
+        die("App Review detail is missing an id; cannot add the tester unlock review note.")
+    patch_resource_attributes(
+        client,
+        path=f"/appStoreReviewDetails/{detail_id}",
+        type_name="appStoreReviewDetails",
+        resource_id=detail_id,
+        attrs={"notes": f"{current_notes}\n\n{TESTER_UNLOCK_REVIEW_NOTE}".strip()},
+    )
+    info("Added the tester unlock to the App Review notes.")
+
+
 def _list_app_infos(client: ASCClient, app_id: str) -> list[dict[str, Any]]:
     params = {
         "limit": 200,
@@ -1232,6 +1254,8 @@ def main() -> int:
     info(f"App Store version id={version_id} state={state}")
     verify_review_detail(client, version_id)
     ensure_background_audio_review_note(client, version_id)
+    if not args.dry_run:
+        ensure_tester_unlock_review_note(client, version_id)
     verify_age_rating(client, app_id, version_id)
 
     # If already in a submitted/in-review state, do nothing — unless attaching subscriptions.

@@ -106,7 +106,7 @@ final class PaywallPurchaseUITests: XCTestCase {
         XCTAssertTrue(proLock(app).waitForExistence(timeout: 5), "Holding the lock must not give Pro away")
     }
 
-    /// The hidden 8-second hold is for developers. A store build must not have it.
+    /// The hidden 8-second hold works in debug and TestFlight builds. Any other build must not have it.
     func testHiddenHoldUnlocksProInDebugBuildsOnly() {
         let app = launch()
         openPaywall(app)
