@@ -303,17 +303,35 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         isPro ? SoundType.allCases : SoundType.freeSounds
     }
 
-#if DEBUG
-    /// Left out of store builds, so nobody can get Pro without buying it.
-    func unlockProForDebug() {
+    /// Hidden 8-second hold on the Pro screen headline. Works in debug and TestFlight builds, never in the App Store.
+    func unlockProForDebug() async -> Bool {
+#if !DEBUG
+        guard await Self.isTestFlightInstall() else { return false }
+#endif
+        debugOverrideActive = true
         entitlementLevel = .elite
         Self.log.notice("Developer override enabled: Pro unlocked via hidden hold gesture")
         AnalyticsService.shared.markAsInternalUser()
         Task {
             await ProAudioPackStore.shared.refreshIfNeeded(isPro: true)
         }
+        return true
     }
-#endif
+
+    private static func isTestFlightInstall() async -> Bool {
+        let transaction = try? await checkVerified(AppTransaction.shared)
+        return allowsTesterUnlock(
+            environment: transaction?.environment,
+            receiptName: Bundle.main.appStoreReceiptURL?.lastPathComponent
+        )
+    }
+
+    /// Apple signs the environment: TestFlight installs are `.sandbox`, App Store installs are `.production`.
+    /// The receipt name counts only when Apple's answer can't be read, for example offline.
+    nonisolated static func allowsTesterUnlock(environment: AppStore.Environment?, receiptName: String?) -> Bool {
+        if let environment { return environment == .sandbox }
+        return receiptName == "sandboxReceipt"
+    }
 }
 
 enum StoreError: Error {

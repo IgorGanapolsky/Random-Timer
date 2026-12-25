@@ -258,6 +258,7 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
             "find_or_create_app_store_version": record("find", ("ver1", state)),
             "verify_review_detail": record("verify_review_detail"),
             "ensure_background_audio_review_note": record("note"),
+            "ensure_tester_unlock_review_note": record("tester_note"),
             "verify_age_rating": record("verify_age_rating"),
             "list_app_store_version_locale_codes": record("codes", ["en-US"]),
             "get_version_localization": record("loc", loc),
@@ -318,6 +319,7 @@ class SubmitHoldsForManualReleaseTests(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertNotIn("release_type:ver1:MANUAL", calls)
                 self.assertNotIn("submit", calls)
+                self.assertNotIn("tester_note", calls)
 
     def test_does_not_submit_without_the_tested_build_number(self):
         code, calls = self._run_main(

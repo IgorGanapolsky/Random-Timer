@@ -1,3 +1,4 @@
+import StoreKit
 import XCTest
 @testable import RandomTimer
 
@@ -6,6 +7,30 @@ final class TimerConfigProClampingTests: XCTestCase {
     func testPaywallHiddenUnlockHoldDurationIsEightSeconds() {
         XCTAssertEqual(PaywallSheet.hiddenUnlockHoldDuration, 8.0, accuracy: 0.001)
     }
+
+    func testTesterUnlockWorksInTestFlightAndNeverInTheAppStore() {
+        XCTAssertTrue(ProManager.allowsTesterUnlock(environment: .sandbox, receiptName: "receipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .production, receiptName: "receipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .production, receiptName: "sandboxReceipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .xcode, receiptName: "receipt"))
+        XCTAssertTrue(ProManager.allowsTesterUnlock(environment: nil, receiptName: "sandboxReceipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: nil, receiptName: "receipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: nil, receiptName: nil))
+    }
+
+#if DEBUG
+    @MainActor
+    func testTesterUnlockSurvivesALaterStoreCheck() async {
+        let defaults = UserDefaults.standard
+        let saved = ["is_internal_user", "posthog_distinct_id"].map { ($0, defaults.object(forKey: $0)) }
+        defer { saved.forEach { defaults.set($0.1, forKey: $0.0) } }
+        let manager = ProManager(readStoreLevel: { .none })
+        let unlocked = await manager.unlockProForDebug()
+        XCTAssertTrue(unlocked)
+        _ = await manager.restorePurchases()
+        XCTAssertTrue(manager.isPro)
+    }
+#endif
 
     @MainActor
     func testPaywallCopyFocusesOnTrainingOutcomes() {
