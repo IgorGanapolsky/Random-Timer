@@ -72,7 +72,12 @@ appId: com.iganapolsky.randomtimer
     direction: DOWN
     visibilityPercentage: 60
 - tapOn: "Restore purchase"
+# This emulator has no Google Play account, so the answer is that the check could not finish.
+- extendedWaitUntil:
+    visible: "We couldn.t finish checking your purchases."
+    timeout: 25000
 - takeScreenshot: out/shots/free-07-restore-answer
+- tapOn: "OK"
 - assertVisible: "Restore purchase"
 - tapOn: "Privacy Policy"
 - waitForAnimationToEnd:

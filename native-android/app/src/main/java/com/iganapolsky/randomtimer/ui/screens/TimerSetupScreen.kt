@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -531,6 +532,8 @@ fun TimerSetupScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onCommandCuePreview(config.voiceGender)
                                         },
+                                        modifier =
+                                            Modifier.semantics { contentDescription = "Preview Voice Callouts" },
                                         shape = RoundedCornerShape(4.dp),
                                         color = TimerColors.AccentPrimary.copy(alpha = 0.1f),
                                     ) {
@@ -546,6 +549,8 @@ fun TimerSetupScreen(
                                         onClick = {
                                             onUpgradeTap("voice_callouts")
                                         },
+                                        modifier =
+                                            Modifier.semantics { contentDescription = "Unlock Voice Callouts" },
                                     )
                                 }
                             }
@@ -1176,6 +1181,7 @@ private fun TimeRangeSliders(
                 NudgeButton(
                     label = "\u2212",
                     enabled = enabled && minValue >= (minFloorSeconds + coarseNudgeStep),
+                    description = "Decrease minimum",
                     onClick = { onMinChange(minValue - coarseNudgeStep) },
                     width = nudgeSize,
                     height = nudgeSize,
@@ -1193,11 +1199,13 @@ private fun TimeRangeSliders(
                             .weight(1f)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "Minimum time slider"
+                                stateDescription = formatTime(minValue)
                             },
                 )
                 NudgeButton(
                     label = "+",
                     enabled = enabled && minValue <= (maxValue - minGapSeconds - coarseNudgeStep),
+                    description = "Increase minimum",
                     onClick = { onMinChange(minValue + coarseNudgeStep) },
                     width = nudgeSize,
                     height = nudgeSize,
@@ -1221,6 +1229,7 @@ private fun TimeRangeSliders(
                 NudgeButton(
                     label = "\u2212",
                     enabled = enabled && maxValue >= (minValue + minGapSeconds + coarseNudgeStep),
+                    description = "Decrease maximum",
                     onClick = { onMaxChange(maxValue - coarseNudgeStep) },
                     width = nudgeSize,
                     height = nudgeSize,
@@ -1238,11 +1247,13 @@ private fun TimeRangeSliders(
                             .weight(1f)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "Maximum time slider"
+                                stateDescription = formatTime(maxValue)
                             },
                 )
                 NudgeButton(
                     label = "+",
                     enabled = enabled && maxValue <= (maxSliderRangeInt - coarseNudgeStep),
+                    description = "Increase maximum",
                     onClick = { onMaxChange(maxValue + coarseNudgeStep) },
                     width = nudgeSize,
                     height = nudgeSize,
@@ -1269,6 +1280,7 @@ private fun NudgeButton(
     onClick: () -> Unit,
     width: Dp,
     height: Dp,
+    description: String,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -1281,7 +1293,7 @@ private fun NudgeButton(
                 1.dp,
                 if (enabled) TimerColors.AccentPrimary.copy(alpha = 0.6f) else TimerColors.GlassBorder,
             ),
-        modifier = modifier.size(width),
+        modifier = modifier.size(width).semantics { contentDescription = description },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

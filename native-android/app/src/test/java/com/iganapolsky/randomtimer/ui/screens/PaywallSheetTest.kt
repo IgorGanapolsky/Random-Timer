@@ -145,6 +145,15 @@ class PaywallSheetTest {
     }
 
     @Test
+    fun `purchase area says when plans are loading or unavailable`() {
+        assertEquals("Loading plans…", purchaseButtonLabel(false, false, "Buy"))
+        assertEquals("Purchases unavailable", purchaseButtonLabel(true, false, "Buy"))
+        assertEquals("Buy", purchaseButtonLabel(true, true, "Buy"))
+        assertEquals("Loading subscription options from Google Play…", purchaseNote(false, false, "Terms"))
+        assertEquals("Terms", purchaseNote(true, true, "Terms"))
+    }
+
+    @Test
     fun `high intent gates hide top dismiss link`() {
         assertEquals(false, shouldShowTopPaywallDismiss("voice_gate"))
         assertEquals(false, shouldShowTopPaywallDismiss("repeat_gate"))

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +40,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iganapolsky.randomtimer.analytics.PaywallValueFraming
 import com.iganapolsky.randomtimer.billing.ProManager
+import com.iganapolsky.randomtimer.billing.ProRestoreResult
 import com.iganapolsky.randomtimer.ui.components.LegalLinks
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
@@ -149,6 +154,9 @@ fun PaywallSheet(
     onRestore: () -> Unit,
     onDismiss: () -> Unit,
     onDebugUnlock: (() -> Unit)? = null,
+    isRestoring: Boolean = false,
+    restoreProblem: ProRestoreResult? = null,
+    onRestoreProblemSeen: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val initialSelection =
@@ -236,56 +244,51 @@ fun PaywallSheet(
                 ) {
                     HorizontalDivider(color = TimerColors.TextSecondary.copy(alpha = 0.28f))
                     Spacer(modifier = Modifier.height(12.dp))
-                    if (billingCatalogProbed && !hasPurchasablePlan) {
+                    if (isRestoring || restoreProblem != null) {
+                        RestoreStatus(problem = restoreProblem, onSeen = onRestoreProblemSeen)
+                    } else {
                         Text(
-                            text = "Purchases are temporarily unavailable. Please try again later.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TimerColors.TextSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(bottom = 12.dp),
-                        )
-                    } else if (hasPurchasablePlan) {
-                        Text(
-                            text = termsText,
+                            text = purchaseNote(billingCatalogProbed, hasPurchasablePlan, termsText),
                             style = MaterialTheme.typography.bodySmall,
                             color = TimerColors.TextSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(bottom = 12.dp),
                         )
+                        PrimaryButton(
+                            text = purchaseButtonLabel(billingCatalogProbed, hasPurchasablePlan, ctaLabel),
+                            onClick = {
+                                if (
+                                    !isPaywallPurchaseAllowed(
+                                        billingCatalogProbed = billingCatalogProbed,
+                                        billingReady = billingReady,
+                                        availableProductIds = availableProductIds,
+                                        selectedProductId = purchaseProductId,
+                                    )
+                                ) {
+                                    return@PrimaryButton
+                                }
+                                onPlanSelected(planNameForSelection(selectedPlan), purchaseProductId, "primary_cta")
+                                onPurchase(purchaseProductId)
+                            },
+                            enabled = hasPurchasablePlan,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .border(
+                                        width = 2.5.dp,
+                                        color = Color.White.copy(alpha = 0.95f),
+                                        shape = RoundedCornerShape(16.dp),
+                                    ),
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Restore purchase",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TimerColors.TextSecondary,
+                            modifier = Modifier.clickable(onClick = onRestore),
+                            textAlign = TextAlign.Center,
+                        )
                     }
-                    PrimaryButton(
-                        text = if (hasPurchasablePlan) ctaLabel else "Purchases unavailable",
-                        onClick = {
-                            if (
-                                !isPaywallPurchaseAllowed(
-                                    billingCatalogProbed = billingCatalogProbed,
-                                    billingReady = billingReady,
-                                    availableProductIds = availableProductIds,
-                                    selectedProductId = purchaseProductId,
-                                )
-                            ) {
-                                return@PrimaryButton
-                            }
-                            onPlanSelected(planNameForSelection(selectedPlan), purchaseProductId, "primary_cta")
-                            onPurchase(purchaseProductId)
-                        },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .border(
-                                    width = 2.5.dp,
-                                    color = Color.White.copy(alpha = 0.95f),
-                                    shape = RoundedCornerShape(16.dp),
-                                ),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Restore purchase",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TimerColors.TextSecondary,
-                        modifier = Modifier.clickable(onClick = onRestore),
-                        textAlign = TextAlign.Center,
-                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Not now",
@@ -430,21 +433,6 @@ fun PaywallSheet(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                if (shouldShowPaywallPlan(SubscriptionPlanSelection.MONTHLY, availableProductIds, billingCatalogProbed)) {
-                    PlanOptionCard(
-                        title = "Monthly",
-                        priceLabel = "${stripPriceSuffix(monthlyPrice)}/month",
-                        badge = null,
-                        isSelected = selectedPlan == SubscriptionPlanSelection.MONTHLY,
-                        onClick = {
-                            selectedPlan = SubscriptionPlanSelection.MONTHLY
-                            onPlanSelected("monthly", ProManager.MONTHLY_PRODUCT_ID, "plan_card")
-                        },
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
                 if (shouldShowPaywallPlan(SubscriptionPlanSelection.ANNUAL, availableProductIds, billingCatalogProbed)) {
                     PlanOptionCard(
                         title = "Annual",
@@ -454,6 +442,21 @@ fun PaywallSheet(
                         onClick = {
                             selectedPlan = SubscriptionPlanSelection.ANNUAL
                             onPlanSelected("annual", ProManager.ELITE_PRODUCT_ID, "plan_card")
+                        },
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                if (shouldShowPaywallPlan(SubscriptionPlanSelection.MONTHLY, availableProductIds, billingCatalogProbed)) {
+                    PlanOptionCard(
+                        title = "Monthly",
+                        priceLabel = "${stripPriceSuffix(monthlyPrice)}/month",
+                        badge = null,
+                        isSelected = selectedPlan == SubscriptionPlanSelection.MONTHLY,
+                        onClick = {
+                            selectedPlan = SubscriptionPlanSelection.MONTHLY
+                            onPlanSelected("monthly", ProManager.MONTHLY_PRODUCT_ID, "plan_card")
                         },
                     )
                 }
@@ -546,6 +549,61 @@ internal fun fallbackPaywallPlan(
         SubscriptionPlanSelection.MONTHLY,
     ).firstOrNull { shouldShowPaywallPlan(it, availableProductIds, billingCatalogProbed) }
         ?: SubscriptionPlanSelection.ANNUAL
+
+/** The line above the purchase button. */
+internal fun purchaseNote(
+    billingCatalogProbed: Boolean,
+    hasPurchasablePlan: Boolean,
+    terms: String,
+): String =
+    when {
+        hasPurchasablePlan -> terms
+        billingCatalogProbed -> "Purchases are temporarily unavailable. Please try again later."
+        else -> "Loading subscription options from Google Play\u2026"
+    }
+
+internal fun purchaseButtonLabel(
+    billingCatalogProbed: Boolean,
+    hasPurchasablePlan: Boolean,
+    ctaLabel: String,
+): String =
+    when {
+        hasPurchasablePlan -> ctaLabel
+        billingCatalogProbed -> "Purchases unavailable"
+        else -> "Loading plans\u2026"
+    }
+
+/** Replaces the purchase button while Restore runs, and until its result has been read. */
+@Composable
+internal fun RestoreStatus(
+    problem: ProRestoreResult?,
+    onSeen: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (problem == null) {
+            CircularProgressIndicator(color = TimerColors.AccentText)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+        Text(
+            text = problem?.title ?: "Checking purchases\u2026",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = TimerColors.TextPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (problem != null) {
+            Text(
+                text = problem.hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = TimerColors.TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+            PrimaryButton(text = "OK", onClick = onSeen)
+        }
+    }
+}
 
 /** What the buyer agrees to for the selected plan, using the store's own price. */
 internal fun paywallTerms(

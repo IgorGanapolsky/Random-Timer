@@ -33,14 +33,15 @@ import com.iganapolsky.randomtimer.ui.screens.PAYWALL_BILLING_REFRESH_DELAY_MS
 import com.iganapolsky.randomtimer.ui.screens.PAYWALL_BILLING_REFRESH_MAX_ATTEMPTS
 import com.iganapolsky.randomtimer.ui.screens.PaywallBillingSnapshot
 import com.iganapolsky.randomtimer.ui.screens.PaywallSheet
-import com.iganapolsky.randomtimer.ui.screens.shouldContinuePaywallBillingRefresh
-import kotlinx.coroutines.delay
-import com.iganapolsky.randomtimer.ui.screens.isPaywallPurchaseAllowed
 import com.iganapolsky.randomtimer.ui.screens.TimerSetupScreen
+import com.iganapolsky.randomtimer.ui.screens.isPaywallPurchaseAllowed
+import com.iganapolsky.randomtimer.ui.screens.shouldContinuePaywallBillingRefresh
 import com.iganapolsky.randomtimer.ui.viewmodel.TimerViewModel
-import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed class Screen(
     val route: String,
@@ -60,6 +61,9 @@ internal fun paywallEntryPointForFeature(feature: String): String =
         QualifiedTrainingPaywallPolicy.FEATURE_GATE -> QualifiedTrainingPaywallPolicy.ENTRY_POINT
         else -> "unknown"
     }
+
+/** Same limit as the iPhone app, so Restore can never spin forever. */
+private const val RESTORE_TIMEOUT_MS = 20_000L
 
 @Composable
 fun RandomTimerNavHost(
@@ -308,6 +312,8 @@ fun RandomTimerNavHost(
     }
 
     if (showPaywall) {
+        var isRestoring by remember { mutableStateOf(false) }
+        var restoreProblem by remember { mutableStateOf<ProRestoreResult?>(null) }
         PaywallSheet(
             entryPoint = paywallEntryPoint,
             proPrice = proPrice,
@@ -372,17 +378,22 @@ fun RandomTimerNavHost(
             },
             onRestore = {
                 scope.launch {
-                    val result = viewModel.proManager.restorePurchasesFromPaywall(paywallEntryPoint)
+                    isRestoring = true
+                    val result =
+                        withTimeoutOrNull(RESTORE_TIMEOUT_MS) {
+                            viewModel.proManager.restorePurchasesFromPaywall(paywallEntryPoint)
+                        } ?: ProRestoreResult.FAILED
+                    isRestoring = false
                     if (result == ProRestoreResult.RESTORED) {
                         showPaywall = false
-                    }
-                    result.message?.let { message ->
-                        android.widget.Toast
-                            .makeText(context, message, android.widget.Toast.LENGTH_LONG)
-                            .show()
+                    } else {
+                        restoreProblem = result
                     }
                 }
             },
+            isRestoring = isRestoring,
+            restoreProblem = restoreProblem,
+            onRestoreProblemSeen = { restoreProblem = null },
             onDismiss = {
                 viewModel.trackPaywallDismissed(paywallEntryPoint)
                 showPaywall = false

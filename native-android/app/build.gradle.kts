@@ -37,6 +37,8 @@ if (enableFirebasePlugins) {
 
 val ciCompileSdk = providers.gradleProperty("ciCompileSdk").orNull?.toIntOrNull()
 val ciTargetSdk = providers.gradleProperty("ciTargetSdk").orNull?.toIntOrNull()
+// Tester APKs only (Firebase): lets the 8-second hold on the Pro screen unlock Pro.
+val testerUnlock = providers.gradleProperty("testerUnlock").orNull == "true"
 val ciVersionCode = providers.gradleProperty("ciVersionCode").orNull?.toIntOrNull()
 
 android {
@@ -68,6 +70,7 @@ android {
         buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
         buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"$admobRewardedUnitId\"")
         manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("boolean", "TESTER_UNLOCK", testerUnlock.toString())
     }
 
     signingConfigs {
@@ -144,6 +147,13 @@ android {
         disable += "RememberInComposition"
         disable += "NullSafeMutableLiveData"
         disable += "AutoboxingStateCreation"
+    }
+}
+
+// Google Play promotes a tested bundle to the public as it is, so no bundle may carry the tester unlock.
+if (testerUnlock) {
+    tasks.matching { it.name == "packageReleaseBundle" || it.name == "bundleRelease" }.configureEach {
+        doFirst { throw GradleException("testerUnlock is for tester APKs only. Build the Google Play bundle without it.") }
     }
 }
 
