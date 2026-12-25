@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'com.igorganapolsky.randomtimer'
+  ↪︎Find: Descendants matching type StaticText
+    ↪︎Find: Elements matching predicate '"Timer restarted" IN identifiers'

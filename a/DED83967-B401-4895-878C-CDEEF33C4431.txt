@@ -1,0 +1,24 @@
+Application, 0x102f84820, pid: 24096, label: 'Rand Timer' <App element pid: 24096>
+  Window (Main), 0x10367eca0, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345824192.4>
+    Other, 0x103678c70, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345343424.5>
+      Other, 0x103678d90, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345888656.6>
+        Other, 0x103680620, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4344362240.7>
+          Other, 0x103680740, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4346154320.8>
+            Other, 0x103678eb0, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345435760.9>
+              Other, 0x103678fd0, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345881920.11>
+                Other, 0x10367f3a0, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4347951856.14>
+                  Other, 0x10367f4c0, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4344379328.16>
+                    Other, 0x10367f5e0, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4344439136.17>
+                      Button, 0x10367f700, {{160.0, 109.0}, {120.0, 30.0}}, label: 'Infinite loop enabled' <AX element pid: 24096, elementOrHash.elementID: 4345945648.61>
+                        Image, 0x10367f820, {{173.7, 118.0}, {13.0, 11.0}}, identifier: 'repeat', label: 'Repeat 1' <AX element pid: 24096, elementOrHash.elementID: 4346242080.68>
+                        StaticText, 0x10367f940, {{160.0, 109.0}, {120.0, 30.0}}, label: 'Infinite Loop' <AX element pid: 24096, elementOrHash.elementID: 4346002896.69>
+                      StaticText, 0x10367fa60, {{141.8, 174.8}, {156.3, 26.3}}, label: 'Timer running...' <AX element pid: 24096, elementOrHash.elementID: 4346013568.62>
+                      Other, 0x10367fb80, {{60.0, 234.0}, {320.0, 320.0}}, label: 'Timer running, range 5s - 5m', value: Active <AX element pid: 24096, elementOrHash.elementID: 4346246272.63>
+                        StaticText, 0x10367fca0, {{198.2, 363.8}, {43.7, 18.0}}, identifier: 'activeTimerCircle', label: 'Range' <AX element pid: 24096, elementOrHash.elementID: 4346030320.70>
+                        StaticText, 0x10367fdc0, {{163.2, 385.8}, {113.7, 38.3}}, identifier: 'activeTimerCircle', label: '5s - 5m' <AX element pid: 24096, elementOrHash.elementID: 4346030752.71>
+                      StaticText, 0x10367fee0, {{99.5, 587.0}, {241.0, 18.0}}, label: 'You don't know when it will go off...' <AX element pid: 24096, elementOrHash.elementID: 4345328368.76>
+                      Button, 0x103680000, {{24.0, 746.0}, {392.0, 72.0}}, label: 'Pause' <AX element pid: 24096, elementOrHash.elementID: 4346248048.65>
+                      Button, 0x10367dfe0, {{23.5, 833.5}, {191.0, 57.0}}, label: 'Reset' <AX element pid: 24096, elementOrHash.elementID: 4346249152.66>
+                      Button, 0x10367e100, {{226.0, 830.0}, {190.0, 64.0}}, label: 'Stop' <AX element pid: 24096, elementOrHash.elementID: 4346249584.67>
+              Other, 0x10367e220, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345957872.12>
+                Other, 0x10367e340, {{0.0, 0.0}, {440.0, 956.0}} <AX element pid: 24096, elementOrHash.elementID: 4345961328.15>

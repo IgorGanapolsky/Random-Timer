@@ -1,0 +1,242 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "A12E8B77-0769-4B65-A57E-89558C21DA91.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.igorganapolsky_0_84F32CEA-062A-4461-B5EB-D952C090CB83.randomtimer",
+        "timestamp" : 1798236162.998
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "B1FBE701-4859-4BD2-BF06-E73BF7F558E0",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.42 PM",
+        "timestamp" : 1798236162.998
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "ED4218B2-99D3-4D3A-B854-A8AB33066901.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Timer restarted\" StaticText`_0_4F302966-3F8B-4E66-806C-185AA686C7C6.txt",
+        "timestamp" : 1798236162.694
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "94EBCEB7-9721-4CAF-B905-32FE5B975F65.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Timer restarted\" StaticText`_0_59E89699-6858-429A-8451-A6EB90F55313.txt",
+        "timestamp" : 1798236161.928
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "AAA09ACC-4925-4690-85B1-19DBC7958E17",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.39 PM",
+        "timestamp" : 1798236159.869
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "A784524F-14C1-4BAE-B47D-A9FBBED190DB",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-25 at 10.02.40 PM",
+        "timestamp" : 1798236160.287
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "DED83967-B401-4895-878C-CDEEF33C4431.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.igorganapolsky_0_8F1818A7-90E8-429B-8A82-657A9A3B6107.randomtimer",
+        "timestamp" : 1798236158.548
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "058B6F3C-9703-4437-980E-81C53BEB84F4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.38 PM",
+        "timestamp" : 1798236158.549
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "D9174E0C-AEBB-4439-A4CF-865A88F96D99.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Timer restarted\" StaticText`_0_225F16DD-5A58-442E-B37D-EC3C5484AA72.txt",
+        "timestamp" : 1798236158.374
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "E6A14995-FBA2-4118-9732-79838442D030.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Timer restarted\" StaticText`_0_43EC0A27-C54C-4863-BDAA-27AD11535B34.txt",
+        "timestamp" : 1798236157.577
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "D6FC9865-E1DC-4BB0-A6CE-0442F810B669",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.35 PM",
+        "timestamp" : 1798236155.16
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "48B3B9EC-CC37-4C9A-9C54-AB9C181A66D5",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-25 at 10.02.35 PM",
+        "timestamp" : 1798236155.925
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "DCF1B4E2-8D75-4FFD-927F-D7978BA06A08.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.igorganapolsky_0_FE969030-7C7A-4295-8529-0D00B4FA30D6.randomtimer",
+        "timestamp" : 1798236153.646
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "E6F5AE8B-5968-491B-B6FE-FF470ACB8E1A",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.33 PM",
+        "timestamp" : 1798236153.647
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "B784DBC8-33FB-431C-8884-6ADBB93D4D04.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Timer restarted\" StaticText`_0_869921AD-08F9-4C76-9196-A7378A9F8186.txt",
+        "timestamp" : 1798236152.003
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "9B714FFC-DD55-4A62-BD1C-68A41E11EC10",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.29 PM",
+        "timestamp" : 1798236149.132
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "04C90AC6-C6CC-476D-B684-FADD9FE9C60E",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-25 at 10.02.29 PM",
+        "timestamp" : 1798236149.633
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "457601AB-EE2F-4623-B7E0-AB1CA3024803.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.igorganapolsky_0_DADA6BE3-04BF-44B0-9BA9-6A884B8C54AE.randomtimer",
+        "timestamp" : 1798236148.143
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "7B3DB6CA-2735-4E39-8726-ACB424AD3D1E",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.28 PM",
+        "timestamp" : 1798236148.143
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "1934F94C-6A00-4924-BD38-C1057DBAB45E.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Timer restarted\" StaticText`_0_F122F956-6449-4522-8BA4-3FF10BD10BD1.txt",
+        "timestamp" : 1798236147.294
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "F2B215DC-DF67-4FBA-9CDC-B376EFBD393A",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-25 at 10.02.24 PM",
+        "timestamp" : 1798236144.933
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "64FA1B9A-5439-4FA2-9D34-80AC8F58E87D",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-25 at 10.02.19 PM",
+        "timestamp" : 1798236139.803
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "1923FAC9-0A12-4D8C-B119-4C62925D186A.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.apple_0_758DF591-9FC1-401E-8DCE-9A92D96BCFAA.springboard",
+        "timestamp" : 1798236135.616
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "C846A968-E868-4FB7-B7CD-3C96C10FBF39",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-25 at 10.02.15 PM",
+        "timestamp" : 1798236135.616
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "ACDFCC67-963F-4DAE-9B9D-40250A088FBB.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Allow\" Button`_0_3F742E9D-197C-4443-9269-0BB6235C5323.txt",
+        "timestamp" : 1798236135.114
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "FE35E0E6-E9D0-43D9-B622-8DC82794E7D8",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "A7B59674-2535-4BFE-BD99-9E3F4B7C7D3F.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-25 at 10.02.07 PM.mp4",
+        "timestamp" : 1798236127.519
+      }
+    ],
+    "testIdentifier" : "RandomTimerUITests/testResetShowsRestartedFeedback()",
+    "testIdentifierURL" : "test://com.apple.xcode/RandomTimer/RandomTimerUITests/RandomTimerUITests/testResetShowsRestartedFeedback"
+  }
+]
