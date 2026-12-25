@@ -1134,7 +1134,9 @@ class ProManager
                 return false
             }
             debugOverrideActive = true
-            setEntitlement(EntitlementLevel.ELITE)
+            // Not saved, as on iPhone: it ends when the app is fully closed and can't pass for a purchase later.
+            _entitlementLevel.value = EntitlementLevel.ELITE
+            packStore.refreshIfNeeded(isPro = true)
             // Mark as internal user persistently so future events from this device are filtered
             analyticsService.markAsInternalUser()
             analyticsService.track(
