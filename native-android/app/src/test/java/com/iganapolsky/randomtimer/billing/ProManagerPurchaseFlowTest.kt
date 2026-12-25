@@ -205,6 +205,14 @@ class ProManagerPurchaseFlowTest {
     }
 
     @Test
+    fun `the 8 second hold is not saved as a purchase`() {
+        val manager = launchApp()
+        assertTrue(manager.unlockProForDebug("test"))
+        assertEquals(EntitlementLevel.ELITE, manager.entitlementLevel.value)
+        assertEquals(EntitlementLevel.NONE, ProEntitlementSnapshot.readLevel(context))
+    }
+
+    @Test
     fun `a refund or an ended subscription removes Pro on the next launch`() {
         ownedSubs = listOf(purchase(ProManager.ELITE_PRODUCT_ID, acknowledged = true))
         launchApp()

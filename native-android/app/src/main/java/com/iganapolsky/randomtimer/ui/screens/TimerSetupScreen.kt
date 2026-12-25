@@ -1421,6 +1421,7 @@ private fun VolumeSlider(
             NudgeButton(
                 label = "\u2212",
                 enabled = value > 0f,
+                description = "Decrease volume",
                 onClick = { onValueChange((value - 0.05f).coerceAtLeast(0f)) },
                 width = 32.dp,
                 height = 32.dp,
@@ -1429,11 +1430,12 @@ private fun VolumeSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Volume" },
             )
             NudgeButton(
                 label = "+",
                 enabled = value < 1f,
+                description = "Increase volume",
                 onClick = { onValueChange((value + 0.05f).coerceAtMost(1f)) },
                 width = 32.dp,
                 height = 32.dp,
