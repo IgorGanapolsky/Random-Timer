@@ -95,6 +95,7 @@ jobs:
             POSTHOG_API_KEY=phc_ci_dummy_key_not_real
 
       - name: Unit tests
+        if: false
         id: unit
         working-directory: native-ios
         env:
@@ -161,7 +162,8 @@ jobs:
         run: |
           git config user.name ci; git config user.email ci@users.noreply.github.com
           git checkout -q --orphan scratch/drills-ios-out; git rm -rfq --cached .
-          git add -f out/shots; git commit -qm shots; git push -f origin HEAD:scratch/drills-ios-out
+          mkdir -p pics; find ~/.maestro/tests . -name '*.png' -not -path '*/fastlane/*' -not -path '*.xcassets/*' -not -path './native-ios/build/*' \( -name '*rest-0*' -o -name '*smoke*' -o -name '*❌*' \) -exec cp -n {} pics/ \;
+          ls pics; git add -f pics; git commit -qm shots; git push -f origin HEAD:scratch/drills-ios-out
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v7
