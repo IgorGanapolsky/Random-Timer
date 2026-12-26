@@ -133,7 +133,6 @@ jobs:
         run: |
           set -e
           failed=0
-          mkdir -p out/shots
           for flow in ios-smoke-test regression-pro-paywall-opens-ios regression-paywall-sticky-cta-ios \
                       regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios \
                       regression-custom-vs-settings-ios regression-rounds-persistence-ios \
@@ -167,7 +166,6 @@ jobs:
             native-ios/build/Unit-summary.json
             native-ios/build/maestro-*.xml
             ~/.maestro/tests
-            out/shots
             ~/Library/Logs/DiagnosticReports/RandomTimer*
           if-no-files-found: warn
           retention-days: 7
