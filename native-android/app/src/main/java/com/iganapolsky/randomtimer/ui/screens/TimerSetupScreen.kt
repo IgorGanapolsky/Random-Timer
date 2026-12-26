@@ -92,6 +92,7 @@ import com.iganapolsky.randomtimer.analytics.AnalyticsService
 import com.iganapolsky.randomtimer.domain.model.RangeToggleProfiles
 import com.iganapolsky.randomtimer.domain.model.SoundType
 import com.iganapolsky.randomtimer.domain.model.TimeRangeAdjuster
+import com.iganapolsky.randomtimer.domain.model.DrillPreset
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import com.iganapolsky.randomtimer.domain.model.activationLegacyRangePresetIfEligible
@@ -161,8 +162,12 @@ internal fun primaryStartButtonText(hasFirstCompleted: Boolean): String =
         "Start First Drill"
     }
 
-internal fun primaryStartButtonCaption(hasFirstCompleted: Boolean): String? =
-    if (hasFirstCompleted) {
+/** Describes the default range, so it is left out once a drill with its own times is picked. */
+internal fun primaryStartButtonCaption(
+    hasFirstCompleted: Boolean,
+    isDrillSelected: Boolean,
+): String? =
+    if (hasFirstCompleted || isDrillSelected) {
         null
     } else {
         "Quick start: the default drill fires in 5-30 seconds."
@@ -935,7 +940,10 @@ fun TimerSetupScreen(
                             .navigationBarsPadding(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    primaryStartButtonCaption(hasFirstCompleted)?.let { caption ->
+                    primaryStartButtonCaption(
+                        hasFirstCompleted = hasFirstCompleted,
+                        isDrillSelected = DrillPreset.entries.any { it.isSelected(config) },
+                    )?.let { caption ->
                         Text(
                             text = caption,
                             style = MaterialTheme.typography.labelSmall,
