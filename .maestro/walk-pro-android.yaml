@@ -25,7 +25,7 @@ appId: com.iganapolsky.randomtimer
 - takeScreenshot: out/shots/pro-03-custom-range
 - tapOn:
     id: "sheet_done"
-- tapOn: "Shadow"
+- tapOn: "Reaction"
 - tapOn:
     id: "start_timer"
 - extendedWaitUntil:

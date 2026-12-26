@@ -14,7 +14,7 @@ data class SavedTimer(
      *
      * Time spent switched off counts. A timer that ended while the phone was off comes back with
      * no time left, so its alarm sounds late instead of never, unless it ended too long ago to matter.
-     * A loop whose alarm was sounding goes on with its next round. Any other alarm is over.
+     * A loop whose alarm was sounding goes on with its rest or next round. Any other alarm is over.
      */
     fun afterRestart(nowMillis: Long): TimerState? =
         when (state.status) {
@@ -33,7 +33,7 @@ data class SavedTimer(
             }
             TimerStatus.ALARM -> {
                 val alarmAge = (nowMillis - savedAtMillis).milliseconds
-                if (state.hasNextRound && alarmAge <= MISSED_ALARM_LIMIT) state.nextRound(nowMillis) else null
+                if (state.hasNextRound && alarmAge <= MISSED_ALARM_LIMIT) state.afterRound(nowMillis) else null
             }
             TimerStatus.IDLE, TimerStatus.COMPLETE -> null
         }

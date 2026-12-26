@@ -1,0 +1,48 @@
+appId: com.iganapolsky.randomtimer
+---
+# A drill sets up the loop, and the rest between its rounds counts down, pauses and can be skipped.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "PICK A DRILL"
+    timeout: 60000
+- tapOn: "Reaction"
+- assertVisible: "The alarm is your signal to move. It repeats at random."
+- tapOn:
+    id: "open_settings"
+- scrollUntilVisible:
+    element: "Rest Between Rounds"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "No rest"
+- tapOn: "Increase rest"
+- tapOn: "Increase rest"
+- assertVisible: "30s"
+- takeScreenshot: out/shots/rest-01-setting
+- tapOn:
+    id: "sheet_done"
+- assertVisible: "The alarm is your signal to move. It repeats at random. Rest 30s, then go again."
+- takeScreenshot: out/shots/rest-02-home
+- tapOn:
+    id: "start_timer"
+- extendedWaitUntil:
+    visible: "Skip rest"
+    timeout: 30000
+- assertVisible: "Rest, next round in 00:.*"
+- assertVisible: "Round 2 is next"
+- takeScreenshot: out/shots/rest-03-resting
+- tapOn: "Pause"
+- assertVisible: "Paused"
+- tapOn: "Resume"
+- tapOn: "Skip rest"
+- extendedWaitUntil:
+    visible: "Timer running..."
+    timeout: 5000
+# Stop in the next rest: a 5-10 second round can end while a slow machine is tapping, and the alarm has other buttons.
+- extendedWaitUntil:
+    visible: "Round 3 is next"
+    timeout: 30000
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible: "PICK A DRILL"
+    timeout: 10000

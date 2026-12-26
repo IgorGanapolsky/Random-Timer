@@ -1,4 +1,5 @@
-Uma tela Pro mais clara.
+Novos treinos e descanso entre os rounds.
 
-• Ela abre no plano de pagamento único: pague uma vez e fique com o Pro
-• Ela mostra só o preço e as condições do plano que você escolher
+• Cinco treinos com tempos reais: Reaction, Shadowboxing, Grappling, Boxing e MMA
+• Descanso entre os rounds: de 15 segundos a 2 minutos, com contagem regressiva e sinal de início
+• Novo alarme de 2 segundos para treinos de reação

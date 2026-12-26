@@ -135,7 +135,8 @@ jobs:
           failed=0
           for flow in ios-smoke-test regression-pro-paywall-opens-ios regression-paywall-sticky-cta-ios \
                       regression-pro-locks-visible-ios regression-sound-arsenal-paywall-ios \
-                      regression-custom-vs-settings-ios regression-rounds-persistence-ios; do
+                      regression-custom-vs-settings-ios regression-rounds-persistence-ios \
+                      regression-rest-between-rounds-ios; do
             echo "== $flow"
             if maestro test -p ios --device "$SIM_ID" ".maestro/$flow.yaml" --format junit --output "native-ios/build/maestro-$flow.xml"; then
               echo "PASS: $flow"

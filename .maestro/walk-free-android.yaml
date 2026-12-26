@@ -18,12 +18,12 @@ appId: com.iganapolsky.randomtimer
       - tapOn: "Not now"
 - assertVisible: "PRO: 1H.*"
 # Drills
-- tapOn: "Sparring"
-- assertVisible: "15s – 1m"
-- tapOn: "Rounds"
-- assertVisible: "30s – 2m"
-- tapOn: "Shadow"
-- assertVisible: "5s – 30s"
+- tapOn: "Grappling"
+- assertVisible: "15s – 40s"
+- tapOn: "Reaction"
+- assertVisible: "5s – 10s"
+- tapOn: "Shadowboxing"
+- assertVisible: "5s – 15s"
 # Custom range
 - tapOn:
     id: "adjust_range"
@@ -37,9 +37,9 @@ appId: com.iganapolsky.randomtimer
 - tapOn: "Decrease minimum"
 - assertVisible: "Minimum: 5s"
 - tapOn: "Increase maximum"
-- assertVisible: "Maximum: 35s"
+- assertVisible: "Maximum: 20s"
 - tapOn: "Decrease maximum"
-- assertVisible: "Maximum: 30s"
+- assertVisible: "Maximum: 15s"
 - tapOn:
     id: "sheet_done"
 # Settings

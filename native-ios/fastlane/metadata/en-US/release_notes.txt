@@ -1,5 +1,6 @@
-A clearer Pro screen.
+New drills, and rest between rounds.
 
-• It opens on the one-time plan: pay once and keep Pro
-• It shows the price and terms of the plan you pick, and nothing else
-• Pro follows your purchase: a refunded or ended plan is updated right away
+• Five drills with real times: Reaction, Shadowboxing, Grappling, Boxing and MMA
+• Rest between rounds: choose 15 seconds to 2 minutes, with a countdown and a start signal
+• New 2-second alarm, short enough for reaction drills
+• The screen stays on while a loop runs, so the next round starts by itself

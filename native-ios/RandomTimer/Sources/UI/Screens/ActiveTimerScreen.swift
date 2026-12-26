@@ -64,6 +64,11 @@ struct ActiveTimerScreen: View {
         return "Loop on, round \(clampedRound) of \(repeatRounds)"
     }
 
+    /// Shown during the rest after round `roundCount`.
+    static func nextRoundText(roundCount: Int, repeatRounds: Int) -> String {
+        repeatRounds == 0 ? "Round \(roundCount + 1) is next" : "Round \(roundCount + 1) of \(repeatRounds) is next"
+    }
+
     static func voiceBadgeText(enabled: Bool) -> String {
         enabled ? "Voice Callouts On" : "Voice Callouts Off"
     }
@@ -101,41 +106,10 @@ struct ActiveTimerScreen: View {
                                 statusText(for: state)
                                     .frame(height: 28)
 
-                                CircularTimerView(
-                                    progress: isComplete ? 1.0 : (state.unpredictableProgress),
-                                    status: state.status,
-                                    rangeText: rangeText
-                                )
-                                .accessibilityIdentifier("activeTimerCircle")
-                                .onTapGesture {
-                                    if state.status == .alarm {
-                                        timerManager.silenceAlarm()
-                                    } else if state.status == .complete {
-                                        Task {
-                                            await timerManager.dismissAlarm()
-                                        }
-                                    }
-                                }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(isComplete ? "Timer complete" : "Timer running, range \(rangeText)")
-                                .accessibilityValue(isPaused ? "Paused" : (isComplete ? "Complete" : "Active"))
+                                timerCircle(for: state)
 
-                                Group {
-                                    if showResetFeedback {
-                                        Text("Timer restarted")
-                                            .font(.subheadline)
-                                            .foregroundColor(.accentText)
-                                    } else if isComplete {
-                                        Text("Went off after \(state.targetDuration.formattedDuration)")
-                                            .font(.subheadline)
-                                            .foregroundColor(.textSecondary)
-                                    } else {
-                                        Text("You don't know when it will go off...")
-                                            .font(.subheadline)
-                                            .foregroundColor(isPaused ? .textSecondary : .textMuted)
-                                    }
-                                }
-                                .frame(height: 20)
+                                infoText(for: state)
+                                    .frame(height: 20)
 
                                 Group {
                                     if state.status == .alarm {
@@ -167,43 +141,12 @@ struct ActiveTimerScreen: View {
                             statusText(for: state)
                                 .frame(height: 28)
 
-                            // Circular Timer - ALWAYS show range (random timer - user should NEVER see countdown)
-                            CircularTimerView(
-                                progress: isComplete ? 1.0 : (state.unpredictableProgress),
-                                status: state.status,
-                                rangeText: rangeText
-                            )
-                            .accessibilityIdentifier("activeTimerCircle")
-                            .onTapGesture {
-                                if state.status == .alarm {
-                                    timerManager.silenceAlarm()
-                                } else if state.status == .complete {
-                                    Task {
-                                        await timerManager.dismissAlarm()
-                                    }
-                                }
-                            }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(isComplete ? "Timer complete" : "Timer running, range \(rangeText)")
-                            .accessibilityValue(isPaused ? "Paused" : (isComplete ? "Complete" : "Active"))
+                            // Circular Timer - shows the range, never the time left in a round
+                            timerCircle(for: state)
 
                             // Info message - fixed height placeholder to prevent layout shift
-                            Group {
-                                if showResetFeedback {
-                                    Text("Timer restarted")
-                                        .font(.subheadline)
-                                        .foregroundColor(.accentText)
-                                } else if isComplete {
-                                    Text("Went off after \(state.targetDuration.formattedDuration)")
-                                        .font(.subheadline)
-                                        .foregroundColor(.textSecondary)
-                                } else {
-                                    Text("You don't know when it will go off...")
-                                        .font(.subheadline)
-                                        .foregroundColor(isPaused ? .textSecondary : .textMuted)
-                                }
-                            }
-                            .frame(height: 20)
+                            infoText(for: state)
+                                .frame(height: 20)
 
                             // Alarm state: show loop toggle (fixed position)
                             Group {
@@ -232,7 +175,11 @@ struct ActiveTimerScreen: View {
             screenAppearedAt = Date()
             AnalyticsService.shared.screen(AnalyticsScreens.activeTimer)
         }
+        .onChange(of: state?.keepsScreenOn ?? false, initial: true) { _, keepsScreenOn in
+            UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
+        }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             if let appearedAt = screenAppearedAt {
                 let dwellSeconds = Date().timeIntervalSince(appearedAt)
                 AnalyticsService.shared.track(AnalyticsEvents.screenDwellTime, properties: [
@@ -244,6 +191,53 @@ struct ActiveTimerScreen: View {
             resetFeedbackTask?.cancel()
             resetFeedbackTask = nil
             showResetFeedback = false
+        }
+    }
+
+    private func timerCircle(for state: TimerState) -> some View {
+        let restText = state.isResting ? state.remainingDuration.formattedMMSS : nil
+        return CircularTimerView(
+            progress: isComplete ? 1.0 : (state.isResting ? state.progress : state.unpredictableProgress),
+            status: state.status,
+            rangeText: rangeText,
+            restText: restText
+        )
+        .accessibilityIdentifier("activeTimerCircle")
+        .onTapGesture {
+            if state.status == .alarm {
+                timerManager.silenceAlarm()
+            } else if state.status == .complete {
+                Task {
+                    await timerManager.dismissAlarm()
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            isComplete ? "Timer complete"
+                : restText.map { "Rest, next round in \($0)" } ?? "Timer running, range \(rangeText)"
+        )
+        .accessibilityValue(isPaused ? "Paused" : (isComplete ? "Complete" : "Active"))
+    }
+
+    @ViewBuilder
+    private func infoText(for state: TimerState) -> some View {
+        if showResetFeedback {
+            Text("Timer restarted")
+                .font(.subheadline)
+                .foregroundColor(.accentText)
+        } else if isComplete {
+            Text("Went off after \(state.targetDuration.formattedDuration)")
+                .font(.subheadline)
+                .foregroundColor(.textSecondary)
+        } else if state.isResting {
+            Text(Self.nextRoundText(roundCount: state.roundCount, repeatRounds: state.config.repeatRounds))
+                .font(.subheadline)
+                .foregroundColor(.textSecondary)
+        } else {
+            Text("You don't know when it will go off...")
+                .font(.subheadline)
+                .foregroundColor(isPaused ? .textSecondary : .textMuted)
         }
     }
 
@@ -320,7 +314,7 @@ struct ActiveTimerScreen: View {
 
     @ViewBuilder
     private var topControlBadges: some View {
-        if isComplete {
+        if isComplete || state?.isResting == true {
             Color.clear.frame(height: 36)
         } else {
             HStack(spacing: 12) {
@@ -348,7 +342,9 @@ struct ActiveTimerScreen: View {
             vibrationEnabled: current.vibrationEnabled,
             useExtendedRange: current.useExtendedRange,
             voiceEnabled: voiceEnabled ?? current.voiceEnabled,
-            repeatRounds: current.repeatRounds
+            voiceGender: current.voiceGender,
+            repeatRounds: current.repeatRounds,
+            restSeconds: current.restSeconds
         )
         timerManager.updateConfig(newConfig)
     }
@@ -368,7 +364,7 @@ struct ActiveTimerScreen: View {
                     .minimumScaleFactor(0.7)
                     .transition(.opacity)
             } else {
-                Text(statusMessage(for: state.status))
+                Text(state.isResting ? "Rest" : statusMessage(for: state.status))
                     .font(.title2.weight(.semibold))
                     .foregroundColor(.textPrimary)
                     .minimumScaleFactor(0.7)
@@ -431,12 +427,20 @@ struct ActiveTimerScreen: View {
                 .animation(nil, value: isPaused)
 
                 HStack(spacing: 12) {
-                    // Reset (restart with same duration)
-                    SecondaryButton(title: "Reset") {
-                        Task {
-                            await timerManager.resetTimer()
-                            await MainActor.run {
-                                triggerResetFeedback()
+                    if state.isResting {
+                        SecondaryButton(title: "Skip rest") {
+                            Task {
+                                await timerManager.startNextRound()
+                            }
+                        }
+                    } else {
+                        // Reset (restart with same duration)
+                        SecondaryButton(title: "Reset") {
+                            Task {
+                                await timerManager.resetTimer()
+                                await MainActor.run {
+                                    triggerResetFeedback()
+                                }
                             }
                         }
                     }

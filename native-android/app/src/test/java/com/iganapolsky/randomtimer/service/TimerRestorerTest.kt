@@ -98,6 +98,35 @@ class TimerRestorerTest {
         }
 
     @Test
+    fun `a loop with a rest goes on with the rest if the phone restarted during an alarm`() =
+        runTest {
+            val alarm = loopAlarm(rounds = 0)
+            restartAfter(1.minutes, alarm.copy(config = alarm.config.copy(restSeconds = 60)))
+
+            val restored = slot<TimerState>()
+            verify(exactly = 1) { serviceController.restoreTimer(capture(restored)) }
+            assertThat(restored.captured.isResting).isTrue()
+            assertThat(restored.captured.roundCount).isEqualTo(3)
+            assertThat(restored.captured.remainingDuration).isEqualTo(60.seconds)
+        }
+
+    @Test
+    fun `a rest is still a rest after a restart`() =
+        runTest {
+            val resting =
+                running.copy(
+                    config = TimerConfig.DEFAULT.copy(repeatEnabled = true, restSeconds = 60),
+                    targetDuration = 60.seconds,
+                    remainingDuration = 50.seconds,
+                    isResting = true,
+                )
+
+            restartAfter(20.seconds, resting)
+
+            verify(exactly = 1) { serviceController.restoreTimer(resting.copy(remainingDuration = 30.seconds)) }
+        }
+
+    @Test
     fun `a loop on its last round does not start another after a restart`() =
         runTest {
             val repository = restartAfter(1.minutes, loopAlarm(rounds = 3))

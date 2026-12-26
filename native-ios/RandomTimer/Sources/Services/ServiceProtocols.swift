@@ -4,6 +4,7 @@ import Foundation
 protocol TimerNotificationHandling {
     func requestNotificationPermission() async
     func scheduleAlarmNotification(at date: Date, soundType: SoundType) async
+    func scheduleRestOverNotification(at date: Date, nextRound: Int) async
     func scheduleVoiceCalloutNotifications(
         totalDurationSeconds: Int,
         elapsedSeconds: Int,

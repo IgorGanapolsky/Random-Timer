@@ -1,1 +1,3 @@
-Correções menores e melhorias.
+• Cinco treinos com tempos reais: Reaction, Shadowboxing, Grappling, Boxing e MMA
+• Descanso entre os rounds: de 15 segundos a 2 minutos, com contagem regressiva e sinal de início
+• Novo alarme de 2 segundos para treinos de reação

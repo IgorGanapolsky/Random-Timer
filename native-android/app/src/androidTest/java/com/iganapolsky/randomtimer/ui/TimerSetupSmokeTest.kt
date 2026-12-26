@@ -37,7 +37,7 @@ class TimerSetupSmokeTest {
         DeviceTestSupport.waitForSetupScreen(composeRule)
 
         composeRule.onNodeWithTag("start_timer", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("preset_shadow").assertExists()
+        composeRule.onNodeWithTag("preset_reaction").assertExists()
         composeRule.onNodeWithTag("range_summary").assertExists()
         composeRule.onNodeWithTag("setup_home").performScrollToNode(hasTestTag("open_settings"))
         composeRule.onNodeWithTag("open_settings").assertExists()
@@ -47,16 +47,17 @@ class TimerSetupSmokeTest {
     fun tappingADrillSetsTheRange() {
         DeviceTestSupport.waitForSetupScreen(composeRule)
 
-        composeRule.onNodeWithTag("preset_rounds").performScrollTo().performClick()
+        composeRule.onNodeWithTag("preset_boxing").performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = DeviceTestSupport.SETUP_READY_TIMEOUT_MS) {
             composeRule
-                .onAllNodesWithContentDescription("Random window from 30s to 2m")
+                .onAllNodesWithContentDescription("Random window from 2m 30s to 3m 30s")
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeRule.onNodeWithTag("preset_rounds").assertIsSelected()
-        composeRule.onNodeWithTag("preset_shadow").performScrollTo().performClick()
+        composeRule.onNodeWithTag("preset_boxing").assertIsSelected()
+        composeRule.onNodeWithTag("drill_summary").assertExists()
+        composeRule.onNodeWithTag("preset_reaction").performScrollTo().performClick()
     }
 
     @Test

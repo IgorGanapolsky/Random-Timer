@@ -8,7 +8,7 @@ appId: com.iganapolsky.randomtimer
 - assertVisible:
     text: '.*Timer Range.*'
 - assertVisible: 'PICK A DRILL'
-- assertVisible: 'Shadow'
+- assertVisible: 'Reaction'
 - assertVisible: 'Start Timer'
 
 # Start the timer

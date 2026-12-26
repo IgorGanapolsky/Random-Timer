@@ -91,6 +91,7 @@ class TimerRepositoryImpl
                         }
                     } ?: VoiceGender.MALE,
                 repeatRounds = this[KEY_REPEAT_ROUNDS] ?: 0,
+                restSeconds = this[KEY_REST_SECONDS] ?: 0,
             )
 
         override fun getTimerConfig(): Flow<TimerConfig> = dataStore.data.map { preferences -> preferences.toStoredConfig().clampedForPro() }
@@ -109,6 +110,7 @@ class TimerRepositoryImpl
                 preferences[KEY_VOICE_ENABLED] = config.voiceEnabled
                 preferences[KEY_VOICE_GENDER] = config.voiceGender.name
                 preferences[KEY_REPEAT_ROUNDS] = config.repeatRounds
+                preferences[KEY_REST_SECONDS] = config.restSeconds
             }
         }
 
@@ -133,6 +135,7 @@ class TimerRepositoryImpl
                             status = TimerStatus.valueOf(statusStr),
                             startedAt = startedAt,
                             roundCount = roundCount,
+                            isResting = preferences[KEY_ACTIVE_RESTING] ?: false,
                         ),
                     savedAtMillis = savedAt,
                 )
@@ -146,6 +149,7 @@ class TimerRepositoryImpl
                 preferences[KEY_ACTIVE_STATUS] = state.status.name
                 preferences[KEY_ACTIVE_STARTED_AT] = state.startedAt
                 preferences[KEY_ACTIVE_ROUND_COUNT] = state.roundCount
+                preferences[KEY_ACTIVE_RESTING] = state.isResting
                 preferences[KEY_ACTIVE_SAVED_AT] = System.currentTimeMillis()
             }
         }
@@ -157,6 +161,7 @@ class TimerRepositoryImpl
                 preferences.remove(KEY_ACTIVE_STATUS)
                 preferences.remove(KEY_ACTIVE_STARTED_AT)
                 preferences.remove(KEY_ACTIVE_ROUND_COUNT)
+                preferences.remove(KEY_ACTIVE_RESTING)
                 preferences.remove(KEY_ACTIVE_SAVED_AT)
             }
         }
@@ -175,6 +180,7 @@ class TimerRepositoryImpl
             private val KEY_VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
             private val KEY_VOICE_GENDER = stringPreferencesKey("voice_gender")
             private val KEY_REPEAT_ROUNDS = intPreferencesKey("repeat_rounds")
+            private val KEY_REST_SECONDS = intPreferencesKey("rest_seconds")
 
             // Active timer keys
             private val KEY_ACTIVE_TARGET = longPreferencesKey("active_target_ms")
@@ -182,6 +188,7 @@ class TimerRepositoryImpl
             private val KEY_ACTIVE_STATUS = stringPreferencesKey("active_status")
             private val KEY_ACTIVE_STARTED_AT = longPreferencesKey("active_started_at")
             private val KEY_ACTIVE_ROUND_COUNT = intPreferencesKey("active_round_count")
+            private val KEY_ACTIVE_RESTING = booleanPreferencesKey("active_resting")
             private val KEY_ACTIVE_SAVED_AT = longPreferencesKey("active_saved_at")
         }
     }

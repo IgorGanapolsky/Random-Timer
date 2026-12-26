@@ -33,14 +33,19 @@ class TimerSetupScreenTextTest {
     @Test
     fun startButtonUsesFirstSessionCopyBeforeFirstCompletion() {
         assertThat(primaryStartButtonText(hasFirstCompleted = false)).isEqualTo("Start First Drill")
-        assertThat(primaryStartButtonCaption(hasFirstCompleted = false))
+        assertThat(primaryStartButtonCaption(hasFirstCompleted = false, isDrillSelected = false))
             .isEqualTo("Quick start: the default drill fires in 5-30 seconds.")
     }
 
     @Test
     fun startButtonUsesGenericCopyAfterFirstCompletion() {
         assertThat(primaryStartButtonText(hasFirstCompleted = true)).isEqualTo("Start Timer")
-        assertThat(primaryStartButtonCaption(hasFirstCompleted = true)).isNull()
+        assertThat(primaryStartButtonCaption(hasFirstCompleted = true, isDrillSelected = false)).isNull()
+    }
+
+    @Test
+    fun startButtonDoesNotNameTheDefaultRangeWhenADrillIsSelected() {
+        assertThat(primaryStartButtonCaption(hasFirstCompleted = false, isDrillSelected = true)).isNull()
     }
 
     @Test

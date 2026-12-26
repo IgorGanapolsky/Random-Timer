@@ -106,6 +106,21 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         content.interruptionLevel = .timeSensitive
         content.categoryIdentifier = "TIMER_ALARM"
 
+        await scheduleTimerNotification(content, at: date)
+    }
+
+    func scheduleRestOverNotification(at date: Date, nextRound: Int) async {
+        let content = UNMutableNotificationContent()
+        content.title = "Rest is over"
+        content.body = "Open the app to start round \(nextRound)"
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+
+        await scheduleTimerNotification(content, at: date)
+    }
+
+    /// Replaces the pending one, so that only the end of the current round or rest is announced.
+    private func scheduleTimerNotification(_ content: sending UNNotificationContent, at date: Date) async {
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: max(1, date.timeIntervalSinceNow),
             repeats: false

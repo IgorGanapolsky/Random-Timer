@@ -350,3 +350,15 @@ def test_mobile_clients_point_to_the_same_remote_pro_audio_manifest():
     expected_url = "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/latest.json"
     assert expected_url in android_build
     assert expected_url in ios_info
+
+
+def test_rest_options_match_across_mobile_platforms():
+    android = re.search(
+        r"REST_OPTIONS = listOf\(([^)]+)\)",
+        (ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/domain/model/TimerConfig.kt").read_text(),
+    )
+    ios = re.search(
+        r"restOptions = \[([^\]]+)\]", (ROOT / "native-ios/SharedModels/TimerModels.swift").read_text()
+    )
+    assert android and ios
+    assert android.group(1) == ios.group(1)

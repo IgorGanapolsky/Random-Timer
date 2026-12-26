@@ -121,6 +121,8 @@ public struct TimerConfig: Codable, Sendable, Equatable {
     public let voiceGender: VoiceGender
     /// How many rounds to loop for (0 = infinite). Pro only feature.
     public let repeatRounds: Int
+    /// Rest between two rounds of a loop, in seconds (0 = none)
+    public let restSeconds: Int
 
     private struct SanitizedValues {
         let minSeconds: Int
@@ -170,7 +172,8 @@ public struct TimerConfig: Codable, Sendable, Equatable {
         useExtendedRange: Bool = false,
         voiceEnabled: Bool = false,
         voiceGender: VoiceGender = .male,
-        repeatRounds: Int = 0
+        repeatRounds: Int = 0,
+        restSeconds: Int = 0
     ) {
         let sanitized = Self.sanitize(
             minSeconds: minSeconds,
@@ -192,6 +195,7 @@ public struct TimerConfig: Codable, Sendable, Equatable {
         self.voiceEnabled = voiceEnabled
         self.voiceGender = voiceGender
         self.repeatRounds = sanitized.repeatRounds
+        self.restSeconds = Swift.max(0, restSeconds)
     }
 
     /// Minimum as TimeInterval
@@ -208,7 +212,9 @@ public struct TimerConfig: Codable, Sendable, Equatable {
 
     public static let `default` = TimerConfig()
 
-    public static let alarmDurationOptions = [5, 10, 15, 30, 60]
+    public static let alarmDurationOptions = [2, 5, 10, 15, 30, 60]
+
+    public static let restOptions = [0, 15, 30, 60, 90, 120]
 
     /// Migrates legacy canonical defaults (30–120s) to activation-first 5–30s on the free range.
     /// Returns nil when no migration applies. One-shot application is enforced by the caller.
@@ -227,7 +233,8 @@ public struct TimerConfig: Codable, Sendable, Equatable {
             useExtendedRange: useExtendedRange,
             voiceEnabled: voiceEnabled,
             voiceGender: voiceGender,
-            repeatRounds: repeatRounds
+            repeatRounds: repeatRounds,
+            restSeconds: restSeconds
         )
     }
 
@@ -244,6 +251,7 @@ public struct TimerConfig: Codable, Sendable, Equatable {
         case voiceEnabled
         case voiceGender
         case repeatRounds
+        case restSeconds
 
         // Legacy / compatibility keys
         case minDuration
@@ -278,6 +286,7 @@ public struct TimerConfig: Codable, Sendable, Equatable {
         case voiceEnabled
         case voiceGender
         case repeatRounds
+        case restSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -315,6 +324,7 @@ public struct TimerConfig: Codable, Sendable, Equatable {
         let voiceEnabled = try container.decodeIfPresent(Bool.self, forKey: .voiceEnabled) ?? false
         let voiceGender = try container.decodeIfPresent(VoiceGender.self, forKey: .voiceGender) ?? .male
         let repeatRounds = try container.decodeIfPresent(Int.self, forKey: .repeatRounds) ?? 0
+        let restSeconds = try container.decodeIfPresent(Int.self, forKey: .restSeconds) ?? 0
 
         let soundType = container.decodeFirstSoundType(
             forKeys: [.soundType, .sound_type, .alarmSound, .sound],
@@ -333,7 +343,8 @@ public struct TimerConfig: Codable, Sendable, Equatable {
             useExtendedRange: useExtendedRange,
             voiceEnabled: voiceEnabled,
             voiceGender: voiceGender,
-            repeatRounds: repeatRounds
+            repeatRounds: repeatRounds,
+            restSeconds: restSeconds
         )
     }
 
@@ -351,6 +362,7 @@ public struct TimerConfig: Codable, Sendable, Equatable {
         try container.encode(voiceEnabled, forKey: .voiceEnabled)
         try container.encode(voiceGender, forKey: .voiceGender)
         try container.encode(repeatRounds, forKey: .repeatRounds)
+        try container.encode(restSeconds, forKey: .restSeconds)
     }
 
     /// Returns a copy of this config with values clamped to the caller's Pro entitlement.
@@ -376,7 +388,8 @@ public struct TimerConfig: Codable, Sendable, Equatable {
             useExtendedRange: isPro ? useExtendedRange : false,
             voiceEnabled: voiceEnabled,
             voiceGender: voiceGender,
-            repeatRounds: isPro ? repeatRounds : 0
+            repeatRounds: isPro ? repeatRounds : 0,
+            restSeconds: restSeconds
         )
     }
 }
@@ -512,7 +525,8 @@ internal func toggleExtendedRange(
                 useExtendedRange: false,
                 voiceEnabled: current.voiceEnabled,
                 voiceGender: current.voiceGender,
-                repeatRounds: current.repeatRounds
+                repeatRounds: current.repeatRounds,
+                restSeconds: current.restSeconds
             ),
             profiles: nextProfiles
         )
@@ -542,7 +556,8 @@ internal func toggleExtendedRange(
             useExtendedRange: true,
             voiceEnabled: current.voiceEnabled,
             voiceGender: current.voiceGender,
-            repeatRounds: current.repeatRounds
+            repeatRounds: current.repeatRounds,
+            restSeconds: current.restSeconds
         ),
         profiles: nextProfiles
     )
@@ -584,6 +599,8 @@ public struct TimerState: Codable, Sendable, Equatable {
     public var alarmTimeRemaining: TimeInterval
     public var alarmStartedAt: Date?
     public var roundCount: Int
+    /// The rest after round `roundCount`. Its length is no secret, so the time left may be shown.
+    public var isResting: Bool
 
     public init(
         config: TimerConfig,
@@ -593,7 +610,8 @@ public struct TimerState: Codable, Sendable, Equatable {
         status: TimerStatus = .running,
         alarmTimeRemaining: TimeInterval = 0,
         alarmStartedAt: Date? = nil,
-        roundCount: Int = 1
+        roundCount: Int = 1,
+        isResting: Bool = false
     ) {
         self.config = config
         self.targetDuration = targetDuration
@@ -603,6 +621,7 @@ public struct TimerState: Codable, Sendable, Equatable {
         self.alarmTimeRemaining = alarmTimeRemaining
         self.alarmStartedAt = alarmStartedAt
         self.roundCount = roundCount
+        self.isResting = isResting
     }
 
     fileprivate enum DecodingKeys: String, CodingKey {
@@ -614,6 +633,7 @@ public struct TimerState: Codable, Sendable, Equatable {
         case alarmTimeRemaining
         case alarmStartedAt
         case roundCount
+        case isResting
 
         // Legacy / compatibility keys
         case target_duration
@@ -633,6 +653,7 @@ public struct TimerState: Codable, Sendable, Equatable {
         case alarmTimeRemaining
         case alarmStartedAt
         case roundCount
+        case isResting
     }
 
     public init(from decoder: Decoder) throws {
@@ -666,6 +687,7 @@ public struct TimerState: Codable, Sendable, Equatable {
             forKeys: [.alarmStartedAt, .alarm_started_at]
         )
         let roundCount = try container.decodeIfPresent(Int.self, forKey: .roundCount) ?? 1
+        let isResting = try container.decodeIfPresent(Bool.self, forKey: .isResting) ?? false
 
         self.init(
             config: config,
@@ -675,7 +697,8 @@ public struct TimerState: Codable, Sendable, Equatable {
             status: status,
             alarmTimeRemaining: max(alarmTimeRemaining, 0),
             alarmStartedAt: alarmStartedAt,
-            roundCount: roundCount
+            roundCount: roundCount,
+            isResting: isResting
         )
     }
 
@@ -689,6 +712,7 @@ public struct TimerState: Codable, Sendable, Equatable {
         try container.encode(alarmTimeRemaining, forKey: .alarmTimeRemaining)
         try container.encodeIfPresent(alarmStartedAt, forKey: .alarmStartedAt)
         try container.encode(roundCount, forKey: .roundCount)
+        try container.encode(isResting, forKey: .isResting)
     }
 
     public var progress: Double {
@@ -712,6 +736,16 @@ public struct TimerState: Codable, Sendable, Equatable {
 
     public var isAlarmActive: Bool {
         status == .alarm && alarmTimeRemaining > 0
+    }
+
+    /// Whether the loop goes on after this round
+    public var hasNextRound: Bool {
+        config.repeatEnabled && (config.repeatRounds == 0 || roundCount < config.repeatRounds)
+    }
+
+    /// iOS stops the app while the phone is locked, so a loop needs the screen on to start its next round
+    public var keepsScreenOn: Bool {
+        config.repeatEnabled && status != .paused && status != .complete
     }
 
     /// The date when the timer will complete

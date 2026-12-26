@@ -4,24 +4,50 @@ func primaryStartButtonTitle(hasFirstCompleted: Bool) -> String {
     hasFirstCompleted ? "Start Timer" : "Start First Drill"
 }
 
-func primaryStartButtonCaption(hasFirstCompleted: Bool) -> String? {
-    hasFirstCompleted ? nil : "Quick start: the default drill fires in 5-30 seconds."
+/// Describes the default range, so it is left out once a drill with its own times is picked.
+func primaryStartButtonCaption(hasFirstCompleted: Bool, isDrillSelected: Bool) -> String? {
+    hasFirstCompleted || isDrillSelected ? nil : "Quick start: the default drill fires in 5-30 seconds."
 }
 
-/// A one-tap drill preset for the home screen. Ranges stay inside the free
+/// What the alarm means in a drill, and how the drill repeats.
+enum DrillKind {
+    /// The alarm is a cue to move, so it is short and the next one follows at once.
+    case signals
+    /// The alarm ends a round of unknown length.
+    case rounds
+
+    var alarmDuration: Int { self == .signals ? 2 : 5 }
+    var restSeconds: Int { self == .signals ? 0 : 60 }
+    var summary: String {
+        switch self {
+        case .signals: return "The alarm is your signal to move. It repeats at random."
+        case .rounds: return "The alarm ends each round by surprise."
+        }
+    }
+}
+
+/// A one-tap drill preset for the home screen, the same five as on Android. Ranges stay inside the free
 /// 5-minute cap so presets work for every user; Pro ranges remain in Settings.
 struct TimerPreset: Identifiable, Equatable {
     let id: String
     let name: String
     let minSeconds: Int
     let maxSeconds: Int
+    let kind: DrillKind
 
     static let defaults: [TimerPreset] = [
-        TimerPreset(id: "shadow", name: "Shadow", minSeconds: 5, maxSeconds: 30),
-        TimerPreset(id: "sparring", name: "Sparring", minSeconds: 15, maxSeconds: 60),
-        TimerPreset(id: "rounds", name: "Rounds", minSeconds: 30, maxSeconds: 120),
-        TimerPreset(id: "circuit", name: "Circuit", minSeconds: 60, maxSeconds: 180),
+        TimerPreset(id: "reaction", name: "Reaction", minSeconds: 5, maxSeconds: 10, kind: .signals),
+        TimerPreset(id: "shadowboxing", name: "Shadowboxing", minSeconds: 5, maxSeconds: 15, kind: .signals),
+        TimerPreset(id: "grappling", name: "Grappling", minSeconds: 15, maxSeconds: 40, kind: .signals),
+        TimerPreset(id: "boxing", name: "Boxing", minSeconds: 150, maxSeconds: 210, kind: .rounds),
+        TimerPreset(id: "mma", name: "MMA", minSeconds: 240, maxSeconds: 300, kind: .rounds),
     ]
+
+    /// One line on how the drill works with the current settings.
+    func summary(config: TimerConfig) -> String {
+        guard config.repeatEnabled, config.restSeconds > 0 else { return kind.summary }
+        return "\(kind.summary) Rest \(TimeInterval(config.restSeconds).formattedDuration), then go again."
+    }
 }
 
 /// Initial screen: preset-first home with one huge Start control.
@@ -75,7 +101,10 @@ struct TimerSetupScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if let caption = primaryStartButtonCaption(hasFirstCompleted: hasFirstCompleted) {
+                if let caption = primaryStartButtonCaption(
+                    hasFirstCompleted: hasFirstCompleted,
+                    isDrillSelected: TimerPreset.defaults.contains(where: isPresetSelected)
+                ) {
                     Text(caption)
                         .font(.caption)
                         .foregroundColor(.textMuted)
@@ -197,6 +226,13 @@ struct TimerSetupScreen: View {
                 }
                 .padding(.vertical, 4)
             }
+
+            if let preset = TimerPreset.defaults.first(where: isPresetSelected) {
+                Text(preset.summary(config: config))
+                    .font(.caption)
+                    .foregroundColor(.textSecondary)
+                    .accessibilityIdentifier("drill_summary")
+            }
         }
     }
 
@@ -209,7 +245,14 @@ struct TimerSetupScreen: View {
     private func applyPreset(_ preset: TimerPreset) {
         // Presets live in the free 5-minute range: switch to the free profile so a
         // Pro user's saved 1H extended window is preserved instead of overwritten.
-        updateConfig(minSeconds: preset.minSeconds, maxSeconds: preset.maxSeconds, useExtendedRange: false)
+        updateConfig(
+            minSeconds: preset.minSeconds,
+            maxSeconds: preset.maxSeconds,
+            alarmDuration: preset.kind.alarmDuration,
+            repeatEnabled: true,
+            useExtendedRange: false,
+            restSeconds: preset.kind.restSeconds
+        )
     }
 
     private var rangeSummaryCard: some View {
@@ -687,9 +730,42 @@ struct TimerSetupScreen: View {
                                 }
                             }
                             .padding(.top, 8)
+
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Rest Between Rounds")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(.textPrimary)
+
+                                    Text(restText)
+                                        .font(.caption2)
+                                        .foregroundColor(.accentText)
+                                        .accessibilityIdentifier("rest_value")
+                                }
+
+                                Spacer()
+
+                                Stepper("Rest between rounds", onIncrement: {
+                                    if let next = TimerConfig.restOptions.first(where: { $0 > config.restSeconds }) {
+                                        updateConfig(restSeconds: next)
+                                    }
+                                }, onDecrement: {
+                                    if let next = TimerConfig.restOptions.last(where: { $0 < config.restSeconds }) {
+                                        updateConfig(restSeconds: next)
+                                    }
+                                })
+                                .labelsHidden()
+                                .accessibilityValue(restText)
+                                .accessibilityIdentifier("rest_stepper")
+                            }
                         }
                     }
                 }
+    }
+
+    private var restText: String {
+        config.restSeconds == 0 ? "No rest" : TimeInterval(config.restSeconds).formattedDuration
     }
 
     @ViewBuilder
@@ -813,7 +889,8 @@ struct TimerSetupScreen: View {
         useExtendedRange: Bool? = nil,
         voiceEnabled: Bool? = nil,
         voiceGender: VoiceGender? = nil,
-        repeatRounds: Int? = nil
+        repeatRounds: Int? = nil,
+        restSeconds: Int? = nil
     ) {
         let newConfig = TimerConfig(
             minSeconds: minSeconds ?? config.minSeconds,
@@ -827,7 +904,8 @@ struct TimerSetupScreen: View {
             useExtendedRange: useExtendedRange ?? config.useExtendedRange,
             voiceEnabled: voiceEnabled ?? config.voiceEnabled,
             voiceGender: voiceGender ?? config.voiceGender,
-            repeatRounds: repeatRounds ?? config.repeatRounds
+            repeatRounds: repeatRounds ?? config.repeatRounds,
+            restSeconds: restSeconds ?? config.restSeconds
         )
         let effectiveUseExtendedRange = useExtendedRange ?? config.useExtendedRange
         persistActiveRangeProfile(
@@ -1209,8 +1287,10 @@ private struct DurationChip: View {
         Button(action: onTap) {
             Text("\(duration)s")
                 .font(.subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundColor(selected ? .accentPrimary : .textSecondary)
-                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 8)

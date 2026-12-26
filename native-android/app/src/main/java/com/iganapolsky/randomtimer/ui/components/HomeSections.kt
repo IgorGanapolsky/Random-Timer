@@ -88,6 +88,14 @@ fun DrillPresetSection(
                 modifier = Modifier.testTag("open_custom_range"),
             )
         }
+        DrillPreset.entries.firstOrNull { it.isSelected(config) }?.let { preset ->
+            Text(
+                text = preset.summary(config, formatSeconds),
+                style = MaterialTheme.typography.bodySmall,
+                color = TimerColors.TextSecondary,
+                modifier = Modifier.padding(top = 8.dp).testTag("drill_summary"),
+            )
+        }
     }
 }
 
