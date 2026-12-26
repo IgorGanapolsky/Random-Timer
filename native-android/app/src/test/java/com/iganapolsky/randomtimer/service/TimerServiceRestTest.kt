@@ -2,6 +2,7 @@ package com.iganapolsky.randomtimer.service
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -125,5 +126,8 @@ class TimerServiceRestTest {
         assertThat(condition()).isTrue()
     }
 
-    private fun notification() = shadowOf(service).lastForegroundNotification.extras
+    private fun notification() =
+        shadowOf(app.getSystemService(NotificationManager::class.java))
+            .getNotification(shadowOf(service).lastForegroundNotificationId)
+            .extras
 }
