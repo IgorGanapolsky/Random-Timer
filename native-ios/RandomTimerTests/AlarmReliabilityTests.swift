@@ -269,7 +269,7 @@ final class AlarmReliabilityTests: XCTestCase {
         let (manager, _) = makeManager()
         manager.applyLegacyActivationRangePresetIfNeeded()
 
-        try pickRounds(in: manager)
+        pickOldDefaultRange(in: manager)
         manager.applyLegacyActivationRangePresetIfNeeded()
 
         XCTAssertEqual(manager.config.minSeconds, 30)
@@ -281,7 +281,7 @@ final class AlarmReliabilityTests: XCTestCase {
         let storage = makeRealStorage()
         let (beforeQuit, _) = makeManager(storage: storage)
         beforeQuit.applyLegacyActivationRangePresetIfNeeded()
-        try pickRounds(in: beforeQuit)
+        pickOldDefaultRange(in: beforeQuit)
         await waitUntil { storage.loadConfigSync()?.maxSeconds == 120 }
 
         let (afterRestart, _) = makeManager(storage: storage)
@@ -304,11 +304,106 @@ final class AlarmReliabilityTests: XCTestCase {
         XCTAssertEqual(manager.config.maxSeconds, 30)
     }
 
+    // MARK: - Rest between rounds
+
+    func testTheRestFollowsTheAlarmAndTheNextRoundFollowsTheRest() async {
+        let (manager, notifications) = makeManager()
+        let config = makeConfig(minSeconds: 30, maxSeconds: 60, alarmDuration: 1, repeatEnabled: true, restSeconds: 2)
+        manager.updateConfig(config)
+        // Resuming a paused timer starts the real countdown.
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 30, startedSecondsAgo: 29, remaining: 1, status: .paused)
+        )
+        manager.resumeTimer()
+
+        await waitUntil { manager.timerState?.isResting == true }
+        XCTAssertEqual(manager.timerState?.status, .running)
+        XCTAssertEqual(manager.timerState?.targetDuration, 2)
+        XCTAssertEqual(manager.timerState?.roundCount, 1)
+        await waitUntil { !notifications.restOverDates.isEmpty }
+        XCTAssertEqual(notifications.restOverDates.count, 1)
+        XCTAssertEqual(notifications.playAlarmCount, 1)
+
+        await waitUntil { manager.timerState?.isResting == false }
+        XCTAssertEqual(manager.timerState?.status, .running)
+        XCTAssertEqual(manager.timerState?.roundCount, 2)
+        XCTAssertGreaterThanOrEqual(manager.timerState?.targetDuration ?? 0, 30)
+        XCTAssertEqual(notifications.playAlarmCount, 2, "the next round starts with a short signal")
+        await manager.cancelTimer()
+    }
+
+    func testThereIsNoRestAfterTheLastRound() async {
+        let (manager, _) = makeManager()
+        let config = makeConfig(repeatEnabled: true, repeatRounds: 2, restSeconds: 60)
+        // Went off 20 seconds ago, with a 10 second alarm.
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 10, startedSecondsAgo: 30, remaining: 8, roundCount: 2)
+        )
+
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.status, .complete)
+        XCTAssertEqual(manager.timerState?.isResting, false)
+    }
+
+    func testReturningDuringTheRestShowsTheTimeLeft() async {
+        let (manager, _) = makeManager()
+        let config = makeConfig(repeatEnabled: true, restSeconds: 60)
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 10, startedSecondsAgo: 30, remaining: 8)
+        )
+
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.isResting, true)
+        XCTAssertEqual(manager.timerState?.remainingDuration ?? -1, 50, accuracy: tolerance)
+        XCTAssertEqual(manager.timerState?.roundCount, 1)
+        await manager.cancelTimer()
+    }
+
+    func testReturningAfterTheRestStartsTheNextRound() async {
+        let (manager, _) = makeManager()
+        let config = makeConfig(repeatEnabled: true, restSeconds: 60)
+        manager.updateConfig(config)
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 60, startedSecondsAgo: 90, remaining: 40, isResting: true)
+        )
+
+        await manager.handleForeground()
+
+        XCTAssertEqual(manager.timerState?.isResting, false)
+        XCTAssertEqual(manager.timerState?.roundCount, 2)
+        await manager.cancelTimer()
+    }
+
+    func testSkippingTheRestStartsTheNextRound() async {
+        let (manager, _) = makeManager()
+        let config = makeConfig(repeatEnabled: true, restSeconds: 60)
+        manager.updateConfig(config)
+        manager._setTimerStateForTesting(
+            makeState(config: config, target: 60, startedSecondsAgo: 5, remaining: 55, isResting: true)
+        )
+
+        await manager.startNextRound()
+
+        XCTAssertEqual(manager.timerState?.isResting, false)
+        XCTAssertEqual(manager.timerState?.roundCount, 2)
+        await manager.cancelTimer()
+    }
+
+    func testTheScreenStaysOnOnlyWhileALoopRuns() {
+        let loop = makeConfig(repeatEnabled: true)
+        XCTAssertTrue(makeState(config: loop, target: 60, startedSecondsAgo: 0, remaining: 60).keepsScreenOn)
+        XCTAssertFalse(
+            makeState(config: loop, target: 60, startedSecondsAgo: 0, remaining: 60, status: .paused).keepsScreenOn
+        )
+        XCTAssertFalse(makeState(target: 60, startedSecondsAgo: 0, remaining: 60).keepsScreenOn)
+    }
+
     // MARK: - Helpers
 
-    private func pickRounds(in manager: TimerManager) throws {
-        let rounds = try XCTUnwrap(TimerPreset.defaults.first { $0.id == "rounds" })
-        manager.updateConfig(makeConfig(minSeconds: rounds.minSeconds, maxSeconds: rounds.maxSeconds))
+    private func pickOldDefaultRange(in manager: TimerManager) {
+        manager.updateConfig(makeConfig(minSeconds: 30, maxSeconds: 120))
     }
 
     /// As on a new install. Puts the simulator's own value back after the test.
@@ -369,14 +464,16 @@ final class AlarmReliabilityTests: XCTestCase {
         maxSeconds: Int = 60,
         alarmDuration: Int = 10,
         repeatEnabled: Bool = false,
-        repeatRounds: Int = 0
+        repeatRounds: Int = 0,
+        restSeconds: Int = 0
     ) -> RandomTimer.TimerConfig {
         RandomTimer.TimerConfig(
             minSeconds: minSeconds,
             maxSeconds: maxSeconds,
             alarmDuration: alarmDuration,
             repeatEnabled: repeatEnabled,
-            repeatRounds: repeatRounds
+            repeatRounds: repeatRounds,
+            restSeconds: restSeconds
         )
     }
 
@@ -386,7 +483,8 @@ final class AlarmReliabilityTests: XCTestCase {
         startedSecondsAgo: TimeInterval,
         remaining: TimeInterval,
         status: RandomTimer.TimerStatus = .running,
-        roundCount: Int = 1
+        roundCount: Int = 1,
+        isResting: Bool = false
     ) -> RandomTimer.TimerState {
         RandomTimer.TimerState(
             config: config ?? makeConfig(),
@@ -394,7 +492,8 @@ final class AlarmReliabilityTests: XCTestCase {
             startedAt: Date().addingTimeInterval(-startedSecondsAgo),
             remainingDuration: remaining,
             status: status,
-            roundCount: roundCount
+            roundCount: roundCount,
+            isResting: isResting
         )
     }
 }
@@ -404,6 +503,7 @@ final class AlarmReliabilityTests: XCTestCase {
 @MainActor
 private final class FakeNotifications: TimerNotificationHandling {
     private(set) var scheduledAlarmDates: [Date] = []
+    private(set) var restOverDates: [Date] = []
     private(set) var cancelPendingCount = 0
     private(set) var playAlarmCount = 0
     let didTapAlarmNotification = false
@@ -411,6 +511,7 @@ private final class FakeNotifications: TimerNotificationHandling {
     func scheduleAlarmNotification(at date: Date, soundType: RandomTimer.SoundType) async {
         scheduledAlarmDates.append(date)
     }
+    func scheduleRestOverNotification(at date: Date, nextRound: Int) async { restOverDates.append(date) }
     func cancelPendingNotifications() async { cancelPendingCount += 1 }
     func playAlarmSound(type: RandomTimer.SoundType, volume: Float) { playAlarmCount += 1 }
 

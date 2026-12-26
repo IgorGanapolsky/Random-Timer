@@ -18,6 +18,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -171,7 +173,7 @@ internal fun readHasFirstCompleted(context: Context): Boolean =
         .getSharedPreferences(AnalyticsService.PREFS_NAME, Context.MODE_PRIVATE)
         .getBoolean(AnalyticsService.KEY_HAS_COMPLETED, false)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun TimerSetupScreen(
     config: TimerConfig,
@@ -279,6 +281,7 @@ fun TimerSetupScreen(
         voiceEnabled: Boolean = config.voiceEnabled,
         voiceGender: VoiceGender = config.voiceGender,
         repeatRounds: Int = config.repeatRounds,
+        restSeconds: Int = config.restSeconds,
     ) {
         applyUserConfig(
             config.copy(
@@ -294,6 +297,7 @@ fun TimerSetupScreen(
                 voiceEnabled = voiceEnabled,
                 voiceGender = voiceGender,
                 repeatRounds = repeatRounds,
+                restSeconds = restSeconds,
             ),
         )
     }
@@ -440,7 +444,7 @@ fun TimerSetupScreen(
                     Spacer(modifier = Modifier.height(spacing.headerToContent))
 
                     // Duration Chips
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.chipGap),
                     ) {
@@ -759,6 +763,52 @@ fun TimerSetupScreen(
                                     onClick = {
                                         onUpgradeTap("repeat_loop")
                                     },
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Rest Between Rounds",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TimerColors.TextPrimary,
+                                )
+                                Text(
+                                    text = if (config.restSeconds == 0) "No rest" else formatTime(config.restSeconds),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TimerColors.AccentText,
+                                    modifier = Modifier.testTag("rest_value"),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    TimerConfig.REST_OPTIONS.lastOrNull { it < config.restSeconds }?.let {
+                                        updateConfig(restSeconds = it)
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Default.Remove,
+                                    contentDescription = "Decrease rest",
+                                    tint = TimerColors.TextPrimary,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    TimerConfig.REST_OPTIONS.firstOrNull { it > config.restSeconds }?.let {
+                                        updateConfig(restSeconds = it)
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Increase rest",
+                                    tint = TimerColors.TextPrimary,
                                 )
                             }
                         }

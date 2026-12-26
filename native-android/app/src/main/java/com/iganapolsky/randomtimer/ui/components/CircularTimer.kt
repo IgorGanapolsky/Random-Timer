@@ -85,6 +85,7 @@ fun CircularTimer(
     strokeWidth: Dp = 12.dp,
     @Suppress("UNUSED_PARAMETER") isHiddenMode: Boolean = false,
     rangeText: String = "", // e.g., "30s - 2m"
+    restText: String? = null, // Time left in a rest, e.g. "00:45". Shown instead of the range.
 ) {
     // Random timer contract: never reveal elapsed or remaining time visually.
     // No progress arc, no tip glow, no start dot — only a pulsing track and orbiting shimmer.
@@ -163,8 +164,8 @@ fun CircularTimer(
     val accessibilityText =
         when (status) {
             TimerStatus.COMPLETE, TimerStatus.ALARM -> "Timer complete"
-            TimerStatus.PAUSED -> "Timer paused, range $rangeText"
-            else -> "Timer running, range $rangeText"
+            TimerStatus.PAUSED -> if (restText == null) "Timer paused, range $rangeText" else "Rest paused, next round in $restText"
+            else -> if (restText == null) "Timer running, range $rangeText" else "Rest, next round in $restText"
         }
 
     Box(
@@ -226,14 +227,14 @@ fun CircularTimer(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Range",
+                    text = if (restText == null) "Range" else "Next round in",
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (status == TimerStatus.PAUSED) TimerColors.TextSecondary else TimerColors.TextMuted,
                     textAlign = TextAlign.Center,
                 )
                 RangeText(
-                    text = rangeText,
+                    text = restText ?: rangeText,
                     color = TimerColors.TextPrimary.copy(alpha = pulseAlpha),
                 )
             }

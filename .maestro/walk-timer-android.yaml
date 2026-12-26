@@ -7,7 +7,13 @@ appId: com.iganapolsky.randomtimer
     visible:
       id: "start_timer"
     timeout: 60000
-- tapOn: "Sparring"
+- tapOn: "Grappling"
+# Long enough to see the alarm screen
+- tapOn:
+    id: "open_settings"
+- tapOn: "15s"
+- tapOn:
+    id: "sheet_done"
 - tapOn:
     id: "start_timer"
 - extendedWaitUntil:
@@ -23,10 +29,10 @@ appId: com.iganapolsky.randomtimer
 - assertVisible: "Resume"
 - tapOn: "Resume"
 - assertVisible: "Pause"
-- tapOn: "Loop Off"
-- assertVisible: "Infinite Loop"
 - tapOn: "Infinite Loop"
 - assertVisible: "Loop Off"
+- tapOn: "Loop Off"
+- assertVisible: "Infinite Loop"
 - tapOn: "Reset"
 - assertVisible: "Pause"
 - setOrientation: LANDSCAPE_LEFT

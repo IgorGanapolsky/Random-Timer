@@ -13,9 +13,24 @@ class DrillPresetTest {
     }
 
     @Test
-    fun theDefaultConfigSelectsShadowOnly() {
-        assertThat(DrillPreset.entries.filter { it.isSelected(TimerConfig.DEFAULT) })
-            .containsExactly(DrillPreset.SHADOW)
+    fun signalDrillsLoopWithAShortAlarmAndNoRest() {
+        val result = DrillPreset.REACTION.applyTo(TimerConfig.DEFAULT.copy(restSeconds = 60))
+
+        assertThat(result.repeatEnabled).isTrue()
+        assertThat(result.alarmDuration).isEqualTo(2)
+        assertThat(result.restSeconds).isEqualTo(0)
+        assertThat(DrillPreset.REACTION.summary(result) { "${it}s" })
+            .isEqualTo("The alarm is your signal to move. It repeats at random.")
+    }
+
+    @Test
+    fun roundDrillsSayHowLongTheRestIs() {
+        val result = DrillPreset.MMA.applyTo(TimerConfig.DEFAULT)
+
+        assertThat(DrillPreset.MMA.summary(result) { "${it}s" })
+            .isEqualTo("The alarm ends each round by surprise. Rest 60s, then go again.")
+        assertThat(DrillPreset.MMA.summary(result.copy(restSeconds = 0)) { "${it}s" })
+            .isEqualTo("The alarm ends each round by surprise.")
     }
 
     @Test
@@ -27,21 +42,30 @@ class DrillPresetTest {
                 maxSeconds = 1800,
                 soundType = SoundType.GENTLE,
                 volume = 0.3f,
-                repeatEnabled = true,
                 repeatRounds = 7,
             )
 
-        val result = DrillPreset.ROUNDS.applyTo(config)
+        val result = DrillPreset.BOXING.applyTo(config)
 
-        assertThat(DrillPreset.ROUNDS.isSelected(result)).isTrue()
+        assertThat(DrillPreset.BOXING.isSelected(result)).isTrue()
         assertThat(result)
-            .isEqualTo(config.copy(minSeconds = 30, maxSeconds = 120, useExtendedRange = false, hiddenMode = false))
+            .isEqualTo(
+                config.copy(
+                    minSeconds = 150,
+                    maxSeconds = 210,
+                    useExtendedRange = false,
+                    hiddenMode = false,
+                    alarmDuration = 5,
+                    repeatEnabled = true,
+                    restSeconds = 60,
+                ),
+            )
     }
 
     @Test
     fun anExtendedRangeWithTheSameNumbersIsNotAPreset() {
-        val config = DrillPreset.SPARRING.applyTo(TimerConfig.DEFAULT).copy(useExtendedRange = true)
+        val config = DrillPreset.GRAPPLING.applyTo(TimerConfig.DEFAULT).copy(useExtendedRange = true)
 
-        assertThat(DrillPreset.SPARRING.isSelected(config)).isFalse()
+        assertThat(DrillPreset.GRAPPLING.isSelected(config)).isFalse()
     }
 }

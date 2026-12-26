@@ -77,13 +77,14 @@ def test_android_red_text_uses_the_readable_red() -> None:
 
 def test_home_offers_the_same_drills() -> None:
     android = re.findall(
-        r'\("(\w+)", minSeconds = (\d+), maxSeconds = (\d+)\)',
+        r'\("(\w+)", minSeconds = (\d+), maxSeconds = (\d+), DrillKind\.(\w+)\)',
         (ANDROID / "domain/model/DrillPreset.kt").read_text(encoding="utf-8"),
     )
     ios = re.findall(
-        r'name: "(\w+)", minSeconds: (\d+), maxSeconds: (\d+)',
+        r'name: "(\w+)", minSeconds: (\d+), maxSeconds: (\d+), kind: \.(\w+)\)',
         (IOS_UI / "Screens/TimerSetupScreen.swift").read_text(encoding="utf-8"),
     )
+    ios = [(*drill, kind.upper()) for *drill, kind in ios]
 
     assert ios
     assert android == ios
@@ -119,6 +120,7 @@ def test_timer_screen_offers_the_same_buttons() -> None:
     for kind, label in (
         ("SecondaryButton", "Silence"),
         ("SecondaryButton", "Reset"),
+        ("SecondaryButton", "Skip rest"),
         ("DangerButton", "Stop"),
     ):
         android_count = len(re.findall(rf'{kind}\(\s*text = "{label}"', android))

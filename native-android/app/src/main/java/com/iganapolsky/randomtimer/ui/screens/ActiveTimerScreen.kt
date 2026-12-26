@@ -165,7 +165,11 @@ fun ActiveTimerScreen(
                             minHeight = 72.dp,
                             textStyle = MaterialTheme.typography.titleLarge,
                         )
-                        ResetBesideStop(onReset = resetTimer, onStop = onStop)
+                        if (state.isResting) {
+                            ResetBesideStop(onReset = onReset, onStop = onStop, isResting = true)
+                        } else {
+                            ResetBesideStop(onReset = resetTimer, onStop = onStop)
+                        }
                     }
                 }
             }
@@ -176,6 +180,7 @@ fun ActiveTimerScreen(
                     when {
                         isComplete -> ""
                         isPaused -> "Paused"
+                        state.isResting -> "Rest"
                         else -> "Timer running..."
                     }
                 Crossfade(
@@ -216,6 +221,7 @@ fun ActiveTimerScreen(
                             ),
                     isHiddenMode = state.config.hiddenMode,
                     rangeText = rangeText,
+                    restText = if (state.isResting) formatClock(state.timeRemainingSeconds) else null,
                 )
             }
 
@@ -231,6 +237,13 @@ fun ActiveTimerScreen(
                 } else if (isComplete) {
                     Text(
                         text = "Went off after ${formatDurationReadable(state.targetDuration)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TimerColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                } else if (state.isResting) {
+                    Text(
+                        text = nextRoundText(roundCount = state.roundCount, repeatRounds = state.config.repeatRounds),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TimerColors.TextSecondary,
                         textAlign = TextAlign.Center,
@@ -267,7 +280,7 @@ fun ActiveTimerScreen(
                     modifier = Modifier.height(36.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (!isComplete) {
+                    if (!isComplete && !state.isResting) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -375,9 +388,14 @@ fun ActiveTimerScreen(
 private fun ResetBesideStop(
     onReset: () -> Unit,
     onStop: () -> Unit,
+    isResting: Boolean = false,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SecondaryButton(text = "Reset", onClick = onReset, modifier = Modifier.weight(1f))
+        if (isResting) {
+            SecondaryButton(text = "Skip rest", onClick = onReset, modifier = Modifier.weight(1f))
+        } else {
+            SecondaryButton(text = "Reset", onClick = onReset, modifier = Modifier.weight(1f))
+        }
         DangerButton(text = "Stop", onClick = onStop, modifier = Modifier.weight(1f))
     }
 }
@@ -496,6 +514,19 @@ internal fun loopBadgeText(
     val clampedRound = roundCount.coerceIn(1, repeatRounds)
     return "Loop On · Round $clampedRound/$repeatRounds"
 }
+
+/** Shown during the rest after round [roundCount]. */
+internal fun nextRoundText(
+    roundCount: Int,
+    repeatRounds: Int,
+): String =
+    if (repeatRounds == 0) {
+        "Round ${roundCount + 1} is next"
+    } else {
+        "Round ${roundCount + 1} of $repeatRounds is next"
+    }
+
+internal fun formatClock(seconds: Int): String = "%02d:%02d".format(seconds / 60, seconds % 60)
 
 internal fun voiceBadgeText(
     enabled: Boolean,

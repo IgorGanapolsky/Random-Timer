@@ -8,6 +8,7 @@ struct CircularTimerView: View {
     let status: TimerStatus
     var isHiddenMode: Bool = false
     var rangeText: String = "" // e.g., "30s - 2m"
+    var restText: String? // Time left in a rest, e.g. "00:45". Shown instead of the range.
 
     private let strokeWidth: CGFloat = 16
     @ScaledMetric(relativeTo: .title) private var timerSize: CGFloat = 320
@@ -85,10 +86,10 @@ struct CircularTimerView: View {
                         .minimumScaleFactor(0.7)
                 } else if !rangeText.isEmpty {
                     VStack(spacing: 4) {
-                        Text("Range")
+                        Text(restText == nil ? "Range" : "Next round in")
                             .font(.subheadline)
                             .foregroundColor(isPaused ? .textSecondary : .textMuted)
-                        Text(rangeText)
+                        Text(restText ?? rangeText)
                             .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
                             .foregroundColor(.textPrimary)
                             .opacity(pulseOpacity)

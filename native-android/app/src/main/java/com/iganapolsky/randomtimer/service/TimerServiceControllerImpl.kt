@@ -100,7 +100,9 @@ class TimerServiceControllerImpl
                 putExtra(TimerForegroundService.EXTRA_VOICE_ENABLED, state.config.voiceEnabled)
                 putExtra(TimerForegroundService.EXTRA_VOICE_GENDER, state.config.voiceGender.name)
                 putExtra(TimerForegroundService.EXTRA_REPEAT_ROUNDS, state.config.repeatRounds)
+                putExtra(TimerForegroundService.EXTRA_REST_SECONDS, state.config.restSeconds)
                 putExtra(TimerForegroundService.EXTRA_ROUND_COUNT, state.roundCount)
+                putExtra(TimerForegroundService.EXTRA_RESTING, state.isResting)
             }
 
         private fun sendAction(action: String) {

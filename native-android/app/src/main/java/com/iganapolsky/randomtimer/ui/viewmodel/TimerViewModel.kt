@@ -217,7 +217,8 @@ class TimerViewModel
 
         fun resetTimer() {
             analyticsService.track(AnalyticsEvents.TIMER_RESET)
-            _timerState.value = _timerState.value?.restartedFromFullDuration()
+            // In a rest, the service starts the next round instead.
+            _timerState.value = _timerState.value?.let { if (it.isResting) it else it.restartedFromFullDuration() }
             serviceController.resetTimer()
         }
 
@@ -295,6 +296,7 @@ class TimerViewModel
             emit("voice_callouts_enabled", previousConfig.voiceEnabled, updatedConfig.voiceEnabled)
             emit("voice_gender", previousConfig.voiceGender.name.lowercase(), updatedConfig.voiceGender.name.lowercase())
             emit("repeat_rounds", previousConfig.repeatRounds, updatedConfig.repeatRounds)
+            emit("rest_seconds", previousConfig.restSeconds, updatedConfig.restSeconds)
         }
 
         fun trackScreen(screen: String) {

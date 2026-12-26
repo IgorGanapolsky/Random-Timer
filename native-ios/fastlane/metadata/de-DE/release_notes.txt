@@ -1,4 +1,5 @@
-Eine klarere Pro-Seite.
+Neue Drills und Pausen zwischen den Runden.
 
-• Sie öffnet sich mit dem Einmalkauf: einmal zahlen und Pro behalten
-• Sie zeigt nur den Preis und die Bedingungen des gewählten Angebots
+• Fünf Drills mit passenden Zeiten: Reaction, Shadowboxing, Grappling, Boxing und MMA
+• Pause zwischen den Runden: 15 Sekunden bis 2 Minuten, mit Countdown und Startsignal
+• Neuer 2-Sekunden-Alarm für Reaktionsübungen

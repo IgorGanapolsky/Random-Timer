@@ -117,6 +117,33 @@ final class TimerConfigTests: XCTestCase {
         XCTAssertEqual(decoded, config)
     }
 
+    func testRestSurvivesSavingAndIsOffInOlderSaves() throws {
+        let config = TimerConfig(repeatEnabled: true, restSeconds: 60)
+        let decoded = try JSONDecoder().decode(TimerConfig.self, from: JSONEncoder().encode(config))
+        XCTAssertEqual(decoded, config)
+        XCTAssertEqual(config.clamped(isPro: false).restSeconds, 60)
+
+        let older = try JSONDecoder().decode(TimerConfig.self, from: Data(#"{"minSeconds": 5}"#.utf8))
+        XCTAssertEqual(older.restSeconds, 0)
+
+        let resting = TimerState(config: config, targetDuration: 60, isResting: true)
+        let decodedState = try JSONDecoder().decode(TimerState.self, from: JSONEncoder().encode(resting))
+        XCTAssertTrue(decodedState.isResting)
+    }
+
+    func testDrillsFitTheFreeRangeAndSayHowTheyWork() throws {
+        for preset in TimerPreset.defaults {
+            XCTAssertLessThan(preset.minSeconds, preset.maxSeconds)
+            XCTAssertLessThanOrEqual(preset.maxSeconds, TimerConfig.maxSecondsFree)
+        }
+        let boxing = try XCTUnwrap(TimerPreset.defaults.first { $0.id == "boxing" })
+        XCTAssertEqual(
+            boxing.summary(config: TimerConfig(repeatEnabled: true, restSeconds: 60)),
+            "The alarm ends each round by surprise. Rest 1m, then go again."
+        )
+        XCTAssertEqual(boxing.summary(config: TimerConfig()), "The alarm ends each round by surprise.")
+    }
+
     func testConfigDecodingFallsBackToDefaultsWhenFieldsMissing() throws {
         let payload = Data("{}".utf8)
         let decoded = try JSONDecoder().decode(RandomTimer.TimerConfig.self, from: payload)
