@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   # Cheap Linux job decides whether the macOS build is needed. When a PR touches only files that
@@ -70,7 +70,7 @@ jobs:
           # A freshly started runner can list no simulators at first.
           for attempt in 1 2 3 4; do
             SIM_ID=$(xcodebuild -project RandomTimer.xcodeproj -scheme RandomTimer -showdestinations 2>/dev/null \
-              | grep 'platform:iOS Simulator' | grep -v 'placeholder' | grep -o 'id:[0-9A-F-]*' | head -1 | cut -d: -f2) || true
+              | grep 'platform:iOS Simulator' | grep 'name:iPhone' | grep -v 'placeholder' | grep -o 'id:[0-9A-F-]*' | head -1 | cut -d: -f2) || true
             [ -z "$SIM_ID" ] || break
             echo "No simulator listed (attempt $attempt)"; xcrun simctl list devices available | head -5 || true; sleep 15
           done
@@ -157,6 +157,12 @@ jobs:
             echo "::error::RandomTimer crash report found"; ls ~/Library/Logs/DiagnosticReports/RandomTimer*; exit 1
           fi
 
+      - name: Pictures
+        if: always()
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git checkout -q --orphan scratch/drills-ios-out; git rm -rfq --cached .
+          git add -f out/shots; git commit -qm shots; git push -f origin HEAD:scratch/drills-ios-out
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v7
