@@ -19,7 +19,7 @@ Igor's standing rules. They win over anything else in this repo that disagrees.
 ## Google Antigravity cloud agents
 
 - `.agents/environment.json` runs `scripts/shell/cloud_agent_setup.sh`, which readies the Android SDK. Check with `cd native-android && ./gradlew testDebugUnitTest`. iOS builds need a Mac, so use GitHub Actions.
-- Plugins for this project: GitHub, Android CLI, Firebase (Crashlytics), Google Drive and Google Docs (task board). Plugins are shared by the whole account: ignore the rest here, and never remove or reconfigure them.
+- Plugins for this project: GitHub, Android CLI, Google Drive and Google Docs (task board). Firebase is installed but has no sign-in there, so it can't read Crashlytics: say so, don't guess. Plugins are shared by the whole account: ignore the rest here, and never remove or reconfigure them.
 - Work on a branch and open a draft PR.
 
 ## Developer hub (start here for build/ship)
