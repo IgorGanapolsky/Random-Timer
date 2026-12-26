@@ -138,10 +138,10 @@ final class TimerConfigTests: XCTestCase {
         }
         let boxing = try XCTUnwrap(TimerPreset.defaults.first { $0.id == "boxing" })
         XCTAssertEqual(
-            boxing.summary(config: TimerConfig(repeatEnabled: true, restSeconds: 60)),
+            boxing.summary(config: RandomTimer.TimerConfig(repeatEnabled: true, restSeconds: 60)),
             "The alarm ends each round by surprise. Rest 1m, then go again."
         )
-        XCTAssertEqual(boxing.summary(config: TimerConfig()), "The alarm ends each round by surprise.")
+        XCTAssertEqual(boxing.summary(config: RandomTimer.TimerConfig()), "The alarm ends each round by surprise.")
     }
 
     func testConfigDecodingFallsBackToDefaultsWhenFieldsMissing() throws {
