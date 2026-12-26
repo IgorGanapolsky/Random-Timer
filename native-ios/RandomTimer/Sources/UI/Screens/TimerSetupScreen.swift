@@ -4,8 +4,9 @@ func primaryStartButtonTitle(hasFirstCompleted: Bool) -> String {
     hasFirstCompleted ? "Start Timer" : "Start First Drill"
 }
 
-func primaryStartButtonCaption(hasFirstCompleted: Bool) -> String? {
-    hasFirstCompleted ? nil : "Quick start: the default drill fires in 5-30 seconds."
+/// Describes the default range, so it is left out once a drill with its own times is picked.
+func primaryStartButtonCaption(hasFirstCompleted: Bool, isDrillSelected: Bool) -> String? {
+    hasFirstCompleted || isDrillSelected ? nil : "Quick start: the default drill fires in 5-30 seconds."
 }
 
 /// What the alarm means in a drill, and how the drill repeats.
@@ -100,7 +101,10 @@ struct TimerSetupScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if let caption = primaryStartButtonCaption(hasFirstCompleted: hasFirstCompleted) {
+                if let caption = primaryStartButtonCaption(
+                    hasFirstCompleted: hasFirstCompleted,
+                    isDrillSelected: TimerPreset.defaults.contains(where: isPresetSelected)
+                ) {
                     Text(caption)
                         .font(.caption)
                         .foregroundColor(.textMuted)
