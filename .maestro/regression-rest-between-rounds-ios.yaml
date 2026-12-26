@@ -35,6 +35,10 @@ appId: com.igorganapolsky.randomtimer
 - extendedWaitUntil:
     visible: "Timer running..."
     timeout: 5000
+# Stop in the next rest: a 5-10 second round can end while a slow machine is tapping, and the alarm has other buttons.
+- extendedWaitUntil:
+    visible: "Round 3 is next"
+    timeout: 30000
 - tapOn: "Stop"
 - extendedWaitUntil:
     visible: "PICK A DRILL"
