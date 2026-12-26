@@ -4,6 +4,24 @@
 
 All AI replies, code comments, commit messages, and documentation use **English**.
 
+## Owner rules (binding, highest priority)
+
+Igor's standing rules. They win over anything else in this repo that disagrees.
+
+1. **Store releases need Igor's own yes, every time.** Never submit, publish, promote or roll out a build, price or listing on the App Store or Google Play without it. Never start `native-release.yml`, `ios-submit-review.yml`, `play-promote-to-production.yml`, `play-publish-changes.yml`, `set-lifetime-price.yml` or the metadata sync workflows on your own.
+2. **Release mandate.** Before asking for that yes, test the exact build end to end on iPhone and Android: every screen, purchases (test purchases only), restore, cancelled and failed purchases, every link, and store texts, screenshots and videos that match the build. Report passed, failed and untested separately. Anything failed or untested holds the release.
+3. **iPhone and Android parity.** A user-visible change ships on both `native-ios/` and `native-android/` in the same piece of work, or the PR names the gap and why. Run `scripts/tests/test_mobile_design_parity.py` and `scripts/tests/test_timer_defaults_parity.py`.
+4. **Keep the Pro override.** Holding the Pro screen headline for 8 seconds unlocks Pro in TestFlight and in Firebase tester APKs. Never remove, shorten or restrict it. It stays off in public store builds.
+5. **Merging is a release step for testers.** A merge to `develop` that touches `native-ios/**` or `content/pro_audio/**` uploads a TestFlight build. Open PRs as drafts, and merge only for work Igor asked for once its checks pass.
+6. **No spending, no permanent deletion, no public posts** without Igor's yes. Never approve a GitHub deployment sign-off.
+7. **Claim before you work.** Several agents share this repo. Check open PRs and branches first, and don't touch another agent's branch.
+
+## Google Antigravity cloud agents
+
+- `.agents/environment.json` runs `scripts/shell/cloud_agent_setup.sh`, which readies the Android SDK. Check with `cd native-android && ./gradlew testDebugUnitTest`. iOS builds need a Mac, so use GitHub Actions.
+- Plugins for this project: GitHub, Android CLI, Google Drive and Google Docs (task board). Firebase is installed but has no sign-in there, so it can't read Crashlytics: say so, don't guess. Plugins are shared by the whole account: ignore the rest here, and never remove or reconfigure them.
+- Work on a branch and open a draft PR.
+
 ## Developer hub (start here for build/ship)
 
 Unified journey + capability catalog: [`docs/DEVELOPERS.md`](docs/DEVELOPERS.md) and [`docs/developer_capabilities.json`](docs/developer_capabilities.json). Prefer that hub over scavenging overlapping guides. Audit with `python3 scripts/developers_docs_audit.py --repo-root .`.

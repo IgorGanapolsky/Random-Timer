@@ -126,7 +126,8 @@ apple_status.json
 .thumbgate/
 
 # Agent/Codex configurations
-.agents/
+.agents/*
+!.agents/environment.json
 .codex/
 .cursor/*
 !.cursor/hooks.json
