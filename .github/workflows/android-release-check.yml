@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-release-check-${{ github.ref }}
@@ -73,6 +73,12 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 300
           script: bash scratch-android.sh ${{ matrix.what }}
+      - name: Pictures
+        if: always() && matrix.what == 'flow'
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git checkout -q --orphan scratch/drills-android-out; git rm -rfq --cached .
+          git add -f out/shots; git commit -qm shots; git push -f origin HEAD:scratch/drills-android-out
       - uses: actions/upload-artifact@v7
         if: always()
         with:
