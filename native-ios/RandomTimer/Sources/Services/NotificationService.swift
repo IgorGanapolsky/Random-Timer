@@ -120,7 +120,7 @@ final class NotificationService: NSObject, TimerNotificationHandling {
     }
 
     /// Replaces the pending one, so that only the end of the current round or rest is announced.
-    private func scheduleTimerNotification(_ content: UNNotificationContent, at date: Date) async {
+    private func scheduleTimerNotification(_ content: sending UNNotificationContent, at date: Date) async {
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: max(1, date.timeIntervalSinceNow),
             repeats: false
