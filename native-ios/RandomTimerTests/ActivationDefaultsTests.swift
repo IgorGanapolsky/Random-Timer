@@ -65,13 +65,17 @@ final class ActivationDefaultsTests: XCTestCase {
     func testPrimaryStartButtonUsesFirstSessionCopyBeforeFirstCompletion() {
         XCTAssertEqual(primaryStartButtonTitle(hasFirstCompleted: false), "Start First Drill")
         XCTAssertEqual(
-            primaryStartButtonCaption(hasFirstCompleted: false),
+            primaryStartButtonCaption(hasFirstCompleted: false, isDrillSelected: false),
             "Quick start: the default drill fires in 5-30 seconds."
         )
     }
 
     func testPrimaryStartButtonFallsBackToGenericCopyAfterFirstCompletion() {
         XCTAssertEqual(primaryStartButtonTitle(hasFirstCompleted: true), "Start Timer")
-        XCTAssertNil(primaryStartButtonCaption(hasFirstCompleted: true))
+        XCTAssertNil(primaryStartButtonCaption(hasFirstCompleted: true, isDrillSelected: false))
+    }
+
+    func testPrimaryStartButtonDoesNotNameTheDefaultRangeWhenADrillIsSelected() {
+        XCTAssertNil(primaryStartButtonCaption(hasFirstCompleted: false, isDrillSelected: true))
     }
 }

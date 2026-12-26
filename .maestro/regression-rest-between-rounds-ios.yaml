@@ -22,11 +22,6 @@ appId: com.igorganapolsky.randomtimer
 - assertVisible: "The alarm is your signal to move. It repeats at random. Rest 30s, then go again."
 - takeScreenshot: rest-02-home
 - tapOn: "Start.*"
-- runFlow:
-    when:
-      visible: "Allow"
-    commands:
-      - tapOn: "Allow"
 - extendedWaitUntil:
     visible: "Skip rest"
     timeout: 30000
