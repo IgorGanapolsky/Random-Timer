@@ -5,7 +5,8 @@ GitHub never shows a saved secret again, so this keeps a readable, encrypted cop
 only the Google Cloud project owner can open. All keys go into one JSON entry because
 Secret Manager bills per stored version. Only names are printed, never values.
 
-Left out on purpose: personal login passwords and saved browser sessions.
+Left out on purpose: personal login passwords, saved browser sessions and the upload
+credential itself, so reading the entry never grants write access.
 """
 
 from __future__ import annotations
@@ -58,7 +59,6 @@ KEY_NAMES = (
     "FIREBASE_ANDROID_APP_ID",
     "FIREBASE_SERVICE_ACCOUNT_JSON",
     "FREESOUND_API_TOKEN",
-    WRITER_ENV,
     "GEMINI_API_KEY",
     "GITGUARDIAN_API_KEY",
     "GMSAAS_APITOKEN",
@@ -186,7 +186,8 @@ def main(env: Mapping[str, str] | None = None) -> int:
         f"Stored {len(saved)} keys in {version} ({len(payload)} bytes, checksum confirmed by Google)"
     )
     print("Saved: " + ", ".join(saved))
-    print("Empty in GitHub: " + (", ".join(empty) or "none"))
+    if empty:
+        print("::warning::Empty in GitHub, not saved: " + ", ".join(empty))
     return 0
 
 

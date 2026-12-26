@@ -74,7 +74,7 @@ def test_output_never_contains_values(
     out = capsys.readouterr()
     assert "very-private" not in out.out + out.err
     assert "Saved: A" in out.out
-    assert "Empty in GitHub: B" in out.out
+    assert "::warning::Empty in GitHub, not saved: B" in out.out
 
 
 def test_workflow_is_manual_and_passes_exactly_the_listed_names() -> None:
@@ -87,7 +87,7 @@ def test_workflow_is_manual_and_passes_exactly_the_listed_names() -> None:
         r"^\s+([A-Z0-9_]+): \$\{\{ secrets\.([A-Z0-9_]+) \}\}$", raw, re.MULTILINE
     )
     assert all(left == right for left, right in pairs)
-    assert {left for left, _ in pairs} == set(sync.KEY_NAMES)
+    assert {left for left, _ in pairs} == {*sync.KEY_NAMES, sync.WRITER_ENV}
 
 
 def test_personal_logins_and_browser_sessions_are_left_out() -> None:
@@ -98,3 +98,7 @@ def test_personal_logins_and_browser_sessions_are_left_out() -> None:
         "PLAY_STORAGE_STATE_JSON",
     ):
         assert name not in sync.KEY_NAMES
+
+
+def test_upload_credential_is_not_saved_in_the_bundle() -> None:
+    assert sync.WRITER_ENV not in sync.KEY_NAMES
