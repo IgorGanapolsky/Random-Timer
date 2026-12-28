@@ -148,13 +148,27 @@ class TestFlightInternalDistributor:
                     return _error(
                         f"Build {build_number} for {marketing_version} is missing from TestFlight group '{group_name}'"
                     )
-                unexpired = [
-                    build
-                    for build in group_builds
-                    if (build.get("attributes") or {}).get("expired") is False
-                ]
-                if not unexpired:
-                    groups_without_unexpired_builds.append(f"{group_name} (attached builds={len(group_builds)})")
+                # Match eligibility to the selected build ID itself. Another attached build that is
+                # still unexpired must not mask the selected build being expired (or not VALID) in
+                # the group snapshot.
+                selected_rows = [build for build in group_builds if build.get("id") == build_id]
+                selected_ok = bool(selected_rows) and all(
+                    (row.get("attributes") or {}).get("processingState") == "VALID"
+                    and (row.get("attributes") or {}).get("expired") is False
+                    for row in selected_rows
+                )
+                if not selected_ok:
+                    row_states = ", ".join(
+                        "processingState={ps}, expired={ex!r}".format(
+                            ps=(row.get("attributes") or {}).get("processingState", "UNKNOWN"),
+                            ex=(row.get("attributes") or {}).get("expired"),
+                        )
+                        for row in selected_rows
+                    )
+                    groups_without_unexpired_builds.append(
+                        f"{group_name} (selected build {build_number}: {row_states or 'not attached'}; "
+                        f"attached builds={len(group_builds)})"
+                    )
                 testers = self._group_tester_emails(group_id)
                 missing = [email for email in required_testers if email.lower() not in testers]
                 if missing:
@@ -165,7 +179,7 @@ class TestFlightInternalDistributor:
                 return _error("Missing TestFlight groups: " + ", ".join(missing_groups))
             if groups_without_unexpired_builds:
                 return _error(
-                    "No unexpired TestFlight build is attached to required group(s): "
+                    "The selected TestFlight build is not an unexpired VALID build in required group(s): "
                     + ", ".join(groups_without_unexpired_builds)
                     + ". Testers see no installable build; upload a new build and attach it to the group."
                 )

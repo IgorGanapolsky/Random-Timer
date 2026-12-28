@@ -161,8 +161,69 @@ def test_ios_internal_distribution_fails_when_group_has_no_unexpired_builds():
     )
 
     assert result["passed"] is False
-    assert "No unexpired TestFlight build is attached" in result["details"]
+    assert "selected TestFlight build is not an unexpired VALID build" in result["details"]
     assert "Internal Testers" in result["details"]
+
+
+def test_ios_internal_distribution_fails_when_selected_build_expired_in_group_but_other_build_unexpired():
+    """Regression (Dot review on PR #2068): the initial lookup shows the selected build as VALID and
+    not expired, but the group snapshot shows that same build ID as expired while a different
+    attached build is still unexpired. The check must reject instead of false-passing."""
+
+    class _MixedSnapshotClient(_FakeASCClient):
+        def get_all(self, path, params=None):
+            if path == "/betaGroups/group-1/builds":
+                return [
+                    {
+                        "id": "build-453",
+                        "attributes": {"version": "453", "processingState": "VALID", "expired": True},
+                    },
+                    {
+                        "id": "build-452",
+                        "attributes": {"version": "452", "processingState": "VALID", "expired": False},
+                    },
+                ]
+            return super().get_all(path, params)
+
+    client = _MixedSnapshotClient()
+    result = eid.TestFlightInternalDistributor(client=client).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert "selected TestFlight build is not an unexpired VALID build" in result["details"]
+    assert "Internal Testers" in result["details"]
+    assert "selected build 453: processingState=VALID, expired=True" in result["details"]
+    assert client.posts == []
+
+
+def test_ios_internal_distribution_fails_when_selected_build_not_valid_in_group_snapshot():
+    class _InvalidSelectedInGroupClient(_FakeASCClient):
+        def get_all(self, path, params=None):
+            if path == "/betaGroups/group-1/builds":
+                return [
+                    {
+                        "id": "build-453",
+                        "attributes": {"version": "453", "processingState": "PROCESSING", "expired": False},
+                    },
+                    {
+                        "id": "build-452",
+                        "attributes": {"version": "452", "processingState": "VALID", "expired": False},
+                    },
+                ]
+            return super().get_all(path, params)
+
+    result = eid.TestFlightInternalDistributor(client=_InvalidSelectedInGroupClient()).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is False
+    assert "selected build 453: processingState=PROCESSING, expired=False" in result["details"]
 
 
 def test_ios_internal_distribution_fails_when_group_has_no_builds_attached():
