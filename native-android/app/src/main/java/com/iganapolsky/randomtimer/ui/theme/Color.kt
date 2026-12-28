@@ -19,7 +19,7 @@ object TimerColors {
 
     // Timer ring states
     val TimerActive = Color(0xFF10B981) // Emerald green - running
-    val TimerWarning = Color(0xFFF59E0B) // Amber - < 30 seconds
+    val TimerWarning = Color(0xFFF59E0B) // Amber - rest between rounds. Never a hint that the alarm is close
     val TimerDanger = Color(0xFFEF4444) // Rose red - < 10 seconds
     val TimerComplete = Color(0xFFDC2626) // Crimson red - complete/alarm
     val TimerDestructive = Color(0xFFB91C1C) // Deep red - destructive fill, white text on it is 6.5:1
