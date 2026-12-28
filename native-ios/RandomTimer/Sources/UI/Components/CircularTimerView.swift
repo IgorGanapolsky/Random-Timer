@@ -12,7 +12,10 @@ struct CircularTimerView: View {
     var shrinksToFit: Bool = false // On a short phone the ring gives way, so the buttons stay on screen.
 
     static let smallestSize: CGFloat = 220
-    private let strokeWidth: CGFloat = 16
+    static let strokeWidth: CGFloat = 16
+    static let glowInset: CGFloat = strokeWidth * 2.5
+    /// Wider than the glow and half the line, so the text never touches the ring.
+    static let textInset: CGFloat = 56
     @ScaledMetric(relativeTo: .title) private var timerSize: CGFloat = 320
     @ScaledMetric(relativeTo: .title) private var rangeTextSize: CGFloat = 32
 
@@ -59,10 +62,9 @@ struct CircularTimerView: View {
                 Canvas { context, size in
                     let diameter = min(size.width, size.height)
                     let radius = diameter / 2
-                    let strokePx = strokeWidth
+                    let strokePx = Self.strokeWidth
                     let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let glowInset = strokePx * 2.5
-                    let arcRadius = radius - glowInset
+                    let arcRadius = radius - Self.glowInset
 
                     // A full ring during a round: no progress arc, because it would reveal elapsed time.
                     let trackRect = CGRect(
@@ -93,31 +95,36 @@ struct CircularTimerView: View {
                     }
                 }
 
-                // Center display (text overlay)
-                if isComplete {
-                    Text("Complete!")
-                        .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
-                        .foregroundColor(.accentText)
-                        .minimumScaleFactor(0.7)
-                } else if !rangeText.isEmpty {
-                    VStack(spacing: 4) {
-                        Text(restText == nil ? "Range" : "Next round in")
-                            .font(.subheadline)
-                            .foregroundColor(isPaused ? .textSecondary : .textMuted)
-                        Text(restText ?? rangeText)
+                // Center display (text overlay), kept inside the ring when it shrinks
+                Group {
+                    if isComplete {
+                        Text("Complete!")
+                            .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
+                            .foregroundColor(.accentText)
+                            .minimumScaleFactor(0.7)
+                    } else if !rangeText.isEmpty {
+                        VStack(spacing: 4) {
+                            Text(restText == nil ? "Range" : "Next round in")
+                                .font(.subheadline)
+                                .foregroundColor(isPaused ? .textSecondary : .textMuted)
+                            Text(restText ?? rangeText)
+                                .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
+                                .foregroundColor(.textPrimary)
+                                .opacity(pulseOpacity)
+                                .minimumScaleFactor(0.7)
+                        }
+                    } else {
+                        Text("...")
                             .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
                             .foregroundColor(.textPrimary)
                             .opacity(pulseOpacity)
-                            .minimumScaleFactor(0.7)
                     }
-                } else {
-                    Text("...")
-                        .font(.system(size: min(rangeTextSize, 40), weight: .bold, design: .rounded))
-                        .foregroundColor(.textPrimary)
-                        .opacity(pulseOpacity)
                 }
+                .lineLimit(1)
+                .padding(.horizontal, Self.textInset)
             }
         }
+        .aspectRatio(1, contentMode: .fit)
         .frame(width: min(timerSize, 380))
         .frame(
             minHeight: shrinksToFit ? Self.smallestSize : min(timerSize, 380),

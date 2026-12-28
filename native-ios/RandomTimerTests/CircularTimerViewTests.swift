@@ -157,6 +157,11 @@ final class CircularTimerViewTests: XCTestCase {
         XCTAssertGreaterThan(height(shrinks: false, room: 280), 300)
     }
 
+    func testTextStaysInsideTheRing() {
+        let insideEdge = CircularTimerView.glowInset + CircularTimerView.strokeWidth / 2
+        XCTAssertGreaterThan(CircularTimerView.textInset, insideEdge)
+    }
+
     func testLoopBadgeTextShowsOffStateWhenDisabled() {
         let result = ActiveTimerScreen.loopBadgeText(enabled: false, repeatRounds: 4, roundCount: 2)
         XCTAssertEqual(result, "Loop Off")
