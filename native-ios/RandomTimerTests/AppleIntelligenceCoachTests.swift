@@ -71,6 +71,7 @@ final class AppleIntelligenceCoachTests: XCTestCase {
         XCTAssertEqual(equivalent, "About $2.50/month")
     }
 
+    @MainActor
     func testDrillShareMessageIncludesStatsAndStoreLink() {
         let message = ActiveTimerScreen.drillShareMessage(
             rangeText: "5s - 15s",
