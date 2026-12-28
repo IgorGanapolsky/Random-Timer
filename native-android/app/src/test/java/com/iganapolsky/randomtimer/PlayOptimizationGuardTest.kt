@@ -9,7 +9,7 @@ import org.junit.Test
  */
 class PlayOptimizationGuardTest {
     private val repoRoot: File by lazy {
-        generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+        generateSequence(File(checkNotNull(System.getProperty("user.dir")))) { it.parentFile }
             .first { dir -> File(dir, "native-android").isDirectory }
     }
 
