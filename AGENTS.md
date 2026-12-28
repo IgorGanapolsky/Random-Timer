@@ -20,8 +20,8 @@ Igor's standing rules. They win over anything else in this repo that disagrees.
 
 Every agent working on Random Tactical Timer keeps one shared audit trail:
 
-1. **Linear.** File or link your work in the Linear project **Random Timer** (`P-AGENT-36`). Before marking an issue Done, add a comment with a verified receipt: PR link, commit SHA, CI/TestFlight result, or live readback. Don't open duplicate issues; close duplicates against the original.
-2. **Google Drive / Gemini project.** Log merged PRs, release and TestFlight status (build number, expired or not, group attachment), and blockers with a dated entry on the task board **Random Tactical Timer | Start here and task board** in the Gemini project https://drive.google.com/drive/project/19FAG3VZXsJDxUlyp4fW7_EDzp-uo7dI.
+1. **Linear.** File or link your work in the Linear project **Random Timer** (`P-AGENT-36`). Add a comment with a verified receipt: PR link, commit SHA, CI/TestFlight result, or live readback. Mark an issue Done only after confirming both receipts (the Linear comment and the Drive entry) exist for that same task. If a receipt write is interrupted, the agent that started it resumes it and finishes the missing receipt; if that agent cannot, the next agent working the task does. Don't open duplicate issues; close duplicates against the original.
+2. **Google Drive / Gemini project.** Log merged PRs, release and TestFlight status (build number, expired or not, group attachment), and blockers with a dated entry on the task board **Random Tactical Timer | Start here and task board** in the Gemini project https://drive.google.com/drive/project/19FAG3VZXsJDxUlyp4fW7_EDzp-uo7dI. A dated Drive entry is also required for a task that ends in an open draft PR; name the draft PR in it.
 3. A task isn't finished until both receipts exist. The daily audit checks merged `develop` PRs against `P-AGENT-36` and the Drive task board.
 
 ## Google Antigravity cloud agents

@@ -49,7 +49,8 @@ class TestFlightInternalDistributor:
         groups = self.client.get_all(f"/apps/{app_id}/betaGroups", params={"limit": "200"})
         return {group["attributes"]["name"]: group for group in groups}
 
-    def _latest_build_for_version(self, app_id: str, marketing_version: str) -> dict[str, Any]:
+    def _builds_for_version(self, app_id: str, marketing_version: str) -> list[dict[str, Any]]:
+        """Builds for the marketing version, newest upload first."""
         payload = self.client.get(
             "/builds",
             params={
@@ -66,6 +67,7 @@ class TestFlightInternalDistributor:
             for item in payload.get("included", [])
             if item.get("type") == "preReleaseVersions"
         }
+        matches: list[dict[str, Any]] = []
         for build in payload.get("data", []):
             pre_rel = (
                 build.get("relationships", {})
@@ -74,8 +76,13 @@ class TestFlightInternalDistributor:
             )
             pre_rel_id = pre_rel.get("id") if isinstance(pre_rel, dict) else None
             if pre_release_versions.get(pre_rel_id) == marketing_version:
-                return build
-        raise RuntimeError(f"No TestFlight build found for marketing version {marketing_version}")
+                matches.append(build)
+        if not matches:
+            raise RuntimeError(f"No TestFlight build found for marketing version {marketing_version}")
+        return matches
+
+    def _latest_build_for_version(self, app_id: str, marketing_version: str) -> dict[str, Any]:
+        return self._builds_for_version(app_id, marketing_version)[0]
 
     def _ensure_build_in_group(self, group_id: str, build_id: str) -> None:
         try:
@@ -97,6 +104,50 @@ class TestFlightInternalDistributor:
     def _group_build_ids(self, group_id: str) -> set[str]:
         return {build["id"] for build in self._group_builds(group_id)}
 
+    def _older_available_build(
+        self,
+        older_builds: list[dict[str, Any]],
+        *,
+        groups: list[str],
+        app_groups: dict[str, dict[str, Any]],
+        required_testers: list[str],
+    ) -> dict[str, Any] | None:
+        """Newest older build that testers can install right now, or None.
+
+        Available means VALID, expired is False, attached to every required internal group with that
+        build ID's own group row VALID and expired is False, and every required tester is a member.
+        Read-only.
+        """
+        if not groups:
+            return None
+        for candidate in older_builds:
+            attrs = candidate.get("attributes") or {}
+            if attrs.get("processingState") != "VALID" or attrs.get("expired") is not False:
+                continue
+            candidate_id = candidate["id"]
+            available = True
+            for group_name in groups:
+                group = app_groups.get(group_name)
+                if not group or not bool(group.get("attributes", {}).get("isInternalGroup")):
+                    available = False
+                    break
+                group_id = group["id"]
+                rows = [row for row in self._group_builds(group_id) if row.get("id") == candidate_id]
+                if not rows or not all(
+                    (row.get("attributes") or {}).get("processingState") == "VALID"
+                    and (row.get("attributes") or {}).get("expired") is False
+                    for row in rows
+                ):
+                    available = False
+                    break
+                testers = self._group_tester_emails(group_id)
+                if any(email.lower() not in testers for email in required_testers):
+                    available = False
+                    break
+            if available:
+                return candidate
+        return None
+
     def _group_tester_emails(self, group_id: str) -> set[str]:
         testers = self.client.get_all(f"/betaGroups/{group_id}/betaTesters", params={"limit": "200"})
         return {
@@ -108,12 +159,26 @@ class TestFlightInternalDistributor:
     def ensure(self, *, marketing_version: str, groups: list[str], required_testers: list[str]) -> dict[str, Any]:
         try:
             app_id = self._get_app_id()
-            build = self._latest_build_for_version(app_id, marketing_version)
+            version_builds = self._builds_for_version(app_id, marketing_version)
+            build = version_builds[0]
+            app_groups = self._groups_for_app(app_id)
+
+            # A newer upload that is still processing is not installable yet, but it must not hide an
+            # older build of the same version that testers can install right now.
+            if (build.get("attributes") or {}).get("processingState") == "PROCESSING":
+                older = self._older_available_build(
+                    version_builds[1:],
+                    groups=groups,
+                    app_groups=app_groups,
+                    required_testers=required_testers,
+                )
+                if older is not None:
+                    build = older
+
             build_id = build["id"]
             attrs = build.get("attributes", {})
             build_number = str(attrs.get("version", "?"))
             processing_state = attrs.get("processingState", "UNKNOWN")
-            app_groups = self._groups_for_app(app_id)
 
             missing_groups: list[str] = []
             missing_tester_details: list[str] = []
@@ -142,7 +207,11 @@ class TestFlightInternalDistributor:
                 group_id = group["id"]
                 is_internal_group = bool(group.get("attributes", {}).get("isInternalGroup"))
                 if not is_internal_group:
-                    self._ensure_build_in_group(group_id, build_id)
+                    # Verification is read-only: never attach builds, and never certify an external group.
+                    return _error(
+                        f"TestFlight group '{group_name}' is not an internal group; refusing to verify "
+                        "internal tester visibility against it."
+                    )
                 group_builds = self._group_builds(group_id)
                 if build_id not in {build["id"] for build in group_builds}:
                     return _error(

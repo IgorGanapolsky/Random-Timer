@@ -370,3 +370,106 @@ def test_firebase_internal_distribution_fails_without_visibility_targets():
 
     assert result["passed"] is False
     assert "no tester emails or group aliases" in result["details"]
+
+
+def _build(build_id, number, state="VALID", expired=False, version="1.3.18"):
+    attrs = {"version": number, "processingState": state}
+    if expired is not None:
+        attrs["expired"] = expired
+    return {
+        "id": build_id,
+        "attributes": attrs,
+        "relationships": {"preReleaseVersion": {"data": {"id": "prv-1"}}},
+    }
+
+
+class _PendingNewestClient(_FakeASCClient):
+    """Newest upload 454 is still PROCESSING; older 453 is VALID, unexpired and attached."""
+
+    older_expired = False
+    older_attached = True
+
+    def get(self, path, params=None):
+        if path == "/builds":
+            return {
+                "data": [
+                    _build("build-454", "454", state="PROCESSING"),
+                    _build("build-453", "453", expired=self.older_expired),
+                ],
+                "included": [{"id": "prv-1", "type": "preReleaseVersions", "attributes": {"version": "1.3.18"}}],
+            }
+        return super().get(path, params)
+
+    def get_all(self, path, params=None):
+        if path == "/betaGroups/group-1/builds":
+            rows = [{"id": "build-453", "attributes": {"version": "453", "processingState": "VALID",
+                                                     "expired": self.older_expired}}]
+            return rows if self.older_attached else []
+        return super().get_all(path, params)
+
+
+def _ensure(client):
+    return eid.TestFlightInternalDistributor(client=client).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+
+def test_pending_newest_upload_does_not_hide_older_available_attached_build():
+    client = _PendingNewestClient()
+    result = _ensure(client)
+
+    assert result["passed"] is True
+    assert result["status"] == "VISIBLE"
+    assert "build 453" in result["details"]
+    assert client.posts == []
+
+
+def test_pending_newest_upload_does_not_fall_back_to_expired_older_build():
+    class _ExpiredOlder(_PendingNewestClient):
+        older_expired = True
+
+    client = _ExpiredOlder()
+    result = _ensure(client)
+
+    assert result["passed"] is False
+    assert client.posts == []
+
+
+def test_pending_newest_upload_fails_when_older_build_not_attached():
+    class _UnattachedOlder(_PendingNewestClient):
+        older_attached = False
+
+    result = _ensure(_UnattachedOlder())
+
+    assert result["passed"] is False
+
+
+def test_expired_newest_valid_build_does_not_fall_back_to_older_build():
+    class _ExpiredNewest(_PendingNewestClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["data"][0] = _build("build-454", "454", expired=True)
+            return payload
+
+    result = _ensure(_ExpiredNewest())
+
+    assert result["passed"] is False
+    assert "EXPIRED" in result["details"]
+
+
+def test_verifier_rejects_non_internal_group_without_post():
+    class _ExternalGroupClient(_FakeASCClient):
+        def get_all(self, path, params=None):
+            if path == "/apps/app-1/betaGroups":
+                return [{"id": "group-1", "attributes": {"name": "Internal Testers", "isInternalGroup": False}}]
+            return super().get_all(path, params)
+
+    client = _ExternalGroupClient()
+    result = _ensure(client)
+
+    assert result["passed"] is False
+    assert "not an internal group" in result["details"]
+    assert client.posts == []
