@@ -393,58 +393,8 @@ struct PaywallSheet: View {
                     .stroke(Color.accentPrimary.opacity(0.25), lineWidth: 1)
             )
 
-            if let onPreviewVoice {
-                Button {
-                    onPreviewVoice()
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "waveform.circle.fill")
-                            .font(.title3)
-                            .foregroundColor(.accentText)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Hear a Live Pro Voice Callout")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundColor(.textPrimary)
-                            Text("Tap to sample real combat callouts before unlocking")
-                                .font(.caption2)
-                                .foregroundColor(.textSecondary)
-                        }
-                        Spacer()
-                        Text("TEST")
-                            .font(.caption2.weight(.heavy))
-                            .foregroundColor(.accentText)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.accentPrimary.opacity(0.16)))
-                    }
-                    .padding(12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14)
-                            .fill(Color.glassBackground)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(Color.glassBorder, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("paywall_voice_preview_button")
-            }
-
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(Self.featureTitle)
-                        .font(.caption.bold())
-                        .foregroundColor(.accentText)
-                    ForEach(Self.featureRows, id: \.self) { feature in
-                        ProFeatureRow(text: feature)
-                    }
-                }
-            }
-            .padding(.horizontal)
-
             VStack(alignment: .leading, spacing: 8) {
-                Text(hasAnyPurchasablePaywallPlan(availableProductIDs: availableProductIDs) ? "CHOOSE A PLAN" : "PLANS")
+                Text("CHOOSE A PLAN")
                     .font(.caption.bold())
                     .foregroundColor(.accentText)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -504,6 +454,56 @@ struct PaywallSheet: View {
             .onChange(of: productsEligibilityKey, initial: true) { _, _ in
                 selectedPlan = resolvedPaywallPlan(selectedPlan, availableProductIDs: availableProductIDs)
             }
+
+            if let onPreviewVoice {
+                Button {
+                    onPreviewVoice()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "waveform.circle.fill")
+                            .font(.title3)
+                            .foregroundColor(.accentText)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Hear a Live Pro Voice Callout")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.textPrimary)
+                            Text("Tap to sample real combat callouts before unlocking")
+                                .font(.caption2)
+                                .foregroundColor(.textSecondary)
+                        }
+                        Spacer()
+                        Text("TEST")
+                            .font(.caption2.weight(.heavy))
+                            .foregroundColor(.accentText)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.accentPrimary.opacity(0.16)))
+                    }
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(Color.glassBackground)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(Color.glassBorder, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("paywall_voice_preview_button")
+            }
+
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(Self.featureTitle)
+                        .font(.caption.bold())
+                        .foregroundColor(.accentText)
+                    ForEach(Self.featureRows, id: \.self) { feature in
+                        ProFeatureRow(text: feature)
+                    }
+                }
+            }
+            .padding(.horizontal)
         }
     }
 
