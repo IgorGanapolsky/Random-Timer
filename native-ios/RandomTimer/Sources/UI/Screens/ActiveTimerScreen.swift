@@ -132,7 +132,7 @@ struct ActiveTimerScreen: View {
                         .padding(.horizontal, 24)
                         .padding(.vertical, 24)
                     } else {
-                        VStack(spacing: 32) {
+                        VStack(spacing: 16) {
                             // Loop badge at top - use fixed height placeholder to prevent layout shift
                             topControlBadges
                             .frame(height: 36)
@@ -143,6 +143,9 @@ struct ActiveTimerScreen: View {
 
                             // Circular Timer - shows the range, never the time left in a round
                             timerCircle(for: state)
+                                // The ring is drawn 32 points inside its frame. Without this, the
+                                // screen is taller than the phone and the buttons reach the home bar.
+                                .padding(.vertical, -24)
 
                             // Info message - fixed height placeholder to prevent layout shift
                             infoText(for: state)
@@ -163,9 +166,9 @@ struct ActiveTimerScreen: View {
                             // Action buttons
                             actionButtons(for: state)
                                 .padding(.horizontal, 24)
-                                .padding(.bottom, 32)
+                                .padding(.bottom, 16)
                         }
-                        .padding(.top, 48)
+                        .padding(.top, 24)
                     }
                 }
             }
@@ -296,7 +299,7 @@ struct ActiveTimerScreen: View {
             Label(text, systemImage: systemImage)
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundColor(enabled ? .accentPrimary : .textMuted)
+                .foregroundColor(enabled ? .accentText : .textMuted)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(

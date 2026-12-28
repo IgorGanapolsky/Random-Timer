@@ -67,12 +67,14 @@ struct SecondaryButton: View {
 struct DangerButton: View {
     let title: String
     let action: () -> Void
+    var minHeight: CGFloat = 56
 
     var body: some View {
         PrimaryButton(
             title: title,
             action: action,
-            backgroundColor: .timerDestructive
+            backgroundColor: .timerDestructive,
+            minHeight: minHeight
         )
         .accessibilityLabel(title)
         .accessibilityAddTraits(.isButton)

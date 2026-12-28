@@ -12,6 +12,7 @@ IOS_UI = ROOT / "native-ios/RandomTimer/Sources/UI"
 SHARED_COLORS = (
     "backgroundDark",
     "timerActive",
+    "timerWarning",
     "timerComplete",
     "timerDestructive",
     "textPrimary",
@@ -133,3 +134,37 @@ def test_android_silence_button_is_connected() -> None:
     source = (ANDROID / "ui/navigation/Navigation.kt").read_text(encoding="utf-8")
 
     assert "onSilence = viewModel::silenceAlarm" in source
+
+
+def test_ios_red_text_uses_the_readable_red() -> None:
+    source = (IOS_UI / "Screens/ActiveTimerScreen.swift").read_text(encoding="utf-8")
+
+    for line in source.splitlines():
+        if "foregroundColor(" in line:
+            assert ".accentPrimary" not in line, line.strip()
+
+
+def test_stop_is_as_tall_as_the_button_beside_it() -> None:
+    ios = (IOS_UI / "Components/PrimaryButton.swift").read_text(encoding="utf-8")
+    android = (ANDROID / "ui/components/PrimaryButton.kt").read_text(encoding="utf-8")
+
+    for name in ("SecondaryButton", "DangerButton"):
+        swift = ios.split(f"struct {name}: View")[1].split("var body")[0]
+        kotlin = android.split(f"fun {name}(")[1].split("@Composable")[0]
+        assert "minHeight: CGFloat = 56" in swift, name
+        assert "56.dp" in kotlin, name
+
+
+def test_timer_ring_uses_the_same_color_for_each_phase() -> None:
+    """Designed once, built twice. The running color must also cover the last 30 and 10 seconds."""
+    ios = (IOS_UI / "Components/CircularTimerView.swift").read_text(encoding="utf-8")
+    android = (ANDROID / "ui/components/CircularTimer.kt").read_text(encoding="utf-8")
+
+    assert "case .running, .warning, .danger: isResting ? .timerWarning : .timerActive" in ios
+    assert "case .alarm, .complete: .timerComplete" in ios
+    assert re.search(
+        r"RUNNING, TimerStatus\.WARNING, TimerStatus\.DANGER ->\s+"
+        r"if \(isResting\) TimerColors\.TimerWarning else TimerColors\.TimerActive",
+        android,
+    )
+    assert "TimerStatus.COMPLETE, TimerStatus.ALARM -> TimerColors.TimerComplete" in android

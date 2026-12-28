@@ -413,4 +413,16 @@ final class CompetitionWarmupRemovalGuardTests: XCTestCase {
         }
         return nil
     }
+
+    /// The lock screen turns amber and red for these, which would give the alarm away.
+    func testLiveActivityStatusNeverHintsThatTheAlarmIsClose() {
+        for closeToAlarm in [TimerStatus.warning, .danger] {
+            let state = TimerState(config: .default, targetDuration: 60, status: closeToAlarm)
+            XCTAssertEqual(state.liveActivityStatus, .running)
+        }
+        for status in [TimerStatus.running, .paused, .alarm, .complete] {
+            let state = TimerState(config: .default, targetDuration: 60, status: status)
+            XCTAssertEqual(state.liveActivityStatus, status)
+        }
+    }
 }

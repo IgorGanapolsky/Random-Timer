@@ -31,6 +31,10 @@ struct CircularTimerView: View {
         status == .paused
     }
 
+    private var isResting: Bool {
+        restText != nil
+    }
+
     /// Whether all timer motion should freeze
     private var shouldPauseAnimations: Bool {
         isComplete || isPaused
@@ -45,7 +49,9 @@ struct CircularTimerView: View {
             // Circle pulse: 5.0s full cycle on iOS (vs Android 3.0s).
             let pulseCycle = elapsed.truncatingRemainder(dividingBy: 5.0) / 5.0
             let pulseT = Self.computePulseT(pulseCycle)
-            let trackAlpha = isComplete ? 0.15 : (isPaused ? 0.45 : 0.3 + 0.4 * pulseT)
+            let ringColor = Self.ringColor(for: status, isResting: isResting)
+            let ringAlpha = Self.ringAlpha(for: status, pulseT: pulseT)
+            let sweep = Self.ringSweep(progress: progress, isResting: isResting)
 
             ZStack {
                 Canvas { context, size in
@@ -56,7 +62,7 @@ struct CircularTimerView: View {
                     let glowInset = strokePx * 2.5
                     let arcRadius = radius - glowInset
 
-                    // 1. Background track with pulse
+                    // A full ring during a round: no progress arc, because it would reveal elapsed time.
                     let trackRect = CGRect(
                         x: center.x - arcRadius,
                         y: center.y - arcRadius,
@@ -66,16 +72,23 @@ struct CircularTimerView: View {
                     let trackPath = Path { p in
                         p.addEllipse(in: trackRect)
                     }
-                    context.stroke(
-                        trackPath,
-                        with: .color(.white.opacity(trackAlpha)),
-                        style: StrokeStyle(lineWidth: strokePx, lineCap: .round)
-                    )
-
-                    // No progress arc, tip glow, or start dot — they would reveal elapsed time.
-                    // Random timer contract: only the background track + orbiting shimmer are visible.
-                    _ = progress
-                    _ = status.color
+                    let stroke = StrokeStyle(lineWidth: strokePx, lineCap: .round)
+                    let litColor = GraphicsContext.Shading.color(ringColor.opacity(ringAlpha))
+                    if isResting {
+                        context.stroke(trackPath, with: .color(ringColor.opacity(0.22)), style: stroke)
+                        let restPath = Path { p in
+                            p.addArc(
+                                center: center,
+                                radius: arcRadius,
+                                startAngle: .degrees(-90),
+                                endAngle: .degrees(-90 + 360 * sweep),
+                                clockwise: false
+                            )
+                        }
+                        context.stroke(restPath, with: litColor, style: stroke)
+                    } else {
+                        context.stroke(trackPath, with: litColor, style: stroke)
+                    }
                 }
 
                 // Center display (text overlay)
@@ -129,6 +142,30 @@ struct CircularTimerView: View {
         } else {
             return 1.0 - fastOutSlowIn((cycle - 0.5) * 2.0)
         }
+    }
+
+    /// The ring says which phase you are in: round, rest, paused or alarm.
+    /// Warning and danger look exactly like running, so the color never says that the alarm is close.
+    static func ringColor(for status: TimerStatus, isResting: Bool) -> Color {
+        switch status {
+        case .running, .warning, .danger: isResting ? .timerWarning : .timerActive
+        case .alarm, .complete: .timerComplete
+        case .idle, .paused: .textSecondary
+        }
+    }
+
+    /// A colored ring needs more light than a white one to be read from across a gym.
+    static func ringAlpha(for status: TimerStatus, pulseT: Double) -> Double {
+        switch status {
+        case .alarm, .complete: 1
+        case .paused: 0.75
+        default: 0.6 + 0.4 * pulseT
+        }
+    }
+
+    /// The part of the ring that is lit. It empties during a rest only: a round must not reveal its time.
+    static func ringSweep(progress: Double, isResting: Bool) -> Double {
+        isResting ? min(max(1 - progress, 0), 1) : 1
     }
 
     static func shouldBreatheText(for status: TimerStatus) -> Bool {
