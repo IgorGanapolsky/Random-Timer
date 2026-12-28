@@ -94,7 +94,7 @@ struct ActiveTimerScreen: View {
         return voiceBadgeAccessibilityLabel(enabled: enabled)
     }
 
-    static func drillShareMessage(rangeText: String, totalSessions: Int, currentStreak: Int) -> String {
+    nonisolated static func drillShareMessage(rangeText: String, totalSessions: Int, currentStreak: Int) -> String {
         let sessionPart = totalSessions > 0 ? " (\(totalSessions) drills logged" : ""
         let streakPart = totalSessions > 0 && currentStreak > 0 ? ", \(currentStreak)-day streak)" : (totalSessions > 0 ? ")" : "")
         let rangePart = rangeText.isEmpty ? "unpredictable" : "\(rangeText) unpredictable"

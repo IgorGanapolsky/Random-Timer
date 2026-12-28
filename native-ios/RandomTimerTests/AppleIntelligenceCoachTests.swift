@@ -71,6 +71,7 @@ final class AppleIntelligenceCoachTests: XCTestCase {
         XCTAssertTrue(equivalent.contains("2.50") && equivalent.hasSuffix("/mo"), equivalent)
     }
 
+    @MainActor
     func testDrillShareMessageIncludesStatsAndStoreLink() {
         let message = ActiveTimerScreen.drillShareMessage(
             rangeText: "5s - 15s",
