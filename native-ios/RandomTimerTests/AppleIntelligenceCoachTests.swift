@@ -66,9 +66,9 @@ final class AppleIntelligenceCoachTests: XCTestCase {
         )
         let equivalent = paywallAnnualMonthlyEquivalent(
             annualPrice: Decimal(string: "29.99")!,
-            currencyCode: "USD"
+            style: .currency(code: "USD").locale(Locale(identifier: "en_US"))
         )
-        XCTAssertTrue(equivalent.contains("2.50") && equivalent.hasSuffix("/mo"), equivalent)
+        XCTAssertEqual(equivalent, "About $2.50/month")
     }
 
     func testDrillShareMessageIncludesStatsAndStoreLink() {

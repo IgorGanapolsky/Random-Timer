@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 enum PaywallEntryPoint: String {
@@ -142,12 +143,19 @@ func paywallAnnualSavingsPercent(annualPrice: Decimal, monthlyPrice: Decimal) ->
     return pct > 0 ? pct : nil
 }
 
-/// Formats the equivalent monthly price of an annual subscription (e.g. "$2.50/mo").
-func paywallAnnualMonthlyEquivalent(annualPrice: Decimal, currencyCode: String = "USD") -> String {
-    guard annualPrice > 0 else { return "" }
-    let perMonth = annualPrice / Decimal(12)
-    let formatted = perMonth.formatted(.currency(code: currencyCode))
-    return "\(formatted)/mo"
+/// Prefer the shopper's choice when StoreKit refreshes or returns a partial catalog.
+func resolvedPaywallPlan(_ current: PaywallPlanSelection, availableProductIDs: Set<String>) -> PaywallPlanSelection {
+    [current, .lifetime, .annual, .monthly].first {
+        hasPurchasablePaywallPlan($0, availableProductIDs: availableProductIDs)
+    } ?? current
+}
+
+/// Use the storefront's currency and locale for the secondary comparison.
+func paywallAnnualMonthlyEquivalent(annualPrice: Decimal, style: Decimal.FormatStyle.Currency) -> String? {
+    guard annualPrice > 0 else { return nil }
+    let amount = (annualPrice / 12).formatted(style)
+    guard amount != Decimal.zero.formatted(style) else { return nil }
+    return "About \(amount)/month"
 }
 
 struct PaywallSheet: View {
@@ -177,6 +185,7 @@ struct PaywallSheet: View {
     @State private var showEmptyRestore = false
     @State private var restoreTimedOut = false
     @State private var isRestoring = false
+    @State private var isLoadingPlans = true
     @State private var selectedPlan: PaywallPlanSelection
     @State private var introOfferEligibleProductIDs: Set<String> = []
     let entryPoint: PaywallEntryPoint
@@ -225,13 +234,11 @@ struct PaywallSheet: View {
         proManager.formattedPrice(for: ProManager.annualProductID)
     }
 
-    private var annualMonthlyEquivalentSubtitle: String {
-        guard let annualProduct = proManager.products.first(where: { $0.id == ProManager.annualProductID }) else {
-            return "\(annualPrice)/year"
+    private var annualMonthlyEquivalentSubtitle: String? {
+        guard let annual = proManager.products.first(where: { $0.id == ProManager.annualProductID }) else {
+            return nil
         }
-        let currency = annualProduct.priceFormatStyle.currencyCode
-        let eq = paywallAnnualMonthlyEquivalent(annualPrice: annualProduct.price, currencyCode: currency)
-        return eq.isEmpty ? "\(annualPrice)/year" : "\(annualPrice)/year · \(eq)"
+        return paywallAnnualMonthlyEquivalent(annualPrice: annual.price, style: annual.priceFormatStyle)
     }
 
     private var annualBadgeLabel: String? {
@@ -347,14 +354,11 @@ struct PaywallSheet: View {
 
                 VStack(spacing: 4) {
                     Text(displaySubheadline)
-                    if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
+                    if canPurchaseSelectedPlan && selectedPlan == .lifetime {
                         Text(Self.lifetimeHook)
                             .fontWeight(.semibold)
                             .foregroundColor(.accentText)
                     }
-                    Text("Zero ads · Instant unlock · Cancel anytime")
-                        .font(.caption2)
-                        .foregroundColor(.textMuted)
                 }
                 .font(.caption)
                 .foregroundColor(.textSecondary)
@@ -440,17 +444,18 @@ struct PaywallSheet: View {
             .padding(.horizontal)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("CHOOSE A PLAN")
+                Text(hasAnyPurchasablePaywallPlan(availableProductIDs: availableProductIDs) ? "CHOOSE A PLAN" : "PLANS")
                     .font(.caption.bold())
                     .foregroundColor(.accentText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
 
-                if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
+                if hasPurchasablePaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
                         title: "Lifetime",
-                        priceLabel: "\(lifetimePrice) once · Own forever",
-                        badge: "BEST VALUE",
+                        priceLabel: "\(lifetimePrice) once",
+                        detail: "No renewal",
+                        badge: nil,
                         isSelected: selectedPlan == .lifetime
                     ) {
                         selectedPlan = .lifetime
@@ -462,10 +467,11 @@ struct PaywallSheet: View {
                     }
                 }
 
-                if shouldShowPaywallPlan(.annual, availableProductIDs: availableProductIDs) {
+                if hasPurchasablePaywallPlan(.annual, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
                         title: "Annual",
-                        priceLabel: annualMonthlyEquivalentSubtitle,
+                        priceLabel: "\(annualPrice)/year",
+                        detail: annualMonthlyEquivalentSubtitle,
                         badge: annualBadgeLabel,
                         isSelected: selectedPlan == .annual
                     ) {
@@ -478,10 +484,11 @@ struct PaywallSheet: View {
                     }
                 }
 
-                if shouldShowPaywallPlan(.monthly, availableProductIDs: availableProductIDs) {
+                if hasPurchasablePaywallPlan(.monthly, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
                         title: "Monthly",
                         priceLabel: "\(monthlyPrice)/month",
+                        detail: nil,
                         badge: nil,
                         isSelected: selectedPlan == .monthly
                     ) {
@@ -494,30 +501,21 @@ struct PaywallSheet: View {
                     }
                 }
             }
-            .onChange(of: productsEligibilityKey) { _, _ in
-                if shouldShowPaywallPlan(selectedPlan, availableProductIDs: availableProductIDs) {
-                    return
-                }
-                if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
-                    selectedPlan = .lifetime
-                } else if shouldShowPaywallPlan(.annual, availableProductIDs: availableProductIDs) {
-                    selectedPlan = .annual
-                } else if shouldShowPaywallPlan(.monthly, availableProductIDs: availableProductIDs) {
-                    selectedPlan = .monthly
-                }
+            .onChange(of: productsEligibilityKey, initial: true) { _, _ in
+                selectedPlan = resolvedPaywallPlan(selectedPlan, availableProductIDs: availableProductIDs)
             }
         }
     }
 
     @ViewBuilder
     private var purchaseControls: some View {
-        if availableProductIDs.isEmpty {
-            Text("Loading subscription options from the App Store…")
+        if isLoadingPlans && !canPurchaseSelectedPlan {
+            Text("Loading plans from the App Store…")
                 .font(.footnote)
                 .foregroundColor(.textSecondary)
                 .multilineTextAlignment(.center)
         } else if !canPurchaseSelectedPlan {
-            Text("This plan is not available in the App Store right now. Choose another plan or try again later.")
+            Text("The App Store didn’t return a plan. You can retry or restore a purchase.")
                 .font(.footnote)
                 .foregroundColor(.textSecondary)
                 .multilineTextAlignment(.center)
@@ -532,6 +530,27 @@ struct PaywallSheet: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         }
+        if !isLoadingPlans && !canPurchaseSelectedPlan {
+            Button("Retry loading plans") {
+                isLoadingPlans = true
+                Task { await loadPlans() }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("paywall_retry_plans")
+        } else {
+            purchaseButton
+        }
+
+        Button("Restore purchase") {
+            Task {
+                await restorePurchaseFromPaywall()
+            }
+        }
+        .font(.footnote)
+        .foregroundColor(.textSecondary)
+    }
+
+    private var purchaseButton: some View {
         PrimaryButton(title: ctaButtonTitle) {
             guard canPurchaseSelectedPlan else { return }
             Task {
@@ -544,19 +563,11 @@ struct PaywallSheet: View {
             }
         }
         .opacity(canPurchaseSelectedPlan ? 1 : 0.55)
-        .allowsHitTesting(canPurchaseSelectedPlan)
+        .disabled(!canPurchaseSelectedPlan)
         .overlay(
             RoundedRectangle(cornerRadius: 16)
                 .stroke(Color.white.opacity(0.95), lineWidth: 2.5)
         )
-
-        Button("Restore purchase") {
-            Task {
-                await restorePurchaseFromPaywall()
-            }
-        }
-        .font(.footnote)
-        .foregroundColor(.textSecondary)
     }
 
     /// Always visible above the home indicator: primary CTA + legal / dismiss affordances.
@@ -638,8 +649,7 @@ struct PaywallSheet: View {
                 AnalyticsProperties.paywallValueFramingVariant: framing,
             ])
             AnalyticsService.shared.trackSubscriptionFunnelStep(SubscriptionFunnelSteps.paywallViewed)
-            await proManager.fetchProduct()
-            await refreshIntroOfferEligibility()
+            await loadPlans()
         }
         .task(id: productsEligibilityKey) {
             await refreshIntroOfferEligibility()
@@ -752,6 +762,13 @@ struct PaywallSheet: View {
     }
 
     @MainActor
+    private func loadPlans() async {
+        await proManager.fetchProduct()
+        selectedPlan = resolvedPaywallPlan(selectedPlan, availableProductIDs: availableProductIDs)
+        isLoadingPlans = false
+    }
+
+    @MainActor
     private func refreshIntroOfferEligibility() async {
         var eligibleProductIDs: Set<String> = []
         for productID in [ProManager.monthlyProductID, ProManager.annualProductID] {
@@ -762,6 +779,7 @@ struct PaywallSheet: View {
                 eligibleProductIDs.insert(productID)
             }
         }
+        guard !Task.isCancelled else { return }
         introOfferEligibleProductIDs = eligibleProductIDs
     }
 
@@ -843,30 +861,39 @@ struct PaywallSheet: View {
 private struct PlanOptionRow: View {
     let title: String
     let priceLabel: String
+    let detail: String?
     let badge: String?
     let isSelected: Bool
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.body.weight(.semibold))
-                        .foregroundColor(.textPrimary)
-                    Text(priceLabel)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundColor(.textSecondary)
+                    Text(priceLabel)
+                        .font(.headline.bold())
+                        .foregroundColor(.textPrimary)
+                    if let detail {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundColor(.textSecondary)
+                    }
+                    if let badge {
+                        Text(badge)
+                            .font(.caption2.bold())
+                            .foregroundColor(.accentText)
+                    }
                 }
-                Spacer()
-                if let badge {
-                    Text(badge)
-                        .font(.caption2.weight(.heavy))
-                        .foregroundColor(.accentText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.accentPrimary.opacity(0.16)))
-                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                    .font(.title3)
+                    .foregroundColor(isSelected ? .accentText : .textSecondary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -24,6 +25,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -41,6 +44,7 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -355,7 +359,7 @@ fun PaywallSheet(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                if (shouldShowPaywallPlan(SubscriptionPlanSelection.LIFETIME, availableProductIds, billingCatalogProbed)) {
+                if (hasPurchasablePlan && selectedPlan == SubscriptionPlanSelection.LIFETIME) {
                     Text(
                         text = PAYWALL_LIFETIME_HOOK,
                         style = MaterialTheme.typography.bodyMedium,
@@ -422,7 +426,7 @@ fun PaywallSheet(
                     PlanOptionCard(
                         title = "Lifetime",
                         priceLabel = "${stripPriceSuffix(lifetimePrice)} once",
-                        badge = "Best Value",
+                        badge = "No renewal",
                         isSelected = selectedPlan == SubscriptionPlanSelection.LIFETIME,
                         onClick = {
                             selectedPlan = SubscriptionPlanSelection.LIFETIME
@@ -656,7 +660,7 @@ private fun PlanOptionCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick),
+                .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(width = if (isSelected) 2.dp else 1.dp, color = borderColor),
         colors = CardDefaults.cardColors(containerColor = bgColor),
@@ -669,28 +673,36 @@ private fun PlanOptionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TimerColors.TextPrimary,
+                    color = TimerColors.TextSecondary,
                 )
                 Text(
                     text = priceLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TimerColors.TextSecondary,
-                )
-            }
-            if (badge != null) {
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TimerColors.AccentText,
-                    modifier = Modifier.padding(start = 8.dp),
+                    color = TimerColors.TextPrimary,
                 )
+                if (badge != null) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TimerColors.AccentText,
+                    )
+                }
             }
+            RadioButton(
+                selected = isSelected,
+                onClick = null,
+                colors =
+                    RadioButtonDefaults.colors(
+                        selectedColor = TimerColors.AccentText,
+                        unselectedColor = TimerColors.TextSecondary,
+                    ),
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
     }
 }
