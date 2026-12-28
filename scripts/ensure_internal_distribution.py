@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import os
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ load_repo_dotenv(Path(__file__).resolve().parent.parent)
 
 IOS_BUNDLE_ID = "com.igorganapolsky.randomtimer"
 FIREBASE_SCOPE = ("https://www.googleapis.com/auth/cloud-platform",)
+ELIGIBLE_INTERNAL_BETA_STATES = frozenset({"IN_BETA_TESTING"})
 
 
 def _csv(raw: str) -> list[str]:
@@ -34,10 +36,43 @@ def _error(details: str) -> dict[str, Any]:
     return {"passed": False, "status": "ERROR", "details": details}
 
 
+def _parse_iso8601_utc(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    normalized = raw.strip()
+    if normalized.endswith("Z"):
+        normalized = normalized[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def _expiration_date_error(raw: Any, *, now_utc: datetime) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return f"missing expirationDate ({raw!r})"
+    parsed = _parse_iso8601_utc(raw)
+    if parsed is None:
+        return f"unparseable expirationDate ({raw!r})"
+    if parsed <= now_utc:
+        return f"expirationDate {raw} is in the past (now={now_utc.isoformat()})"
+    return None
+
+
 class TestFlightInternalDistributor:
-    def __init__(self, bundle_id: str = IOS_BUNDLE_ID, client: ASCClient | None = None):
+    def __init__(
+        self,
+        bundle_id: str = IOS_BUNDLE_ID,
+        client: ASCClient | None = None,
+        *,
+        now_provider: Any | None = None,
+    ):
         self.bundle_id = bundle_id
         self.client = client or ASCClient.from_env()
+        self._now_provider = now_provider or (lambda: datetime.now(timezone.utc))
 
     def _get_app_id(self) -> str:
         apps = self.client.get("/apps", params={"filter[bundleId]": self.bundle_id}).get("data", [])
@@ -49,23 +84,32 @@ class TestFlightInternalDistributor:
         groups = self.client.get_all(f"/apps/{app_id}/betaGroups", params={"limit": "200"})
         return {group["attributes"]["name"]: group for group in groups}
 
-    def _builds_for_version(self, app_id: str, marketing_version: str) -> list[dict[str, Any]]:
-        """Builds for the marketing version, newest upload first."""
+    def _builds_for_version(
+        self, app_id: str, marketing_version: str
+    ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """Builds for the marketing version, newest upload first, plus included buildBetaDetails."""
         payload = self.client.get(
             "/builds",
             params={
                 "filter[app]": app_id,
-                "include": "preReleaseVersion",
+                "include": "preReleaseVersion,buildBetaDetail",
                 "sort": "-uploadedDate",
                 "limit": 50,
-                "fields[builds]": "version,processingState,uploadedDate,expired,preReleaseVersion",
+                "fields[builds]": "version,processingState,uploadedDate,expired,expirationDate,preReleaseVersion,buildBetaDetail",
                 "fields[preReleaseVersions]": "version",
+                "fields[buildBetaDetails]": "internalBuildState",
             },
         )
+        included = payload.get("included", [])
         pre_release_versions = {
             item["id"]: item.get("attributes", {}).get("version")
-            for item in payload.get("included", [])
+            for item in included
             if item.get("type") == "preReleaseVersions"
+        }
+        beta_details = {
+            item["id"]: item.get("attributes", {})
+            for item in included
+            if item.get("type") == "buildBetaDetails"
         }
         matches: list[dict[str, Any]] = []
         for build in payload.get("data", []):
@@ -79,44 +123,64 @@ class TestFlightInternalDistributor:
                 matches.append(build)
         if not matches:
             raise RuntimeError(f"No TestFlight build found for marketing version {marketing_version}")
-        return matches
+        return matches, beta_details
 
     def _latest_build_for_version(self, app_id: str, marketing_version: str) -> dict[str, Any]:
-        return self._builds_for_version(app_id, marketing_version)[0]
+        builds, _ = self._builds_for_version(app_id, marketing_version)
+        return builds[0]
 
-    def _ensure_build_in_group(self, group_id: str, build_id: str) -> None:
-        try:
-            self.client.request(
-                "POST",
-                f"/betaGroups/{group_id}/relationships/builds",
-                payload={"data": [{"type": "builds", "id": build_id}]},
-            )
-        except AscClientError as exc:
-            if "HTTP 409" not in str(exc):
-                raise
+    @staticmethod
+    def _internal_beta_state_for_build(
+        build: dict[str, Any], beta_details: dict[str, dict[str, Any]]
+    ) -> str | None:
+        detail_rel = (
+            build.get("relationships", {})
+            .get("buildBetaDetail", {})
+            .get("data")
+        )
+        detail_id = detail_rel.get("id") if isinstance(detail_rel, dict) else None
+        attrs = beta_details.get(detail_id) if detail_id else None
+        if attrs is None:
+            attrs = beta_details.get(build.get("id"))
+        if not isinstance(attrs, dict):
+            return None
+        state = attrs.get("internalBuildState")
+        return str(state) if isinstance(state, str) and state.strip() else None
 
     def _group_builds(self, group_id: str) -> list[dict[str, Any]]:
         return self.client.get_all(
             f"/betaGroups/{group_id}/builds",
-            params={"limit": "200", "fields[builds]": "version,processingState,expired"},
+            params={"limit": "200", "fields[builds]": "version,processingState,expired,expirationDate"},
         )
 
     def _group_build_ids(self, group_id: str) -> set[str]:
         return {build["id"] for build in self._group_builds(group_id)}
 
+    @staticmethod
+    def _group_row_is_eligible(row: dict[str, Any], *, now_utc: datetime) -> bool:
+        attrs = row.get("attributes") or {}
+        return (
+            attrs.get("processingState") == "VALID"
+            and attrs.get("expired") is False
+            and _expiration_date_error(attrs.get("expirationDate"), now_utc=now_utc) is None
+        )
+
     def _older_available_build(
         self,
         older_builds: list[dict[str, Any]],
         *,
+        beta_details: dict[str, dict[str, Any]],
+        now_utc: datetime,
         groups: list[str],
         app_groups: dict[str, dict[str, Any]],
         required_testers: list[str],
     ) -> dict[str, Any] | None:
         """Newest older build that testers can install right now, or None.
 
-        Available means VALID, expired is False, attached to every required internal group with that
-        build ID's own group row VALID and expired is False, and every required tester is a member.
-        Read-only.
+        Available means VALID, expired is False, expirationDate is in the future,
+        buildBetaDetail.internalBuildState is IN_BETA_TESTING, attached to every required
+        internal group with that build ID's own group row VALID/unexpired/future-dated, and
+        every required tester is a member. Read-only.
         """
         if not groups:
             return None
@@ -124,8 +188,9 @@ class TestFlightInternalDistributor:
         build_snapshots: dict[str, list[dict[str, Any]]] = {}
         tester_snapshots: dict[str, set[str]] = {}
         for candidate in older_builds:
-            attrs = candidate.get("attributes") or {}
-            if attrs.get("processingState") != "VALID" or attrs.get("expired") is not False:
+            if not self._group_row_is_eligible(candidate, now_utc=now_utc):
+                continue
+            if self._internal_beta_state_for_build(candidate, beta_details) not in ELIGIBLE_INTERNAL_BETA_STATES:
                 continue
             candidate_id = candidate["id"]
             available = True
@@ -138,11 +203,7 @@ class TestFlightInternalDistributor:
                 if group_id not in build_snapshots:
                     build_snapshots[group_id] = self._group_builds(group_id)
                 rows = [row for row in build_snapshots[group_id] if row.get("id") == candidate_id]
-                if not rows or not all(
-                    (row.get("attributes") or {}).get("processingState") == "VALID"
-                    and (row.get("attributes") or {}).get("expired") is False
-                    for row in rows
-                ):
+                if not rows or not all(self._group_row_is_eligible(row, now_utc=now_utc) for row in rows):
                     available = False
                     break
                 if group_id not in tester_snapshots:
@@ -179,8 +240,9 @@ class TestFlightInternalDistributor:
         same version that testers can install right now may satisfy the check.
         """
         try:
+            now_utc = self._now_provider()
             app_id = self._get_app_id()
-            version_builds = self._builds_for_version(app_id, marketing_version)
+            version_builds, beta_details = self._builds_for_version(app_id, marketing_version)
             build = version_builds[0]
             app_groups = self._groups_for_app(app_id)
 
@@ -192,6 +254,8 @@ class TestFlightInternalDistributor:
             ):
                 older = self._older_available_build(
                     version_builds[1:],
+                    beta_details=beta_details,
+                    now_utc=now_utc,
                     groups=groups,
                     app_groups=app_groups,
                     required_testers=required_testers,
@@ -222,6 +286,20 @@ class TestFlightInternalDistributor:
                     f"(expired={expired!r}); refusing to treat it as installable."
                 )
 
+            exp_err = _expiration_date_error(attrs.get("expirationDate"), now_utc=now_utc)
+            if exp_err is not None:
+                return _error(
+                    f"Latest TestFlight build {build_number} for {marketing_version} has invalid expirationDate: "
+                    f"{exp_err}; refusing to treat it as installable."
+                )
+
+            internal_beta_state = self._internal_beta_state_for_build(build, beta_details)
+            if internal_beta_state not in ELIGIBLE_INTERNAL_BETA_STATES:
+                return _error(
+                    f"Latest TestFlight build {build_number} for {marketing_version} is not in internal beta testing "
+                    f"(internalBuildState={internal_beta_state!r}, processingState={processing_state})."
+                )
+
             groups_without_unexpired_builds: list[str] = []
             for group_name in groups:
                 group = app_groups.get(group_name)
@@ -246,15 +324,14 @@ class TestFlightInternalDistributor:
                 # the group snapshot.
                 selected_rows = [build for build in group_builds if build.get("id") == build_id]
                 selected_ok = bool(selected_rows) and all(
-                    (row.get("attributes") or {}).get("processingState") == "VALID"
-                    and (row.get("attributes") or {}).get("expired") is False
-                    for row in selected_rows
+                    self._group_row_is_eligible(row, now_utc=now_utc) for row in selected_rows
                 )
                 if not selected_ok:
                     row_states = ", ".join(
-                        "processingState={ps}, expired={ex!r}".format(
+                        "processingState={ps}, expired={ex!r}, expirationDate={ed!r}".format(
                             ps=(row.get("attributes") or {}).get("processingState", "UNKNOWN"),
                             ex=(row.get("attributes") or {}).get("expired"),
+                            ed=(row.get("attributes") or {}).get("expirationDate"),
                         )
                         for row in selected_rows
                     )
