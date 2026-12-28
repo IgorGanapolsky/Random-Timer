@@ -156,6 +156,15 @@ class TestFlightInternalDistributor:
     def _group_build_ids(self, group_id: str) -> set[str]:
         return {build["id"] for build in self._group_builds(group_id)}
 
+    @staticmethod
+    def _group_row_is_eligible(row: dict[str, Any], *, now_utc: datetime) -> bool:
+        attrs = row.get("attributes") or {}
+        return (
+            attrs.get("processingState") == "VALID"
+            and attrs.get("expired") is False
+            and _expiration_date_error(attrs.get("expirationDate"), now_utc=now_utc) is None
+        )
+
     def _older_available_build(
         self,
         older_builds: list[dict[str, Any]],
@@ -179,10 +188,7 @@ class TestFlightInternalDistributor:
         build_snapshots: dict[str, list[dict[str, Any]]] = {}
         tester_snapshots: dict[str, set[str]] = {}
         for candidate in older_builds:
-            attrs = candidate.get("attributes") or {}
-            if attrs.get("processingState") != "VALID" or attrs.get("expired") is not False:
-                continue
-            if _expiration_date_error(attrs.get("expirationDate"), now_utc=now_utc) is not None:
+            if not self._group_row_is_eligible(candidate, now_utc=now_utc):
                 continue
             if self._internal_beta_state_for_build(candidate, beta_details) not in ELIGIBLE_INTERNAL_BETA_STATES:
                 continue
@@ -197,13 +203,7 @@ class TestFlightInternalDistributor:
                 if group_id not in build_snapshots:
                     build_snapshots[group_id] = self._group_builds(group_id)
                 rows = [row for row in build_snapshots[group_id] if row.get("id") == candidate_id]
-                if not rows or not all(
-                    (row.get("attributes") or {}).get("processingState") == "VALID"
-                    and (row.get("attributes") or {}).get("expired") is False
-                    and _expiration_date_error((row.get("attributes") or {}).get("expirationDate"), now_utc=now_utc)
-                    is None
-                    for row in rows
-                ):
+                if not rows or not all(self._group_row_is_eligible(row, now_utc=now_utc) for row in rows):
                     available = False
                     break
                 if group_id not in tester_snapshots:
@@ -324,11 +324,7 @@ class TestFlightInternalDistributor:
                 # the group snapshot.
                 selected_rows = [build for build in group_builds if build.get("id") == build_id]
                 selected_ok = bool(selected_rows) and all(
-                    (row.get("attributes") or {}).get("processingState") == "VALID"
-                    and (row.get("attributes") or {}).get("expired") is False
-                    and _expiration_date_error((row.get("attributes") or {}).get("expirationDate"), now_utc=now_utc)
-                    is None
-                    for row in selected_rows
+                    self._group_row_is_eligible(row, now_utc=now_utc) for row in selected_rows
                 )
                 if not selected_ok:
                     row_states = ", ".join(
