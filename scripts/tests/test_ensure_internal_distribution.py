@@ -74,7 +74,7 @@ class _FakeASCClient:
 
 def test_ios_internal_distribution_ensures_build_visibility():
     client = _FakeASCClient()
-    verifier = eid.TestFlightInternalDistributor(client=client)
+    verifier = _verifier(client)
     result = verifier.ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
@@ -94,7 +94,7 @@ def test_ios_internal_distribution_fails_when_required_tester_missing():
                 return [{"attributes": {"email": "other@example.com"}}]
             return super().get_all(path, params)
 
-    verifier = eid.TestFlightInternalDistributor(client=_MissingTesterClient())
+    verifier = _verifier(_MissingTesterClient())
     result = verifier.ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
@@ -152,7 +152,7 @@ def test_ios_internal_distribution_fails_when_valid_build_is_expired():
             return payload
 
     client = _ExpiredBuildClient()
-    result = eid.TestFlightInternalDistributor(client=client).ensure(
+    result = _verifier(client).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -173,7 +173,7 @@ def test_ios_internal_distribution_fails_when_expiry_state_missing():
                 payload["data"][0]["attributes"].pop("expired", None)
             return payload
 
-    result = eid.TestFlightInternalDistributor(client=_NoExpiryClient()).ensure(
+    result = _verifier(_NoExpiryClient()).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -195,7 +195,7 @@ def test_ios_internal_distribution_fails_when_group_has_no_unexpired_builds():
                 ]
             return super().get_all(path, params)
 
-    result = eid.TestFlightInternalDistributor(client=_ExpiredGroupBuildClient()).ensure(
+    result = _verifier(_ExpiredGroupBuildClient()).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -227,7 +227,7 @@ def test_ios_internal_distribution_fails_when_selected_build_expired_in_group_bu
             return super().get_all(path, params)
 
     client = _MixedSnapshotClient()
-    result = eid.TestFlightInternalDistributor(client=client).ensure(
+    result = _verifier(client).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -257,7 +257,7 @@ def test_ios_internal_distribution_fails_when_selected_build_not_valid_in_group_
                 ]
             return super().get_all(path, params)
 
-    result = eid.TestFlightInternalDistributor(client=_InvalidSelectedInGroupClient()).ensure(
+    result = _verifier(_InvalidSelectedInGroupClient()).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -274,7 +274,7 @@ def test_ios_internal_distribution_fails_when_group_has_no_builds_attached():
                 return []
             return super().get_all(path, params)
 
-    result = eid.TestFlightInternalDistributor(client=_EmptyGroupClient()).ensure(
+    result = _verifier(_EmptyGroupClient()).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -598,6 +598,7 @@ def test_fallback_reads_each_group_snapshot_once():
             payload = super().get(path, params)
             if path == "/builds":
                 payload["data"][1:1] = [_build(f"build-mid-{i}", str(440 + i)) for i in range(5)]
+                payload["included"].extend(_beta_detail(f"build-mid-{i}") for i in range(5))
             return payload
 
         def get_all(self, path, params=None):
