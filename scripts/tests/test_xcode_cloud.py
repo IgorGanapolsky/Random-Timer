@@ -135,6 +135,7 @@ class FakeASCClient:
                             "version": "501",
                             "processingState": "VALID",
                             "uploadedDate": "2026-12-22T02:00:00Z",
+                            "expired": False,
                         },
                     }
                 ]
@@ -152,9 +153,13 @@ class FakeASCClient:
                 }
             ]
         if path == "/betaGroups/grp-1/builds":
+            healthy = {"version": "501", "processingState": "VALID", "expired": False}
             if self.run_build_in_group:
-                return [{"id": "build-459"}, {"id": "build-501"}]
-            return [{"id": "build-459"}]
+                return [
+                    {"id": "build-459", "attributes": {**healthy, "version": "459"}},
+                    {"id": "build-501", "attributes": dict(healthy)},
+                ]
+            return [{"id": "build-459", "attributes": {**healthy, "version": "459"}}]
         if path == "/betaGroups/grp-1/betaTesters":
             return [{"attributes": {"email": "iganapolsky@gmail.com"}}]
         if path == "/ciProducts":
@@ -656,6 +661,103 @@ class CiScriptsTests(unittest.TestCase):
                     )
             self.assertIn("HTTP 403", str(ctx.exception))
             self.assertNotIn(fake_token, str(ctx.exception))
+
+
+
+class _RunBuildExpiryClient(FakeASCClient):
+    """Exact run build build-501 with configurable expiry on the run read and its group row."""
+
+    run_expired: Any = False
+    drop_run_expiry = False
+    row_attrs: dict[str, Any] | None = None
+    external_group = False
+
+    def get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload = super().get(path, params)
+        if path == "/ciBuildRuns/run-99/builds":
+            self.run_fields = (params or {}).get("fields[builds]", "")
+            attrs = payload["data"][0]["attributes"]
+            if self.drop_run_expiry:
+                attrs.pop("expired", None)
+            else:
+                attrs["expired"] = self.run_expired
+        return payload
+
+    def get_all(self, path: str, *, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        rows = super().get_all(path, params=params)
+        if path == "/apps/6740000001/betaGroups" and self.external_group:
+            rows[0]["attributes"]["isInternalGroup"] = False
+        if path == "/betaGroups/grp-1/builds" and self.row_attrs is not None:
+            for row in rows:
+                if row["id"] == "build-501":
+                    row["attributes"] = dict(self.row_attrs)
+        return rows
+
+
+def _verify_run(client: FakeASCClient) -> tuple[int, dict[str, Any]]:
+    with patch.object(xcode_cloud.time, "sleep"):
+        return wait_for_build_run(
+            client,  # type: ignore[arg-type]
+            build_run_id="run-99",
+            timeout_seconds=60,
+            poll_interval_seconds=0,
+            verify_marketing_version="1.3.62",
+            verify_groups=["Internal Testers"],
+            verify_testers=["iganapolsky@gmail.com"],
+        )
+
+
+class XcodeCloudExpiryTests(unittest.TestCase):
+    def _client(self, **overrides: Any) -> _RunBuildExpiryClient:
+        client = _RunBuildExpiryClient(linked=True, existing_workflow=True, has_post_action=True)
+        for key, value in overrides.items():
+            setattr(client, key, value)
+        return client
+
+    def test_exact_run_build_valid_unexpired_attached_passes_and_requests_expiry(self) -> None:
+        client = self._client()
+        code, result = _verify_run(client)
+        self.assertEqual(code, EXIT_OK, result)
+        self.assertEqual(result["testflight_verification"]["build_id"], "build-501")
+        self.assertIn("expired", client.run_fields.split(","))
+        self.assertEqual(client.requests, [])
+
+    def test_exact_run_build_expired_is_not_certified(self) -> None:
+        client = self._client(run_expired=True)
+        code, result = _verify_run(client)
+        self.assertEqual(code, EXIT_ERROR)
+        verification = result["testflight_verification"]
+        self.assertFalse(verification["passed"])
+        self.assertEqual(verification["status"], "EXPIRED")
+        self.assertEqual(verification["build_id"], "build-501")
+        self.assertEqual(client.requests, [])
+
+    def test_exact_run_build_missing_expiry_is_not_certified(self) -> None:
+        client = self._client(drop_run_expiry=True)
+        code, result = _verify_run(client)
+        self.assertEqual(code, EXIT_ERROR)
+        self.assertEqual(result["testflight_verification"]["status"], "EXPIRY_UNKNOWN")
+
+    def test_exact_run_build_expired_in_group_row_is_not_masked_by_other_build(self) -> None:
+        client = self._client(row_attrs={"version": "501", "processingState": "VALID", "expired": True})
+        code, result = _verify_run(client)
+        self.assertEqual(code, EXIT_ERROR)
+        verification = result["testflight_verification"]
+        self.assertEqual(verification["status"], "NOT_INSTALLABLE_IN_GROUP")
+        self.assertIn("expired=True", verification["details"])
+
+    def test_exact_run_build_missing_group_row_expiry_is_not_certified(self) -> None:
+        client = self._client(row_attrs={"version": "501", "processingState": "VALID"})
+        code, result = _verify_run(client)
+        self.assertEqual(code, EXIT_ERROR)
+        self.assertEqual(result["testflight_verification"]["status"], "NOT_INSTALLABLE_IN_GROUP")
+
+    def test_non_internal_group_is_rejected_without_writes(self) -> None:
+        client = self._client(external_group=True)
+        code, result = _verify_run(client)
+        self.assertEqual(code, EXIT_ERROR)
+        self.assertEqual(result["testflight_verification"]["status"], "NOT_INTERNAL_GROUP")
+        self.assertEqual(client.requests, [])
 
 
 if __name__ == "__main__":

@@ -723,7 +723,7 @@ def _verify_specific_run_build(
     while True:
         builds = client.get(
             f"/ciBuildRuns/{build_run_id}/builds",
-            params={"limit": 10, "fields[builds]": "version,processingState,uploadedDate"},
+            params={"limit": 10, "fields[builds]": "version,processingState,uploadedDate,expired"},
         ).get("data", [])
 
         if builds:
@@ -743,6 +743,25 @@ def _verify_specific_run_build(
                 }
 
             if processing_state == "VALID":
+                # processingState stays VALID after Apple expires a build, so require expired is False
+                # on this exact run build. Expiry never clears, so do not poll.
+                expired = attrs.get("expired")
+                if expired is not False:
+                    reason = (
+                        "is EXPIRED (expired=true)"
+                        if expired is True
+                        else f"did not report its expiry state (expired={expired!r})"
+                    )
+                    return {
+                        "passed": False,
+                        "status": "EXPIRED" if expired is True else "EXPIRY_UNKNOWN",
+                        "build_id": build_id,
+                        "build_number": build_number,
+                        "details": (
+                            f"Xcode Cloud build {build_number} ({build_id}) from run {build_run_id} is VALID but "
+                            f"{reason}; refusing to certify it as installable."
+                        ),
+                    }
                 if valid_since is None:
                     valid_since = time.monotonic()
                 missing_groups: list[str] = []
@@ -755,9 +774,46 @@ def _verify_specific_run_build(
                         missing_groups.append(group_name)
                         continue
                     group_id = str(group["id"])
-                    if build_id not in distributor._group_build_ids(group_id):
+                    if not bool((group.get("attributes") or {}).get("isInternalGroup")):
+                        return {
+                            "passed": False,
+                            "status": "NOT_INTERNAL_GROUP",
+                            "build_id": build_id,
+                            "build_number": build_number,
+                            "details": (
+                                f"TestFlight group '{group_name}' is not an internal group; refusing to certify "
+                                f"Xcode Cloud build {build_number} ({build_id}) for internal testers."
+                            ),
+                        }
+                    group_builds = distributor._group_builds(group_id)
+                    if build_id not in {str(row.get("id")) for row in group_builds}:
                         pending_group_name = group_name
                         break
+                    # The exact run build ID's own group row must be VALID and expired is False.
+                    selected_rows = [row for row in group_builds if str(row.get("id")) == build_id]
+                    if not all(
+                        (row.get("attributes") or {}).get("processingState") == "VALID"
+                        and (row.get("attributes") or {}).get("expired") is False
+                        for row in selected_rows
+                    ):
+                        row_states = ", ".join(
+                            "processingState={ps}, expired={ex!r}".format(
+                                ps=(row.get("attributes") or {}).get("processingState", "UNKNOWN"),
+                                ex=(row.get("attributes") or {}).get("expired"),
+                            )
+                            for row in selected_rows
+                        )
+                        return {
+                            "passed": False,
+                            "status": "NOT_INSTALLABLE_IN_GROUP",
+                            "build_id": build_id,
+                            "build_number": build_number,
+                            "details": (
+                                f"Xcode Cloud build {build_number} ({build_id}) is attached to TestFlight group "
+                                f"'{group_name}' but its own group row is not an unexpired VALID build "
+                                f"({row_states})."
+                            ),
+                        }
                     testers = distributor._group_tester_emails(group_id)
                     missing = [e for e in required_testers if e.lower() not in testers]
                     if missing:
@@ -803,7 +859,7 @@ def _verify_specific_run_build(
                     "build_number": build_number,
                     "details": (
                         f"Exact Xcode Cloud build {build_number} ({build_id}) from run {build_run_id} "
-                        f"is VALID and visible in {', '.join(verified_groups)}."
+                        f"is VALID, not expired, and visible in {', '.join(verified_groups)}."
                     ),
                 }
 

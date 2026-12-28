@@ -97,3 +97,17 @@ class TestFlightWorkflows(unittest.TestCase):
                       distribution["ios-testflight-signoff"]["if"])
         self.assertIn("needs.ios-testflight-signoff.result == 'success'",
                       distribution["ios-testflight-internal"]["if"])
+
+    def test_queued_delivery_does_not_clear_unhealthy_visibility(self):
+        for event in ("schedule", "workflow_dispatch"):
+            for status in ("queued", "in_progress"):
+                with self.subTest(event=event, status=status):
+                    run, calls, _ = execute(self.watchdog, event, VIS_RC="1",
+                                            RUNS='[{"status":"%s"}]' % status)
+                    self.assertNotIn("gh workflow run", calls)
+                    self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+
+    def test_queued_delivery_with_healthy_visibility_skips_duplicate_dispatch(self):
+        run, calls, _ = execute(self.watchdog, "schedule", VIS_RC="0", RUNS='[{"status":"queued"}]')
+        self.assertNotIn("gh workflow run", calls)
+        self.assertEqual(run.returncode, 0, run.stderr)

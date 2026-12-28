@@ -101,7 +101,8 @@ jobs:
             --platform ios \
             --ios-version "$VERSION" \
             --ios-groups "$TESTFLIGHT_INTERNAL_GROUPS" \
-            --ios-required-testers "$TESTFLIGHT_REQUIRED_TESTERS" 2>&1)"
+            --ios-required-testers "$TESTFLIGHT_REQUIRED_TESTERS" \
+            --ios-allow-older-available-fallback 2>&1)"
           VIS_RC=$?
           set -e
           printf '%s\n' "$VIS_OUT"
@@ -146,6 +147,13 @@ jobs:
 
           if [ "$ACTIVE_COUNT" -gt 0 ]; then
             echo "A TestFlight push is already active/queued; skipping duplicate dispatch."
+            # A queued or active run only proves delivery work is pending. It does not make an
+            # expired, missing, or otherwise unavailable build installable, so keep the unhealthy result.
+            if [ "${VIS_RC:-1}" -ne 0 ]; then
+              echo "::error::TestFlight visibility is NEEDS_ATTENTION (vis_rc=${VIS_RC:-unset}); a queued or active delivery run does not restore tester access."
+              echo "- Delivery run queued/active, but TestFlight visibility is NEEDS_ATTENTION. Watchdog stays unhealthy." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
             exit 0
           fi
 
