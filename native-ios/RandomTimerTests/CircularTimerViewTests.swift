@@ -120,7 +120,7 @@ final class CircularTimerViewTests: XCTestCase {
     }
 
     func testRingNeverHintsThatTheAlarmIsClose() {
-        for closeToAlarm in [TimerStatus.warning, .danger] {
+        for closeToAlarm: RandomTimer.TimerStatus in [.warning, .danger] {
             XCTAssertEqual(
                 CircularTimerView.ringColor(for: closeToAlarm, isResting: false),
                 CircularTimerView.ringColor(for: .running, isResting: false)
