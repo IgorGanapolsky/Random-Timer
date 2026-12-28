@@ -1,6 +1,7 @@
 """Offline fixtures for the initial US iPhone web results."""
 
 from io import BytesIO
+from urllib.error import HTTPError
 
 import pytest
 
@@ -50,9 +51,52 @@ def test_command_reports_network_error_and_keeps_other_terms(monkeypatch, capsys
         return BytesIO(f"{START}{TIMER}</section>".encode())
 
     monkeypatch.setattr(benchmark, "urlopen", fake_open)
-    assert benchmark.main() == 1
+    monkeypatch.setattr(benchmark.time, "sleep", lambda _: None)
+    assert benchmark.main([]) == 1
     report = capsys.readouterr().out
     assert "random timer | unavailable (timed out)" in report
     assert "random interval timer | unavailable" in report
     assert "tactical timer | #1 of 1" in report
+    assert "absent" not in report
+
+
+def test_help_never_queries_the_store(monkeypatch, capsys):
+    monkeypatch.setattr(benchmark, "urlopen", lambda *a, **kw: pytest.fail("unexpected request"))
+    with pytest.raises(SystemExit) as stop:
+        benchmark.main(["--help"])
+    assert stop.value.code == 0
+    assert "--term" in capsys.readouterr().out
+
+
+def test_one_term_does_not_request_the_others(monkeypatch, capsys):
+    urls = []
+
+    def fake_open(url, timeout):
+        urls.append(url)
+        return BytesIO(f"{START}{TIMER}</section>".encode())
+
+    monkeypatch.setattr(benchmark, "urlopen", fake_open)
+    assert benchmark.main(["--term", "tactical timer"]) == 0
+    assert urls == ["https://apps.apple.com/us/iphone/search?term=tactical%20timer"]
+    assert "tactical timer | #1 of 1" in capsys.readouterr().out
+
+
+def test_rate_limit_stops_requests_and_preserves_earlier_result(monkeypatch, capsys):
+    urls, delays = [], []
+
+    def fake_open(url, timeout):
+        urls.append(url)
+        if len(urls) > 1:
+            raise HTTPError(url, 429, "Too Many Requests", {}, None)
+        return BytesIO(f"{START}{OTHER}{TIMER}</section>".encode())
+
+    monkeypatch.setattr(benchmark, "urlopen", fake_open)
+    monkeypatch.setattr(benchmark.time, "sleep", delays.append)
+    assert benchmark.main([]) == 1
+    assert len(urls) == 2
+    assert delays == [2]
+    report = capsys.readouterr().out
+    assert "random timer | #2 of 2" in report
+    assert "random interval timer | unavailable (HTTP 429" in report
+    assert "tactical timer | skipped (rate limit)" in report
     assert "absent" not in report
