@@ -57,6 +57,8 @@ struct TimerSetupScreen: View {
     @EnvironmentObject var timerManager: TimerManager
     @EnvironmentObject var proManager: ProManager
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
+    @ObservedObject private var trainingStats = TrainingStatsService.shared
+    @ObservedObject private var coachService = AppleIntelligenceCoachService.shared
     @State private var showPaywall = false
     @State private var showSettings = false
     @State private var showCustomRange = false
@@ -194,7 +196,7 @@ struct TimerSetupScreen: View {
     // MARK: - Home sections
 
     private var activeCoachTip: AppleIntelligenceCoach.Tip? {
-        guard let tip = AppleIntelligenceCoachService.shared.lastTip,
+        guard let tip = coachService.lastTip,
               tip.text != dismissedCoachTipText else {
             return nil
         }
@@ -202,8 +204,8 @@ struct TimerSetupScreen: View {
     }
 
     private var momentumHeaderBar: some View {
-        let totalSessions = TrainingStatsService.shared.totalSessions
-        let currentStreak = TrainingStatsService.shared.currentStreak
+        let totalSessions = trainingStats.totalSessions
+        let currentStreak = trainingStats.currentStreak
         return HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: totalSessions > 0 ? "flame.fill" : "bolt.fill")

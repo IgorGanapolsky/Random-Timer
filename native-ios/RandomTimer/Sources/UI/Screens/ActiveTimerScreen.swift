@@ -4,6 +4,8 @@ import SwiftUI
 struct ActiveTimerScreen: View {
     @EnvironmentObject var timerManager: TimerManager
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ObservedObject private var trainingStats = TrainingStatsService.shared
+    @ObservedObject private var coachService = AppleIntelligenceCoachService.shared
     @State private var showResetFeedback: Bool = false
     @State private var resetFeedbackTask: Task<Void, Never>?
     @State private var screenAppearedAt: Date?
@@ -186,8 +188,8 @@ struct ActiveTimerScreen: View {
             ShareSheet(items: [
                 Self.drillShareMessage(
                     rangeText: rangeText,
-                    totalSessions: TrainingStatsService.shared.totalSessions,
-                    currentStreak: TrainingStatsService.shared.currentStreak
+                    totalSessions: trainingStats.totalSessions,
+                    currentStreak: trainingStats.currentStreak
                 ),
             ])
         }
@@ -262,8 +264,8 @@ struct ActiveTimerScreen: View {
     }
 
     private var postDrillDebriefStrip: some View {
-        let sessions = TrainingStatsService.shared.totalSessions
-        let streak = TrainingStatsService.shared.currentStreak
+        let sessions = trainingStats.totalSessions
+        let streak = trainingStats.currentStreak
         return VStack(spacing: 8) {
             HStack(spacing: 10) {
                 if sessions > 0 {
@@ -286,7 +288,7 @@ struct ActiveTimerScreen: View {
                 .accessibilityIdentifier("share_drill_button")
             }
 
-            if let tip = AppleIntelligenceCoachService.shared.lastTip {
+            if let tip = coachService.lastTip {
                 Text(tip.text)
                     .font(.caption)
                     .foregroundColor(.textSecondary)

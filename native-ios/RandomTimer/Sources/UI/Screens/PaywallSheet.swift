@@ -226,10 +226,11 @@ struct PaywallSheet: View {
     }
 
     private var annualMonthlyEquivalentSubtitle: String {
-        let annualProduct = proManager.products.first(where: { $0.id == ProManager.annualProductID })
-        let price = annualProduct?.price ?? Decimal(string: "29.99") ?? 29.99
-        let currency = annualProduct?.priceFormatStyle.currencyCode ?? "USD"
-        let eq = paywallAnnualMonthlyEquivalent(annualPrice: price, currencyCode: currency)
+        guard let annualProduct = proManager.products.first(where: { $0.id == ProManager.annualProductID }) else {
+            return "\(annualPrice)/year"
+        }
+        let currency = annualProduct.priceFormatStyle.currencyCode
+        let eq = paywallAnnualMonthlyEquivalent(annualPrice: annualProduct.price, currencyCode: currency)
         return eq.isEmpty ? "\(annualPrice)/year" : "\(annualPrice)/year · \(eq)"
     }
 
@@ -237,14 +238,18 @@ struct PaywallSheet: View {
         if introOfferEligibleProductIDs.contains(ProManager.annualProductID) {
             return "7 DAYS FREE"
         }
-        let annualDec = proManager.products.first(where: { $0.id == ProManager.annualProductID })?.price
-            ?? Decimal(string: "29.99") ?? 29.99
-        let monthlyDec = proManager.products.first(where: { $0.id == ProManager.monthlyProductID })?.price
-            ?? Decimal(string: "3.99") ?? 3.99
-        if let pct = paywallAnnualSavingsPercent(annualPrice: annualDec, monthlyPrice: monthlyDec) {
-            return "SAVE \(pct)%"
+        // Only advertise a savings percentage when StoreKit returned both real plans in the same currency.
+        guard let annualProduct = proManager.products.first(where: { $0.id == ProManager.annualProductID }),
+              let monthlyProduct = proManager.products.first(where: { $0.id == ProManager.monthlyProductID }),
+              annualProduct.priceFormatStyle.currencyCode == monthlyProduct.priceFormatStyle.currencyCode,
+              let pct = paywallAnnualSavingsPercent(
+                  annualPrice: annualProduct.price,
+                  monthlyPrice: monthlyProduct.price
+              )
+        else {
+            return nil
         }
-        return nil
+        return "SAVE \(pct)%"
     }
 
     private var lifetimePrice: String {
