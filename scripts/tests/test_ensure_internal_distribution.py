@@ -15,7 +15,7 @@ class _FakeASCClient:
                 "data": [
                     {
                         "id": "build-453",
-                        "attributes": {"version": "453", "processingState": "VALID"},
+                        "attributes": {"version": "453", "processingState": "VALID", "expired": False},
                         "relationships": {"preReleaseVersion": {"data": {"id": "prv-1"}}},
                     }
                 ],
@@ -27,7 +27,7 @@ class _FakeASCClient:
         if path == "/apps/app-1/betaGroups":
             return [{"id": "group-1", "attributes": {"name": "Internal Testers", "isInternalGroup": True}}]
         if path == "/betaGroups/group-1/builds":
-            return [{"id": "build-453"}]
+            return [{"id": "build-453", "attributes": {"version": "453", "processingState": "VALID", "expired": False}}]
         if path == "/betaGroups/group-1/betaTesters":
             return [{"attributes": {"email": "iganapolsky@gmail.com"}}]
         raise AssertionError(path)
@@ -68,6 +68,118 @@ def test_ios_internal_distribution_fails_when_required_tester_missing():
 
     assert result["passed"] is False
     assert "Required internal TestFlight testers missing" in result["details"]
+
+
+def test_ios_internal_distribution_requests_expired_field():
+    class _RecordingClient(_FakeASCClient):
+        def __init__(self):
+            super().__init__()
+            self.params = []
+
+        def get(self, path, params=None):
+            self.params.append((path, dict(params or {})))
+            return super().get(path, params)
+
+        def get_all(self, path, params=None):
+            self.params.append((path, dict(params or {})))
+            return super().get_all(path, params)
+
+    client = _RecordingClient()
+    result = eid.TestFlightInternalDistributor(client=client).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is True
+    build_fields = [params.get("fields[builds]", "") for path, params in client.params if path == "/builds"]
+    group_fields = [
+        params.get("fields[builds]", "") for path, params in client.params if path == "/betaGroups/group-1/builds"
+    ]
+    assert build_fields and all("expired" in fields.split(",") for fields in build_fields)
+    assert group_fields and all("expired" in fields.split(",") for fields in group_fields)
+
+
+def test_ios_internal_distribution_fails_when_valid_build_is_expired():
+    """Regression: build 1.3.65 (520) was VALID but expired, and the daily check still passed."""
+
+    class _ExpiredBuildClient(_FakeASCClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["data"][0]["attributes"]["expired"] = True
+            return payload
+
+    client = _ExpiredBuildClient()
+    result = eid.TestFlightInternalDistributor(client=client).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert "EXPIRED" in result["details"]
+    assert "processingState=VALID" in result["details"]
+    assert client.posts == []
+
+
+def test_ios_internal_distribution_fails_when_expiry_state_missing():
+    class _NoExpiryClient(_FakeASCClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["data"][0]["attributes"].pop("expired", None)
+            return payload
+
+    result = eid.TestFlightInternalDistributor(client=_NoExpiryClient()).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is False
+    assert "expiry state" in result["details"]
+
+
+def test_ios_internal_distribution_fails_when_group_has_no_unexpired_builds():
+    class _ExpiredGroupBuildClient(_FakeASCClient):
+        def get_all(self, path, params=None):
+            if path == "/betaGroups/group-1/builds":
+                return [
+                    {
+                        "id": "build-453",
+                        "attributes": {"version": "453", "processingState": "VALID", "expired": True},
+                    }
+                ]
+            return super().get_all(path, params)
+
+    result = eid.TestFlightInternalDistributor(client=_ExpiredGroupBuildClient()).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is False
+    assert "No unexpired TestFlight build is attached" in result["details"]
+    assert "Internal Testers" in result["details"]
+
+
+def test_ios_internal_distribution_fails_when_group_has_no_builds_attached():
+    class _EmptyGroupClient(_FakeASCClient):
+        def get_all(self, path, params=None):
+            if path == "/betaGroups/group-1/builds":
+                return []
+            return super().get_all(path, params)
+
+    result = eid.TestFlightInternalDistributor(client=_EmptyGroupClient()).ensure(
+        marketing_version="1.3.18",
+        groups=["Internal Testers"],
+        required_testers=["iganapolsky@gmail.com"],
+    )
+
+    assert result["passed"] is False
+    assert "missing from TestFlight group 'Internal Testers'" in result["details"]
 
 
 class _FakeResponse:

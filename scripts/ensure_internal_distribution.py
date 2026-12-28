@@ -57,7 +57,7 @@ class TestFlightInternalDistributor:
                 "include": "preReleaseVersion",
                 "sort": "-uploadedDate",
                 "limit": 50,
-                "fields[builds]": "version,processingState,uploadedDate,preReleaseVersion",
+                "fields[builds]": "version,processingState,uploadedDate,expired,preReleaseVersion",
                 "fields[preReleaseVersions]": "version",
             },
         )
@@ -88,9 +88,14 @@ class TestFlightInternalDistributor:
             if "HTTP 409" not in str(exc):
                 raise
 
+    def _group_builds(self, group_id: str) -> list[dict[str, Any]]:
+        return self.client.get_all(
+            f"/betaGroups/{group_id}/builds",
+            params={"limit": "200", "fields[builds]": "version,processingState,expired"},
+        )
+
     def _group_build_ids(self, group_id: str) -> set[str]:
-        builds = self.client.get_all(f"/betaGroups/{group_id}/builds", params={"limit": "200"})
-        return {build["id"] for build in builds}
+        return {build["id"] for build in self._group_builds(group_id)}
 
     def _group_tester_emails(self, group_id: str) -> set[str]:
         testers = self.client.get_all(f"/betaGroups/{group_id}/betaTesters", params={"limit": "200"})
@@ -114,6 +119,21 @@ class TestFlightInternalDistributor:
             missing_tester_details: list[str] = []
             verified_groups: list[str] = []
 
+            # processingState stays VALID after Apple expires a build (90 days), so check `expired` explicitly.
+            expired = attrs.get("expired")
+            if expired is not False:
+                if expired is True:
+                    return _error(
+                        f"Latest TestFlight build {build_number} for {marketing_version} is EXPIRED "
+                        f"(expired=true, processingState={processing_state}). Expired builds cannot be installed "
+                        "and Apple cannot un-expire them; upload a new build with a higher build number."
+                    )
+                return _error(
+                    f"Latest TestFlight build {build_number} for {marketing_version} did not report its expiry state "
+                    f"(expired={expired!r}); refusing to treat it as installable."
+                )
+
+            groups_without_unexpired_builds: list[str] = []
             for group_name in groups:
                 group = app_groups.get(group_name)
                 if not group:
@@ -123,10 +143,18 @@ class TestFlightInternalDistributor:
                 is_internal_group = bool(group.get("attributes", {}).get("isInternalGroup"))
                 if not is_internal_group:
                     self._ensure_build_in_group(group_id, build_id)
-                if build_id not in self._group_build_ids(group_id):
+                group_builds = self._group_builds(group_id)
+                if build_id not in {build["id"] for build in group_builds}:
                     return _error(
                         f"Build {build_number} for {marketing_version} is missing from TestFlight group '{group_name}'"
                     )
+                unexpired = [
+                    build
+                    for build in group_builds
+                    if (build.get("attributes") or {}).get("expired") is False
+                ]
+                if not unexpired:
+                    groups_without_unexpired_builds.append(f"{group_name} (attached builds={len(group_builds)})")
                 testers = self._group_tester_emails(group_id)
                 missing = [email for email in required_testers if email.lower() not in testers]
                 if missing:
@@ -135,6 +163,12 @@ class TestFlightInternalDistributor:
 
             if missing_groups:
                 return _error("Missing TestFlight groups: " + ", ".join(missing_groups))
+            if groups_without_unexpired_builds:
+                return _error(
+                    "No unexpired TestFlight build is attached to required group(s): "
+                    + ", ".join(groups_without_unexpired_builds)
+                    + ". Testers see no installable build; upload a new build and attach it to the group."
+                )
             if missing_tester_details:
                 return _error(
                     "Required internal TestFlight testers missing from group membership: "
@@ -150,7 +184,7 @@ class TestFlightInternalDistributor:
                 "status": "VISIBLE",
                 "details": (
                     f"TestFlight {marketing_version} build {build_number} is attached to groups "
-                    f"{', '.join(verified_groups)} and required tester membership is present."
+                    f"{', '.join(verified_groups)}, is not expired, and required tester membership is present."
                 ),
             }
         except Exception as exc:
