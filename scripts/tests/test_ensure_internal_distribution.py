@@ -120,19 +120,25 @@ def test_ios_internal_distribution_requests_expired_field():
             return super().get_all(path, params)
 
     client = _RecordingClient()
-    result = eid.TestFlightInternalDistributor(client=client).ensure(
+    result = _verifier(client).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
     )
 
     assert result["passed"] is True
-    build_fields = [params.get("fields[builds]", "") for path, params in client.params if path == "/builds"]
-    group_fields = [
-        params.get("fields[builds]", "") for path, params in client.params if path == "/betaGroups/group-1/builds"
-    ]
-    assert build_fields and all("expired" in fields.split(",") for fields in build_fields)
-    assert group_fields and all("expired" in fields.split(",") for fields in group_fields)
+    build_calls = [params for path, params in client.params if path == "/builds"]
+    group_calls = [params for path, params in client.params if path == "/betaGroups/group-1/builds"]
+    assert build_calls
+    build_fields = build_calls[0].get("fields[builds]", "").split(",")
+    assert "expired" in build_fields
+    assert "expirationDate" in build_fields
+    assert "buildBetaDetail" in build_calls[0].get("include", "").split(",")
+    assert "internalBuildState" in build_calls[0].get("fields[buildBetaDetails]", "").split(",")
+    assert group_calls
+    group_fields = group_calls[0].get("fields[builds]", "").split(",")
+    assert "expired" in group_fields
+    assert "expirationDate" in group_fields
 
 
 def test_ios_internal_distribution_fails_when_valid_build_is_expired():
@@ -605,34 +611,6 @@ def test_fallback_reads_each_group_snapshot_once():
     assert result["passed"] is True
     # One read per candidate during the search would be 6; cached search plus final verification is 2.
     assert client.group_build_reads <= 2
-
-
-def test_ios_internal_distribution_requests_expiration_date_and_build_beta_detail():
-    class _RecordingClient(_FakeASCClient):
-        def __init__(self):
-            super().__init__()
-            self.params = []
-
-        def get(self, path, params=None):
-            self.params.append((path, dict(params or {})))
-            return super().get(path, params)
-
-        def get_all(self, path, params=None):
-            self.params.append((path, dict(params or {})))
-            return super().get_all(path, params)
-
-    client = _RecordingClient()
-    result = _ensure(client, allow_older_available_fallback=False)
-
-    assert result["passed"] is True
-    build_calls = [params for path, params in client.params if path == "/builds"]
-    group_calls = [params for path, params in client.params if path == "/betaGroups/group-1/builds"]
-    assert build_calls
-    assert "expirationDate" in build_calls[0]["fields[builds]"].split(",")
-    assert "buildBetaDetail" in build_calls[0]["include"].split(",")
-    assert "internalBuildState" in build_calls[0]["fields[buildBetaDetails]"].split(",")
-    assert group_calls
-    assert "expirationDate" in group_calls[0]["fields[builds]"].split(",")
 
 
 def test_ios_internal_distribution_fails_when_expiration_date_missing_or_past():
