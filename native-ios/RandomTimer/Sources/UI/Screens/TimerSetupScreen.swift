@@ -66,6 +66,7 @@ struct TimerSetupScreen: View {
     @State private var showArsenal = true
     @State private var screenAppearedAt: Date?
     @AppStorage("has_first_completed") private var hasFirstCompleted = false
+    @AppStorage("dismissed_coach_tip_text") private var dismissedCoachTipText = ""
     @AppStorage("timer_range_free_min") private var storedFreeMinSeconds = TimerConfig.minimumFloorSeconds
     @AppStorage("timer_range_free_max") private var storedFreeMaxSeconds = TimerConfig.maxSecondsFree
     @AppStorage("timer_range_extended_min") private var storedExtendedMinSeconds = TimerConfig.minimumFloorSeconds
@@ -78,11 +79,19 @@ struct TimerSetupScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
 
+                // 0. Momentum & status strip (Wealthsimple pill + Live Nation member badge)
+                momentumHeaderBar
+
                 // 1. Preset strip - one tap sets the random window
                 presetSection
 
                 // 2. Current random window at a glance (mirrors Settings sliders)
                 rangeSummaryCard
+
+                // 2b. Dismissible on-device Tactical Coach insight card (appears after session 1+)
+                if let coachTip = activeCoachTip {
+                    coachInsightCard(tip: coachTip)
+                }
 
                 // 3. Pro upsell stays discoverable for free users
                 if !proManager.isPro {
@@ -133,7 +142,10 @@ struct TimerSetupScreen: View {
             PaywallSheet(
                 entryPoint: paywallEntryPoint,
                 defaultToAnnualExperiment: paywallDefaultToAnnual,
-                valueFramingVariant: paywallValueFramingVariant
+                valueFramingVariant: paywallValueFramingVariant,
+                onPreviewVoice: {
+                    timerManager.previewCommandCue(gender: config.voiceGender)
+                }
             )
                 .environmentObject(proManager)
                 .presentationDetents([.large])
@@ -180,6 +192,131 @@ struct TimerSetupScreen: View {
     }
 
     // MARK: - Home sections
+
+    private var activeCoachTip: AppleIntelligenceCoach.Tip? {
+        guard let tip = AppleIntelligenceCoachService.shared.lastTip,
+              tip.text != dismissedCoachTipText else {
+            return nil
+        }
+        return tip
+    }
+
+    private var momentumHeaderBar: some View {
+        let totalSessions = TrainingStatsService.shared.totalSessions
+        let currentStreak = TrainingStatsService.shared.currentStreak
+        return HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: totalSessions > 0 ? "flame.fill" : "bolt.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(totalSessions > 0 ? .accentText : .timerActive)
+                if totalSessions > 0 {
+                    Text("\(currentStreak)d streak · \(totalSessions) \(totalSessions == 1 ? "drill" : "drills")")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.textPrimary)
+                } else {
+                    Text("READY · DRILL #1")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.textSecondary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Color.glassBackground))
+            .overlay(Capsule().stroke(Color.glassBorder, lineWidth: 1))
+            .accessibilityIdentifier("training_momentum_pill")
+
+            Spacer()
+
+            if proManager.isPro {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.caption2)
+                    Text("PRO ALL ACCESS")
+                        .font(.caption2.weight(.heavy))
+                }
+                .foregroundColor(.accentText)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.accentPrimary.opacity(0.14)))
+                .overlay(Capsule().stroke(Color.accentPrimary.opacity(0.45), lineWidth: 1))
+                .accessibilityIdentifier("pro_all_access_badge")
+            } else {
+                Button {
+                    presentPaywall(entryPoint: .setupUpgradeCTA)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "crown.fill")
+                            .font(.caption2)
+                        Text("PRO")
+                            .font(.caption2.weight(.heavy))
+                    }
+                    .foregroundColor(.accentText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.accentPrimary.opacity(0.12)))
+                    .overlay(Capsule().stroke(Color.accentPrimary.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Explore Pro features")
+                .accessibilityIdentifier("header_pro_pill")
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func coachInsightCard(tip: AppleIntelligenceCoach.Tip) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.accentText)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("TACTICAL COACH")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.accentText)
+                    if tip.backend == .onDevice {
+                        Text("On-Device AI")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(.textSecondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.08)))
+                    }
+                }
+                Text(tip.text)
+                    .font(.footnote)
+                    .foregroundColor(.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    dismissedCoachTipText = tip.text
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(.textMuted)
+                    .padding(6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss tactical coach tip")
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color.glassBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.glassBorder, lineWidth: 1)
+        )
+        .accessibilityIdentifier("tactical_coach_card")
+    }
 
     private var presetSection: some View {
         VStack(alignment: .leading, spacing: 8) {

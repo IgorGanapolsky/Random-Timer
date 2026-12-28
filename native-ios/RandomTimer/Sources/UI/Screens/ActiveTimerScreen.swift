@@ -7,6 +7,7 @@ struct ActiveTimerScreen: View {
     @State private var showResetFeedback: Bool = false
     @State private var resetFeedbackTask: Task<Void, Never>?
     @State private var screenAppearedAt: Date?
+    @State private var showShareSheet: Bool = false
 
     private var state: TimerState? {
         timerManager.timerState
@@ -91,6 +92,14 @@ struct ActiveTimerScreen: View {
         return voiceBadgeAccessibilityLabel(enabled: enabled)
     }
 
+    static func drillShareMessage(rangeText: String, totalSessions: Int, currentStreak: Int) -> String {
+        let sessionPart = totalSessions > 0 ? " (\(totalSessions) drills logged" : ""
+        let streakPart = totalSessions > 0 && currentStreak > 0 ? ", \(currentStreak)-day streak)" : (totalSessions > 0 ? ")" : "")
+        let rangePart = rangeText.isEmpty ? "unpredictable" : "\(rangeText) unpredictable"
+        return "Just completed a \(rangePart) tactical drill\(sessionPart)\(streakPart) on Random Tactical Timer. "
+            + "https://apps.apple.com/us/app/random-tactical-timer/id6758355312"
+    }
+
     var body: some View {
         ZStack {
             Color.backgroundDark.ignoresSafeArea()
@@ -148,15 +157,17 @@ struct ActiveTimerScreen: View {
                             infoText(for: state)
                                 .frame(height: 20)
 
-                            // Alarm state: show loop toggle (fixed position)
+                            // Alarm state: show loop toggle; Complete state: show post-drill debrief + share
                             Group {
                                 if state.status == .alarm {
                                     loopBadge
+                                } else if state.status == .complete {
+                                    postDrillDebriefStrip
                                 } else {
                                     Color.clear
                                 }
                             }
-                            .frame(height: 36)
+                            .frame(minHeight: 36)
 
                             Spacer()
 
@@ -171,6 +182,15 @@ struct ActiveTimerScreen: View {
             }
         }
         .navigationBarBackButtonHidden(true)
+        .sheet(isPresented: $showShareSheet) {
+            ShareSheet(items: [
+                Self.drillShareMessage(
+                    rangeText: rangeText,
+                    totalSessions: TrainingStatsService.shared.totalSessions,
+                    currentStreak: TrainingStatsService.shared.currentStreak
+                ),
+            ])
+        }
         .onAppear {
             screenAppearedAt = Date()
             AnalyticsService.shared.screen(AnalyticsScreens.activeTimer)
@@ -239,6 +259,43 @@ struct ActiveTimerScreen: View {
                 .font(.subheadline)
                 .foregroundColor(isPaused ? .textSecondary : .textMuted)
         }
+    }
+
+    private var postDrillDebriefStrip: some View {
+        let sessions = TrainingStatsService.shared.totalSessions
+        let streak = TrainingStatsService.shared.currentStreak
+        return VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                if sessions > 0 {
+                    Label("\(streak)d streak · \(sessions) logged", systemImage: "flame.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.accentText)
+                }
+                Button {
+                    showShareSheet = true
+                } label: {
+                    Label("Share Drill", systemImage: "square.and.arrow.up")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.textPrimary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Color.glassBackground))
+                        .overlay(Capsule().stroke(Color.glassBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("share_drill_button")
+            }
+
+            if let tip = AppleIntelligenceCoachService.shared.lastTip {
+                Text(tip.text)
+                    .font(.caption)
+                    .foregroundColor(.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal, 24)
+            }
+        }
+        .accessibilityIdentifier("post_drill_debrief")
     }
 
     private var loopBadge: some View {

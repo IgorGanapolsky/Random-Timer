@@ -131,6 +131,25 @@ func hasAnyPurchasablePaywallPlan(availableProductIDs: Set<String>) -> Bool {
     }
 }
 
+/// Computes whole-percentage savings of the annual plan compared to 12 monthly payments.
+func paywallAnnualSavingsPercent(annualPrice: Decimal, monthlyPrice: Decimal) -> Int? {
+    let twelveMonths = monthlyPrice * Decimal(12)
+    guard twelveMonths > 0, annualPrice > 0, annualPrice < twelveMonths else {
+        return nil
+    }
+    let ratio = NSDecimalNumber(decimal: (twelveMonths - annualPrice) / twelveMonths).doubleValue
+    let pct = Int((ratio * 100.0).rounded())
+    return pct > 0 ? pct : nil
+}
+
+/// Formats the equivalent monthly price of an annual subscription (e.g. "$2.50/mo").
+func paywallAnnualMonthlyEquivalent(annualPrice: Decimal, currencyCode: String = "USD") -> String {
+    guard annualPrice > 0 else { return "" }
+    let perMonth = annualPrice / Decimal(12)
+    let formatted = perMonth.formatted(.currency(code: currencyCode))
+    return "\(formatted)/mo"
+}
+
 struct PaywallSheet: View {
     static let hiddenUnlockHoldDuration: TimeInterval = 8.0
     static let headline = "React Faster. Train Harder. Stay Unpredictable."
@@ -163,15 +182,18 @@ struct PaywallSheet: View {
     let entryPoint: PaywallEntryPoint
     let defaultToAnnualExperiment: Bool
     let valueFramingVariant: String
+    let onPreviewVoice: (() -> Void)?
 
     init(
         entryPoint: PaywallEntryPoint,
         defaultToAnnualExperiment: Bool = false,
-        valueFramingVariant: String = PaywallValueFraming.control
+        valueFramingVariant: String = PaywallValueFraming.control,
+        onPreviewVoice: (() -> Void)? = nil
     ) {
         self.entryPoint = entryPoint
         self.defaultToAnnualExperiment = defaultToAnnualExperiment
         self.valueFramingVariant = valueFramingVariant
+        self.onPreviewVoice = onPreviewVoice
         _selectedPlan = State(initialValue: initialPaywallPlanSelection(
             defaultToAnnualExperiment: defaultToAnnualExperiment
         ))
@@ -201,6 +223,28 @@ struct PaywallSheet: View {
 
     private var annualPrice: String {
         proManager.formattedPrice(for: ProManager.annualProductID)
+    }
+
+    private var annualMonthlyEquivalentSubtitle: String {
+        let annualProduct = proManager.products.first(where: { $0.id == ProManager.annualProductID })
+        let price = annualProduct?.price ?? Decimal(string: "29.99") ?? 29.99
+        let currency = annualProduct?.priceFormatStyle.currencyCode ?? "USD"
+        let eq = paywallAnnualMonthlyEquivalent(annualPrice: price, currencyCode: currency)
+        return eq.isEmpty ? "\(annualPrice)/year" : "\(annualPrice)/year · \(eq)"
+    }
+
+    private var annualBadgeLabel: String? {
+        if introOfferEligibleProductIDs.contains(ProManager.annualProductID) {
+            return "7 DAYS FREE"
+        }
+        let annualDec = proManager.products.first(where: { $0.id == ProManager.annualProductID })?.price
+            ?? Decimal(string: "29.99") ?? 29.99
+        let monthlyDec = proManager.products.first(where: { $0.id == ProManager.monthlyProductID })?.price
+            ?? Decimal(string: "3.99") ?? 3.99
+        if let pct = paywallAnnualSavingsPercent(annualPrice: annualDec, monthlyPrice: monthlyDec) {
+            return "SAVE \(pct)%"
+        }
+        return nil
     }
 
     private var lifetimePrice: String {
@@ -281,7 +325,15 @@ struct PaywallSheet: View {
                 }
             }
 
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
+                Text("BOXING · MMA · BJJ · DRY-FIRE")
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundColor(.accentText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.accentPrimary.opacity(0.12)))
+
                 Text(displayHeadline)
                     .font(.title2)
                     .fontWeight(.bold)
@@ -295,6 +347,9 @@ struct PaywallSheet: View {
                             .fontWeight(.semibold)
                             .foregroundColor(.accentText)
                     }
+                    Text("Zero ads · Instant unlock · Cancel anytime")
+                        .font(.caption2)
+                        .foregroundColor(.textMuted)
                 }
                 .font(.caption)
                 .foregroundColor(.textSecondary)
@@ -329,6 +384,44 @@ struct PaywallSheet: View {
                     .stroke(Color.accentPrimary.opacity(0.25), lineWidth: 1)
             )
 
+            if let onPreviewVoice {
+                Button {
+                    onPreviewVoice()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "waveform.circle.fill")
+                            .font(.title3)
+                            .foregroundColor(.accentText)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Hear a Live Pro Voice Callout")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.textPrimary)
+                            Text("Tap to sample real combat callouts before unlocking")
+                                .font(.caption2)
+                                .foregroundColor(.textSecondary)
+                        }
+                        Spacer()
+                        Text("TEST")
+                            .font(.caption2.weight(.heavy))
+                            .foregroundColor(.accentText)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.accentPrimary.opacity(0.16)))
+                    }
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(Color.glassBackground)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(Color.glassBorder, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("paywall_voice_preview_button")
+            }
+
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(Self.featureTitle)
@@ -351,8 +444,8 @@ struct PaywallSheet: View {
                 if shouldShowPaywallPlan(.lifetime, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
                         title: "Lifetime",
-                        priceLabel: "\(lifetimePrice) once",
-                        badge: "Best Value",
+                        priceLabel: "\(lifetimePrice) once · Own forever",
+                        badge: "BEST VALUE",
                         isSelected: selectedPlan == .lifetime
                     ) {
                         selectedPlan = .lifetime
@@ -367,8 +460,8 @@ struct PaywallSheet: View {
                 if shouldShowPaywallPlan(.annual, availableProductIDs: availableProductIDs) {
                     PlanOptionRow(
                         title: "Annual",
-                        priceLabel: "\(annualPrice)/year",
-                        badge: nil,
+                        priceLabel: annualMonthlyEquivalentSubtitle,
+                        badge: annualBadgeLabel,
                         isSelected: selectedPlan == .annual
                     ) {
                         selectedPlan = .annual
@@ -763,9 +856,11 @@ private struct PlanOptionRow: View {
                 Spacer()
                 if let badge {
                     Text(badge)
-                        .font(.caption.bold())
+                        .font(.caption2.weight(.heavy))
                         .foregroundColor(.accentText)
-                        .padding(.trailing, 4)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentPrimary.opacity(0.16)))
                 }
             }
             .padding(.horizontal, 16)
