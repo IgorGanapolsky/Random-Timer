@@ -101,7 +101,8 @@ jobs:
             --platform ios \
             --ios-version "$VERSION" \
             --ios-groups "$TESTFLIGHT_INTERNAL_GROUPS" \
-            --ios-required-testers "$TESTFLIGHT_REQUIRED_TESTERS" 2>&1)"
+            --ios-required-testers "$TESTFLIGHT_REQUIRED_TESTERS" \
+            --ios-allow-older-available-fallback 2>&1)"
           VIS_RC=$?
           set -e
           printf '%s\n' "$VIS_OUT"
