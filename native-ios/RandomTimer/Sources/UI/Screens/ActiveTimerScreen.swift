@@ -360,8 +360,9 @@ struct ActiveTimerScreen: View {
         // Only show status text for running/paused states
         Group {
             if state.status == .alarm || state.status == .complete {
-                // Empty - completion message is inside the circle
-                EmptyView()
+                // Blank - the completion message is inside the circle. EmptyView would drop the
+                // row, and the ring would jump up when the alarm goes off.
+                Color.clear
             } else if isPaused {
                 Text("Paused")
                     .font(.title2.weight(.semibold))

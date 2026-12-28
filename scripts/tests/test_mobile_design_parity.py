@@ -168,3 +168,11 @@ def test_timer_ring_uses_the_same_color_for_each_phase() -> None:
         android,
     )
     assert "TimerStatus.COMPLETE, TimerStatus.ALARM -> TimerColors.TimerComplete" in android
+
+
+def test_ios_ring_does_not_jump_when_the_alarm_goes_off() -> None:
+    screen = (IOS_UI / "Screens/ActiveTimerScreen.swift").read_text(encoding="utf-8")
+    status_row = screen.split("private func statusText(")[1].split("private func statusMessage(")[0]
+    # A frame around EmptyView takes no room, so the rows below it would move.
+    assert "EmptyView()" not in status_row
+    assert "Color.clear" in status_row
