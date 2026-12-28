@@ -49,7 +49,8 @@ class TestFlightInternalDistributor:
         groups = self.client.get_all(f"/apps/{app_id}/betaGroups", params={"limit": "200"})
         return {group["attributes"]["name"]: group for group in groups}
 
-    def _latest_build_for_version(self, app_id: str, marketing_version: str) -> dict[str, Any]:
+    def _builds_for_version(self, app_id: str, marketing_version: str) -> list[dict[str, Any]]:
+        """Builds for the marketing version, newest upload first."""
         payload = self.client.get(
             "/builds",
             params={
@@ -57,7 +58,7 @@ class TestFlightInternalDistributor:
                 "include": "preReleaseVersion",
                 "sort": "-uploadedDate",
                 "limit": 50,
-                "fields[builds]": "version,processingState,uploadedDate,preReleaseVersion",
+                "fields[builds]": "version,processingState,uploadedDate,expired,preReleaseVersion",
                 "fields[preReleaseVersions]": "version",
             },
         )
@@ -66,6 +67,7 @@ class TestFlightInternalDistributor:
             for item in payload.get("included", [])
             if item.get("type") == "preReleaseVersions"
         }
+        matches: list[dict[str, Any]] = []
         for build in payload.get("data", []):
             pre_rel = (
                 build.get("relationships", {})
@@ -74,8 +76,13 @@ class TestFlightInternalDistributor:
             )
             pre_rel_id = pre_rel.get("id") if isinstance(pre_rel, dict) else None
             if pre_release_versions.get(pre_rel_id) == marketing_version:
-                return build
-        raise RuntimeError(f"No TestFlight build found for marketing version {marketing_version}")
+                matches.append(build)
+        if not matches:
+            raise RuntimeError(f"No TestFlight build found for marketing version {marketing_version}")
+        return matches
+
+    def _latest_build_for_version(self, app_id: str, marketing_version: str) -> dict[str, Any]:
+        return self._builds_for_version(app_id, marketing_version)[0]
 
     def _ensure_build_in_group(self, group_id: str, build_id: str) -> None:
         try:
@@ -88,9 +95,65 @@ class TestFlightInternalDistributor:
             if "HTTP 409" not in str(exc):
                 raise
 
+    def _group_builds(self, group_id: str) -> list[dict[str, Any]]:
+        return self.client.get_all(
+            f"/betaGroups/{group_id}/builds",
+            params={"limit": "200", "fields[builds]": "version,processingState,expired"},
+        )
+
     def _group_build_ids(self, group_id: str) -> set[str]:
-        builds = self.client.get_all(f"/betaGroups/{group_id}/builds", params={"limit": "200"})
-        return {build["id"] for build in builds}
+        return {build["id"] for build in self._group_builds(group_id)}
+
+    def _older_available_build(
+        self,
+        older_builds: list[dict[str, Any]],
+        *,
+        groups: list[str],
+        app_groups: dict[str, dict[str, Any]],
+        required_testers: list[str],
+    ) -> dict[str, Any] | None:
+        """Newest older build that testers can install right now, or None.
+
+        Available means VALID, expired is False, attached to every required internal group with that
+        build ID's own group row VALID and expired is False, and every required tester is a member.
+        Read-only.
+        """
+        if not groups:
+            return None
+        # Read each group's build and tester lists once for the whole search.
+        build_snapshots: dict[str, list[dict[str, Any]]] = {}
+        tester_snapshots: dict[str, set[str]] = {}
+        for candidate in older_builds:
+            attrs = candidate.get("attributes") or {}
+            if attrs.get("processingState") != "VALID" or attrs.get("expired") is not False:
+                continue
+            candidate_id = candidate["id"]
+            available = True
+            for group_name in groups:
+                group = app_groups.get(group_name)
+                if not group or not bool(group.get("attributes", {}).get("isInternalGroup")):
+                    available = False
+                    break
+                group_id = group["id"]
+                if group_id not in build_snapshots:
+                    build_snapshots[group_id] = self._group_builds(group_id)
+                rows = [row for row in build_snapshots[group_id] if row.get("id") == candidate_id]
+                if not rows or not all(
+                    (row.get("attributes") or {}).get("processingState") == "VALID"
+                    and (row.get("attributes") or {}).get("expired") is False
+                    for row in rows
+                ):
+                    available = False
+                    break
+                if group_id not in tester_snapshots:
+                    tester_snapshots[group_id] = self._group_tester_emails(group_id)
+                testers = tester_snapshots[group_id]
+                if any(email.lower() not in testers for email in required_testers):
+                    available = False
+                    break
+            if available:
+                return candidate
+        return None
 
     def _group_tester_emails(self, group_id: str) -> set[str]:
         testers = self.client.get_all(f"/betaGroups/{group_id}/betaTesters", params={"limit": "200"})
@@ -100,20 +163,66 @@ class TestFlightInternalDistributor:
             if tester.get("attributes", {}).get("email")
         }
 
-    def ensure(self, *, marketing_version: str, groups: list[str], required_testers: list[str]) -> dict[str, Any]:
+    def ensure(
+        self,
+        *,
+        marketing_version: str,
+        groups: list[str],
+        required_testers: list[str],
+        allow_older_available_fallback: bool = False,
+    ) -> dict[str, Any]:
+        """Verify internal tester visibility.
+
+        By default the newest build for the marketing version is the one verified, so a post-upload
+        receipt cannot pass on an older build. allow_older_available_fallback is for availability
+        checks (the daily watchdog): when the newest upload is still PROCESSING, an older build of the
+        same version that testers can install right now may satisfy the check.
+        """
         try:
             app_id = self._get_app_id()
-            build = self._latest_build_for_version(app_id, marketing_version)
+            version_builds = self._builds_for_version(app_id, marketing_version)
+            build = version_builds[0]
+            app_groups = self._groups_for_app(app_id)
+
+            # A newer upload that is still processing is not installable yet, but it must not hide an
+            # older build of the same version that testers can install right now.
+            if (
+                allow_older_available_fallback
+                and (build.get("attributes") or {}).get("processingState") == "PROCESSING"
+            ):
+                older = self._older_available_build(
+                    version_builds[1:],
+                    groups=groups,
+                    app_groups=app_groups,
+                    required_testers=required_testers,
+                )
+                if older is not None:
+                    build = older
+
             build_id = build["id"]
             attrs = build.get("attributes", {})
             build_number = str(attrs.get("version", "?"))
             processing_state = attrs.get("processingState", "UNKNOWN")
-            app_groups = self._groups_for_app(app_id)
 
             missing_groups: list[str] = []
             missing_tester_details: list[str] = []
             verified_groups: list[str] = []
 
+            # processingState stays VALID after Apple expires a build (90 days), so check `expired` explicitly.
+            expired = attrs.get("expired")
+            if expired is not False:
+                if expired is True:
+                    return _error(
+                        f"Latest TestFlight build {build_number} for {marketing_version} is EXPIRED "
+                        f"(expired=true, processingState={processing_state}). Expired builds cannot be installed "
+                        "and Apple cannot un-expire them; upload a new build with a higher build number."
+                    )
+                return _error(
+                    f"Latest TestFlight build {build_number} for {marketing_version} did not report its expiry state "
+                    f"(expired={expired!r}); refusing to treat it as installable."
+                )
+
+            groups_without_unexpired_builds: list[str] = []
             for group_name in groups:
                 group = app_groups.get(group_name)
                 if not group:
@@ -122,10 +231,36 @@ class TestFlightInternalDistributor:
                 group_id = group["id"]
                 is_internal_group = bool(group.get("attributes", {}).get("isInternalGroup"))
                 if not is_internal_group:
-                    self._ensure_build_in_group(group_id, build_id)
-                if build_id not in self._group_build_ids(group_id):
+                    # Verification is read-only: never attach builds, and never certify an external group.
+                    return _error(
+                        f"TestFlight group '{group_name}' is not an internal group; refusing to verify "
+                        "internal tester visibility against it."
+                    )
+                group_builds = self._group_builds(group_id)
+                if build_id not in {build["id"] for build in group_builds}:
                     return _error(
                         f"Build {build_number} for {marketing_version} is missing from TestFlight group '{group_name}'"
+                    )
+                # Match eligibility to the selected build ID itself. Another attached build that is
+                # still unexpired must not mask the selected build being expired (or not VALID) in
+                # the group snapshot.
+                selected_rows = [build for build in group_builds if build.get("id") == build_id]
+                selected_ok = bool(selected_rows) and all(
+                    (row.get("attributes") or {}).get("processingState") == "VALID"
+                    and (row.get("attributes") or {}).get("expired") is False
+                    for row in selected_rows
+                )
+                if not selected_ok:
+                    row_states = ", ".join(
+                        "processingState={ps}, expired={ex!r}".format(
+                            ps=(row.get("attributes") or {}).get("processingState", "UNKNOWN"),
+                            ex=(row.get("attributes") or {}).get("expired"),
+                        )
+                        for row in selected_rows
+                    )
+                    groups_without_unexpired_builds.append(
+                        f"{group_name} (selected build {build_number}: {row_states or 'not attached'}; "
+                        f"attached builds={len(group_builds)})"
                     )
                 testers = self._group_tester_emails(group_id)
                 missing = [email for email in required_testers if email.lower() not in testers]
@@ -135,6 +270,12 @@ class TestFlightInternalDistributor:
 
             if missing_groups:
                 return _error("Missing TestFlight groups: " + ", ".join(missing_groups))
+            if groups_without_unexpired_builds:
+                return _error(
+                    "The selected TestFlight build is not an unexpired VALID build in required group(s): "
+                    + ", ".join(groups_without_unexpired_builds)
+                    + ". Testers see no installable build; upload a new build and attach it to the group."
+                )
             if missing_tester_details:
                 return _error(
                     "Required internal TestFlight testers missing from group membership: "
@@ -150,7 +291,7 @@ class TestFlightInternalDistributor:
                 "status": "VISIBLE",
                 "details": (
                     f"TestFlight {marketing_version} build {build_number} is attached to groups "
-                    f"{', '.join(verified_groups)} and required tester membership is present."
+                    f"{', '.join(verified_groups)}, is not expired, and required tester membership is present."
                 ),
             }
         except Exception as exc:
@@ -365,6 +506,16 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--ios-version", default="")
     parser.add_argument("--ios-groups", default="")
     parser.add_argument("--ios-required-testers", default="")
+    parser.add_argument(
+        "--ios-allow-older-available-fallback",
+        action="store_true",
+        help=(
+            "Availability checks only (daily watchdog): if the newest upload for the version is still "
+            "PROCESSING, pass when an older build of the same version is VALID, unexpired, attached to "
+            "every required internal group, and the required testers are members. Leave off for "
+            "post-upload delivery receipts."
+        ),
+    )
     parser.add_argument("--firebase-app-id", default=os.environ.get("FIREBASE_ANDROID_APP_ID", ""))
     parser.add_argument("--firebase-build-version", default="")
     parser.add_argument("--firebase-display-version", default="")
@@ -387,6 +538,7 @@ def main() -> int:
                 marketing_version=args.ios_version,
                 groups=_csv(args.ios_groups),
                 required_testers=[email.lower() for email in _csv(args.ios_required_testers)],
+                allow_older_available_fallback=args.ios_allow_older_available_fallback,
             )}
         )
 
