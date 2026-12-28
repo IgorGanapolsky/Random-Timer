@@ -408,11 +408,12 @@ class _PendingNewestClient(_FakeASCClient):
         return super().get_all(path, params)
 
 
-def _ensure(client):
+def _ensure(client, *, allow_older_available_fallback=True):
     return eid.TestFlightInternalDistributor(client=client).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
+        allow_older_available_fallback=allow_older_available_fallback,
     )
 
 
@@ -473,3 +474,59 @@ def test_verifier_rejects_non_internal_group_without_post():
     assert result["passed"] is False
     assert "not an internal group" in result["details"]
     assert client.posts == []
+
+
+def test_post_upload_receipt_does_not_fall_back_to_older_build_by_default():
+    """CodeRabbit on 1efb17c8: a delivery receipt must verify the newest upload, not an older build."""
+    client = _PendingNewestClient()
+    result = _ensure(client, allow_older_available_fallback=False)
+
+    assert result["passed"] is False
+    assert "build 453" not in result["details"]
+    assert client.posts == []
+
+
+def test_cli_fallback_flag_is_opt_in(monkeypatch):
+    seen = {}
+
+    class _Recorder:
+        def ensure(self, **kwargs):
+            seen.update(kwargs)
+            return {"passed": True, "status": "VISIBLE", "details": "ok"}
+
+    monkeypatch.setattr(eid, "TestFlightInternalDistributor", _Recorder)
+    base = ["--platform", "ios", "--ios-version", "1.3.18", "--ios-groups", "Internal Testers"]
+    monkeypatch.setattr(eid.sys, "argv", ["ensure_internal_distribution.py", *base])
+    assert eid.main() == 0
+    assert seen["allow_older_available_fallback"] is False
+
+    monkeypatch.setattr(
+        eid.sys, "argv", ["ensure_internal_distribution.py", *base, "--ios-allow-older-available-fallback"]
+    )
+    assert eid.main() == 0
+    assert seen["allow_older_available_fallback"] is True
+
+
+def test_fallback_reads_each_group_snapshot_once():
+    class _CountingPendingClient(_PendingNewestClient):
+        def __init__(self):
+            super().__init__()
+            self.group_build_reads = 0
+
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["data"][1:1] = [_build(f"build-mid-{i}", str(440 + i)) for i in range(5)]
+            return payload
+
+        def get_all(self, path, params=None):
+            if path == "/betaGroups/group-1/builds":
+                self.group_build_reads += 1
+            return super().get_all(path, params)
+
+    client = _CountingPendingClient()
+    result = _ensure(client)
+
+    assert result["passed"] is True
+    # One read per candidate during the search would be 6; cached search plus final verification is 2.
+    assert client.group_build_reads <= 2

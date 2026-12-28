@@ -663,9 +663,6 @@ class CiScriptsTests(unittest.TestCase):
             self.assertNotIn(fake_token, str(ctx.exception))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class _RunBuildExpiryClient(FakeASCClient):
     """Exact run build build-501 with configurable expiry on the run read and its group row."""
@@ -761,3 +758,7 @@ class XcodeCloudExpiryTests(unittest.TestCase):
         self.assertEqual(code, EXIT_ERROR)
         self.assertEqual(result["testflight_verification"]["status"], "NOT_INTERNAL_GROUP")
         self.assertEqual(client.requests, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

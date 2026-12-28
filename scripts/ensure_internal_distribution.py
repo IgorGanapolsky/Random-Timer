@@ -120,6 +120,9 @@ class TestFlightInternalDistributor:
         """
         if not groups:
             return None
+        # Read each group's build and tester lists once for the whole search.
+        build_snapshots: dict[str, list[dict[str, Any]]] = {}
+        tester_snapshots: dict[str, set[str]] = {}
         for candidate in older_builds:
             attrs = candidate.get("attributes") or {}
             if attrs.get("processingState") != "VALID" or attrs.get("expired") is not False:
@@ -132,7 +135,9 @@ class TestFlightInternalDistributor:
                     available = False
                     break
                 group_id = group["id"]
-                rows = [row for row in self._group_builds(group_id) if row.get("id") == candidate_id]
+                if group_id not in build_snapshots:
+                    build_snapshots[group_id] = self._group_builds(group_id)
+                rows = [row for row in build_snapshots[group_id] if row.get("id") == candidate_id]
                 if not rows or not all(
                     (row.get("attributes") or {}).get("processingState") == "VALID"
                     and (row.get("attributes") or {}).get("expired") is False
@@ -140,7 +145,9 @@ class TestFlightInternalDistributor:
                 ):
                     available = False
                     break
-                testers = self._group_tester_emails(group_id)
+                if group_id not in tester_snapshots:
+                    tester_snapshots[group_id] = self._group_tester_emails(group_id)
+                testers = tester_snapshots[group_id]
                 if any(email.lower() not in testers for email in required_testers):
                     available = False
                     break
@@ -156,7 +163,21 @@ class TestFlightInternalDistributor:
             if tester.get("attributes", {}).get("email")
         }
 
-    def ensure(self, *, marketing_version: str, groups: list[str], required_testers: list[str]) -> dict[str, Any]:
+    def ensure(
+        self,
+        *,
+        marketing_version: str,
+        groups: list[str],
+        required_testers: list[str],
+        allow_older_available_fallback: bool = False,
+    ) -> dict[str, Any]:
+        """Verify internal tester visibility.
+
+        By default the newest build for the marketing version is the one verified, so a post-upload
+        receipt cannot pass on an older build. allow_older_available_fallback is for availability
+        checks (the daily watchdog): when the newest upload is still PROCESSING, an older build of the
+        same version that testers can install right now may satisfy the check.
+        """
         try:
             app_id = self._get_app_id()
             version_builds = self._builds_for_version(app_id, marketing_version)
@@ -165,7 +186,10 @@ class TestFlightInternalDistributor:
 
             # A newer upload that is still processing is not installable yet, but it must not hide an
             # older build of the same version that testers can install right now.
-            if (build.get("attributes") or {}).get("processingState") == "PROCESSING":
+            if (
+                allow_older_available_fallback
+                and (build.get("attributes") or {}).get("processingState") == "PROCESSING"
+            ):
                 older = self._older_available_build(
                     version_builds[1:],
                     groups=groups,
@@ -482,6 +506,16 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--ios-version", default="")
     parser.add_argument("--ios-groups", default="")
     parser.add_argument("--ios-required-testers", default="")
+    parser.add_argument(
+        "--ios-allow-older-available-fallback",
+        action="store_true",
+        help=(
+            "Availability checks only (daily watchdog): if the newest upload for the version is still "
+            "PROCESSING, pass when an older build of the same version is VALID, unexpired, attached to "
+            "every required internal group, and the required testers are members. Leave off for "
+            "post-upload delivery receipts."
+        ),
+    )
     parser.add_argument("--firebase-app-id", default=os.environ.get("FIREBASE_ANDROID_APP_ID", ""))
     parser.add_argument("--firebase-build-version", default="")
     parser.add_argument("--firebase-display-version", default="")
@@ -504,6 +538,7 @@ def main() -> int:
                 marketing_version=args.ios_version,
                 groups=_csv(args.ios_groups),
                 required_testers=[email.lower() for email in _csv(args.ios_required_testers)],
+                allow_older_available_fallback=args.ios_allow_older_available_fallback,
             )}
         )
 
