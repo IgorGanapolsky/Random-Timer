@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import RandomTimer
 
@@ -144,6 +145,16 @@ final class CircularTimerViewTests: XCTestCase {
         XCTAssertEqual(CircularTimerView.ringAlpha(for: .running, pulseT: 1), 1, accuracy: 0.001)
         XCTAssertEqual(CircularTimerView.ringAlpha(for: .paused, pulseT: 0), 0.75, accuracy: 0.001)
         XCTAssertEqual(CircularTimerView.ringAlpha(for: .alarm, pulseT: 0), 1)
+    }
+
+    func testRingShrinksOnAShortPhoneSoTheButtonsStayOnScreen() {
+        func height(shrinks: Bool, room: CGFloat) -> CGFloat {
+            let ring = CircularTimerView(progress: 0, status: .running, rangeText: "5s - 10s", shrinksToFit: shrinks)
+            return UIHostingController(rootView: ring).sizeThatFits(in: CGSize(width: 375, height: room)).height
+        }
+        XCTAssertEqual(height(shrinks: true, room: 280), 280, accuracy: 1)
+        XCTAssertEqual(height(shrinks: true, room: 700), height(shrinks: false, room: 700), accuracy: 1)
+        XCTAssertGreaterThan(height(shrinks: false, room: 280), 300)
     }
 
     func testLoopBadgeTextShowsOffStateWhenDisabled() {

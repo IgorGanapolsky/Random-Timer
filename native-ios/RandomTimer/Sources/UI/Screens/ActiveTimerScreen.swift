@@ -146,6 +146,7 @@ struct ActiveTimerScreen: View {
                                 // The ring is drawn 32 points inside its frame. Without this, the
                                 // screen is taller than the phone and the buttons reach the home bar.
                                 .padding(.vertical, -24)
+                                .layoutPriority(1)
 
                             // Info message - fixed height placeholder to prevent layout shift
                             infoText(for: state)
@@ -203,7 +204,8 @@ struct ActiveTimerScreen: View {
             progress: isComplete ? 1.0 : (state.isResting ? state.progress : state.unpredictableProgress),
             status: state.status,
             rangeText: rangeText,
-            restText: restText
+            restText: restText,
+            shrinksToFit: !isLandscape
         )
         .accessibilityIdentifier("activeTimerCircle")
         .onTapGesture {

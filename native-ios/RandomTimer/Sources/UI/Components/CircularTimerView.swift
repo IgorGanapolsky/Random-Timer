@@ -9,7 +9,9 @@ struct CircularTimerView: View {
     var isHiddenMode: Bool = false
     var rangeText: String = "" // e.g., "30s - 2m"
     var restText: String? // Time left in a rest, e.g. "00:45". Shown instead of the range.
+    var shrinksToFit: Bool = false // On a short phone the ring gives way, so the buttons stay on screen.
 
+    static let smallestSize: CGFloat = 220
     private let strokeWidth: CGFloat = 16
     @ScaledMetric(relativeTo: .title) private var timerSize: CGFloat = 320
     @ScaledMetric(relativeTo: .title) private var rangeTextSize: CGFloat = 32
@@ -116,7 +118,12 @@ struct CircularTimerView: View {
                 }
             }
         }
-        .frame(width: min(timerSize, 380), height: min(timerSize, 380))
+        .frame(width: min(timerSize, 380))
+        .frame(
+            minHeight: shrinksToFit ? Self.smallestSize : min(timerSize, 380),
+            idealHeight: min(timerSize, 380),
+            maxHeight: min(timerSize, 380)
+        )
         .onAppear {
             animationStartDate = .now
             if Self.shouldBreatheText(for: status) {
