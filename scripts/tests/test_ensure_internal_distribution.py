@@ -1,6 +1,16 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from scripts import ensure_internal_distribution as eid
+
+FIXED_NOW_UTC = datetime(2026, 12, 28, 15, 0, 0, tzinfo=timezone.utc)
+FUTURE_EXPIRY = "2027-03-27T20:03:13-07:00"
+PAST_EXPIRY = "2026-12-27T05:17:16-08:00"
+
+
+def _verifier(client):
+    return eid.TestFlightInternalDistributor(client=client, now_provider=lambda: FIXED_NOW_UTC)
 
 
 class _FakeASCClient:
@@ -15,11 +25,26 @@ class _FakeASCClient:
                 "data": [
                     {
                         "id": "build-453",
-                        "attributes": {"version": "453", "processingState": "VALID", "expired": False},
-                        "relationships": {"preReleaseVersion": {"data": {"id": "prv-1"}}},
+                        "attributes": {
+                            "version": "453",
+                            "processingState": "VALID",
+                            "expired": False,
+                            "expirationDate": FUTURE_EXPIRY,
+                        },
+                        "relationships": {
+                            "preReleaseVersion": {"data": {"id": "prv-1"}},
+                            "buildBetaDetail": {"data": {"id": "build-453"}},
+                        },
                     }
                 ],
-                "included": [{"id": "prv-1", "type": "preReleaseVersions", "attributes": {"version": "1.3.18"}}],
+                "included": [
+                    {"id": "prv-1", "type": "preReleaseVersions", "attributes": {"version": "1.3.18"}},
+                    {
+                        "id": "build-453",
+                        "type": "buildBetaDetails",
+                        "attributes": {"internalBuildState": "IN_BETA_TESTING"},
+                    },
+                ],
             }
         raise AssertionError(path)
 
@@ -27,7 +52,17 @@ class _FakeASCClient:
         if path == "/apps/app-1/betaGroups":
             return [{"id": "group-1", "attributes": {"name": "Internal Testers", "isInternalGroup": True}}]
         if path == "/betaGroups/group-1/builds":
-            return [{"id": "build-453", "attributes": {"version": "453", "processingState": "VALID", "expired": False}}]
+            return [
+                {
+                    "id": "build-453",
+                    "attributes": {
+                        "version": "453",
+                        "processingState": "VALID",
+                        "expired": False,
+                        "expirationDate": FUTURE_EXPIRY,
+                    },
+                }
+            ]
         if path == "/betaGroups/group-1/betaTesters":
             return [{"attributes": {"email": "iganapolsky@gmail.com"}}]
         raise AssertionError(path)
@@ -372,14 +407,34 @@ def test_firebase_internal_distribution_fails_without_visibility_targets():
     assert "no tester emails or group aliases" in result["details"]
 
 
-def _build(build_id, number, state="VALID", expired=False, version="1.3.18"):
+def _build(
+    build_id,
+    number,
+    state="VALID",
+    expired=False,
+    expiration_date=FUTURE_EXPIRY,
+    version="1.3.18",
+):
     attrs = {"version": number, "processingState": state}
     if expired is not None:
         attrs["expired"] = expired
+    if expiration_date is not None:
+        attrs["expirationDate"] = expiration_date
     return {
         "id": build_id,
         "attributes": attrs,
-        "relationships": {"preReleaseVersion": {"data": {"id": "prv-1"}}},
+        "relationships": {
+            "preReleaseVersion": {"data": {"id": "prv-1"}},
+            "buildBetaDetail": {"data": {"id": build_id}},
+        },
+    }
+
+
+def _beta_detail(build_id, state="IN_BETA_TESTING"):
+    return {
+        "id": build_id,
+        "type": "buildBetaDetails",
+        "attributes": {"internalBuildState": state},
     }
 
 
@@ -387,6 +442,8 @@ class _PendingNewestClient(_FakeASCClient):
     """Newest upload 454 is still PROCESSING; older 453 is VALID, unexpired and attached."""
 
     older_expired = False
+    older_expiration_date = FUTURE_EXPIRY
+    older_internal_beta_state = "IN_BETA_TESTING"
     older_attached = True
 
     def get(self, path, params=None):
@@ -394,22 +451,40 @@ class _PendingNewestClient(_FakeASCClient):
             return {
                 "data": [
                     _build("build-454", "454", state="PROCESSING"),
-                    _build("build-453", "453", expired=self.older_expired),
+                    _build(
+                        "build-453",
+                        "453",
+                        expired=self.older_expired,
+                        expiration_date=self.older_expiration_date,
+                    ),
                 ],
-                "included": [{"id": "prv-1", "type": "preReleaseVersions", "attributes": {"version": "1.3.18"}}],
+                "included": [
+                    {"id": "prv-1", "type": "preReleaseVersions", "attributes": {"version": "1.3.18"}},
+                    _beta_detail("build-454", "PROCESSING"),
+                    _beta_detail("build-453", self.older_internal_beta_state),
+                ],
             }
         return super().get(path, params)
 
     def get_all(self, path, params=None):
         if path == "/betaGroups/group-1/builds":
-            rows = [{"id": "build-453", "attributes": {"version": "453", "processingState": "VALID",
-                                                     "expired": self.older_expired}}]
+            rows = [
+                {
+                    "id": "build-453",
+                    "attributes": {
+                        "version": "453",
+                        "processingState": "VALID",
+                        "expired": self.older_expired,
+                        "expirationDate": self.older_expiration_date,
+                    },
+                }
+            ]
             return rows if self.older_attached else []
         return super().get_all(path, params)
 
 
 def _ensure(client, *, allow_older_available_fallback=True):
-    return eid.TestFlightInternalDistributor(client=client).ensure(
+    return _verifier(client).ensure(
         marketing_version="1.3.18",
         groups=["Internal Testers"],
         required_testers=["iganapolsky@gmail.com"],
@@ -530,3 +605,117 @@ def test_fallback_reads_each_group_snapshot_once():
     assert result["passed"] is True
     # One read per candidate during the search would be 6; cached search plus final verification is 2.
     assert client.group_build_reads <= 2
+
+
+def test_ios_internal_distribution_requests_expiration_date_and_build_beta_detail():
+    class _RecordingClient(_FakeASCClient):
+        def __init__(self):
+            super().__init__()
+            self.params = []
+
+        def get(self, path, params=None):
+            self.params.append((path, dict(params or {})))
+            return super().get(path, params)
+
+        def get_all(self, path, params=None):
+            self.params.append((path, dict(params or {})))
+            return super().get_all(path, params)
+
+    client = _RecordingClient()
+    result = _ensure(client, allow_older_available_fallback=False)
+
+    assert result["passed"] is True
+    build_calls = [params for path, params in client.params if path == "/builds"]
+    group_calls = [params for path, params in client.params if path == "/betaGroups/group-1/builds"]
+    assert build_calls
+    assert "expirationDate" in build_calls[0]["fields[builds]"].split(",")
+    assert "buildBetaDetail" in build_calls[0]["include"].split(",")
+    assert "internalBuildState" in build_calls[0]["fields[buildBetaDetails]"].split(",")
+    assert group_calls
+    assert "expirationDate" in group_calls[0]["fields[builds]"].split(",")
+
+
+def test_ios_internal_distribution_fails_when_expiration_date_missing_or_past():
+    class _MissingExpDateClient(_FakeASCClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["data"][0]["attributes"].pop("expirationDate", None)
+            return payload
+
+    res_missing = _ensure(_MissingExpDateClient(), allow_older_available_fallback=False)
+    assert res_missing["passed"] is False
+    assert "missing expirationDate" in res_missing["details"]
+
+    class _PastExpDateClient(_FakeASCClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["data"][0]["attributes"]["expirationDate"] = PAST_EXPIRY
+            return payload
+
+    res_past = _ensure(_PastExpDateClient(), allow_older_available_fallback=False)
+    assert res_past["passed"] is False
+    assert "in the past" in res_past["details"]
+
+
+def test_ios_internal_distribution_fails_when_group_snapshot_expiration_date_in_past():
+    class _PastGroupExpClient(_FakeASCClient):
+        def get_all(self, path, params=None):
+            if path == "/betaGroups/group-1/builds":
+                return [
+                    {
+                        "id": "build-453",
+                        "attributes": {
+                            "version": "453",
+                            "processingState": "VALID",
+                            "expired": False,
+                            "expirationDate": PAST_EXPIRY,
+                        },
+                    }
+                ]
+            return super().get_all(path, params)
+
+    result = _ensure(_PastGroupExpClient(), allow_older_available_fallback=False)
+    assert result["passed"] is False
+    assert "selected TestFlight build is not an unexpired VALID build" in result["details"]
+
+
+def test_ios_internal_distribution_fails_when_internal_beta_state_blocked_or_missing():
+    class _BlockedBetaStateClient(_FakeASCClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["included"][1]["attributes"]["internalBuildState"] = "MISSING_EXPORT_COMPLIANCE"
+            return payload
+
+    res_blocked = _ensure(_BlockedBetaStateClient(), allow_older_available_fallback=False)
+    assert res_blocked["passed"] is False
+    assert "MISSING_EXPORT_COMPLIANCE" in res_blocked["details"]
+
+    class _MissingBetaDetailClient(_FakeASCClient):
+        def get(self, path, params=None):
+            payload = super().get(path, params)
+            if path == "/builds":
+                payload["included"] = [item for item in payload["included"] if item["type"] != "buildBetaDetails"]
+            return payload
+
+    res_missing = _ensure(_MissingBetaDetailClient(), allow_older_available_fallback=False)
+    assert res_missing["passed"] is False
+    assert "internalBuildState=None" in res_missing["details"]
+
+
+def test_pending_newest_upload_skips_older_build_with_blocked_beta_state_or_past_expiry():
+    class _BlockedOlder(_PendingNewestClient):
+        older_internal_beta_state = "EXPIRED"
+
+    assert _ensure(_BlockedOlder())["passed"] is False
+
+    class _PastExpiryOlder(_PendingNewestClient):
+        older_expiration_date = PAST_EXPIRY
+
+    assert _ensure(_PastExpiryOlder())["passed"] is False
+
+
+def test_verifier_has_no_mutating_group_attach_helper():
+    assert not hasattr(eid.TestFlightInternalDistributor, "_ensure_build_in_group")
