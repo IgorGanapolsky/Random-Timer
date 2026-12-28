@@ -24,14 +24,18 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -923,6 +927,8 @@ fun TimerSetupScreen(
                                 color = TimerColors.TextPrimary,
                             )
                         },
+                        windowInsets =
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         colors =
                             TopAppBarDefaults.topAppBarColors(
                                 containerColor = TimerColors.BackgroundDark,
@@ -935,9 +941,13 @@ fun TimerSetupScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                                ),
+                            )
                             .padding(horizontal = spacing.outerHorizontal)
-                            .padding(bottom = 16.dp, top = 8.dp)
-                            .navigationBarsPadding(),
+                            .padding(bottom = 16.dp, top = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     primaryStartButtonCaption(
@@ -967,6 +977,7 @@ fun TimerSetupScreen(
                 }
             },
             containerColor = TimerColors.BackgroundDark,
+            contentWindowInsets = WindowInsets.safeDrawing,
             modifier = Modifier.fillMaxSize(),
         ) { paddingValues ->
             LazyColumn(
