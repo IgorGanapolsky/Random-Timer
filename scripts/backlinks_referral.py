@@ -32,7 +32,7 @@ REDDIT_TARGETS = [
 
 PRODUCT_HUNT_CONFIG = {
     "tagline": "Random timer for HIIT, drills & party games — you never know when it fires",
-    "description": """Random Tactical Timer picks a random moment within your chosen time range to fire an alarm.
+    "description": """Random Timer picks a random moment within your chosen time range to fire an alarm.
 
 Set a minimum and maximum duration, press start, and go about your activity. You never know exactly when it goes off — keeping you sharp, alert, and engaged.
 
@@ -63,13 +63,13 @@ BLOG_OUTREACH_TEMPLATES = [
         "target": "fitness_blogs",
         "subject": "Free random interval timer for HIIT coaches",
         "angle": "How random rest intervals improve athletic performance",
-        "cta": "Try Random Tactical Timer (free, no ads)",
+        "cta": "Try Random Timer (free, no ads)",
     },
     {
         "target": "coaching_blogs",
         "subject": "Tool for unpredictable drill timing",
         "angle": "Why coaches should use random timers in training",
-        "cta": "Random Tactical Timer - free app for coaches",
+        "cta": "Random Timer - free app for coaches",
     },
     {
         "target": "productivity_blogs",
@@ -100,7 +100,7 @@ def generate_reddit_post(target: Dict[str, str], app_store_url: str = "", play_s
             "title": "I built a free timer app with truly random rest intervals for HIIT",
             "body": """I got frustrated with traditional interval timers because I always knew exactly when the rest period would end — so I'd unconsciously pace myself.
 
-I built Random Tactical Timer to fix this. You set a min and max time, and it picks a random duration each interval. You genuinely can't predict when the alarm fires.
+I built Random Timer to fix this. You set a min and max time, and it picks a random duration each interval. You genuinely can't predict when the alarm fires.
 
 Been using it for 6 months for my own HIIT sessions and the difference is real — my heart rate stays higher because I can't mentally "prepare" for the next interval.
 
@@ -172,7 +172,7 @@ def generate_blog_outreach(target: Dict[str, str]) -> Dict[str, Any]:
 
 I came across your content on {target['angle'].lower()} and thought you might find this useful.
 
-I built Random Tactical Timer — a free app (iOS + Android) that fires an alarm at a random time within a range you set. {target['angle']}.
+I built Random Timer — a free app (iOS + Android) that fires an alarm at a random time within a range you set. {target['angle']}.
 
 It's completely free with no ads, tracking, or subscriptions. Just thought it might be worth mentioning to your audience.
 

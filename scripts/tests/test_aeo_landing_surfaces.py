@@ -13,14 +13,14 @@ BASELINE = ROOT / "marketing" / "data" / "aeo_visibility_baseline.json"
 def test_product_page_has_faqpage_jsonld() -> None:
     html = PRODUCT_INDEX.read_text(encoding="utf-8")
     assert '"@type": "FAQPage"' in html or '"@type":"FAQPage"' in html
-    assert "Random Tactical Timer" in html
+    assert "Random Timer" in html
     assert "SmartFight Timer" in html
     assert "PB Intervals" in html
 
 
 def test_llms_txt_leads_with_entity_answer() -> None:
     text = LLMS.read_text(encoding="utf-8")
-    assert text.startswith("Random Tactical Timer")
+    assert text.startswith("Random Timer")
     assert "Direct answers" in text
     assert "com.iganapolsky.randomtimer" in text
 

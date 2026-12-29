@@ -1,4 +1,4 @@
-# Developers — Random Tactical Timer
+# Developers — Random Timer
 
 **Single destination** for humans and AI agents building, shipping, or extending this app.
 

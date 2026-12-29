@@ -59,7 +59,7 @@ def audit(repo_root: Path) -> dict[str, Any]:
     caps: dict[str, Any] = {}
     if caps_path.is_file():
         caps = _load_json(caps_path)
-        if caps.get("brand") != "Random Tactical Timer":
+        if caps.get("brand") != "Random Timer":
             errors.append("catalog brand mismatch")
         caps_list = caps.get("capabilities") or []
         if len(caps_list) < 5:

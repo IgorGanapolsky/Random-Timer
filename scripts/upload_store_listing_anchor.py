@@ -92,7 +92,7 @@ def main():
     password = os.environ.get("FASTLANE_PASSWORD", "")
     prompt = (
         "Sign in to App Store Connect using the APPLE_ID and APPLE_PASSWORD from secret values. "
-        "Then go to My Apps > Random Tactical Timer > the current iOS version in Prepare for Submission. "
+        "Then go to My Apps > Random Timer > the current iOS version in Prepare for Submission. "
         "Open the App Store tab and the Screenshots section for en-US. "
         "Replace existing iPhone 6.9-inch and iPad Pro 13-inch screenshots with the PNG files from the uploaded agent resources "
         "(iPhone-6.9-inch/*.png and iPad-Pro-13-inch/*.png). Upload each file to the correct device class."

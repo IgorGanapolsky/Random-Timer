@@ -5,12 +5,12 @@ description: Fail-closed AI visibility controls from Semrush Index 2026 — ment
 
 # Agent AI Visibility
 
-Use when writing store copy, Reddit drafts, FAQ pages, or ranking discovery work for Random Tactical Timer.
+Use when writing store copy, Reddit drafts, FAQ pages, or ranking discovery work for Random Timer.
 
 ## Instructions
 
 1. Track **mentions** and **citations** separately (never one vanity score).
-2. Lead sentences with **Random Tactical Timer** as the grammatical subject.
+2. Lead sentences with **Random Timer** as the grammatical subject.
 3. Place narrative on Citation Core surfaces: owned FAQ, App Store, Play, Reddit, Stack Overflow.
 4. Ship structured summary + FAQ on owned pages (`/ai-visibility/`).
 5. Use `marketing/data/ai_visibility_prompt_pack.json` for free per-platform checks.

@@ -1040,8 +1040,8 @@ jobs:
 
           | Store | Link |
           |-------|------|
-          | Google Play | [Random Tactical Timer on Google Play](https://play.google.com/store/apps/details?id=com.iganapolsky.randomtimer) |
-          | Apple App Store | [Random Tactical Timer on the App Store](https://apps.apple.com/us/app/random-tactical-timer/id6758355312) |
+          | Google Play | [Random Timer on Google Play](https://play.google.com/store/apps/details?id=com.iganapolsky.randomtimer) |
+          | Apple App Store | [Random Timer on the App Store](https://apps.apple.com/us/app/random-tactical-timer/id6758355312) |
 
           ### Release metadata
           - Commit: ${GITHUB_SHA}

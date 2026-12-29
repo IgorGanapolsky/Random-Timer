@@ -167,7 +167,7 @@ def bid_score(intent: str, business: int, kd: int, trap: bool, is_tool: bool) ->
 
 def keyword_to_post_title(keyword: str) -> str:
     phrase = normalize_keyword(keyword)
-    return f"{phrase.title()}: what we learned building Random Tactical Timer"
+    return f"{phrase.title()}: what we learned building Random Timer"
 
 
 def build_backlog(blueprint: Dict[str, Any], max_keywords: int = 240) -> List[Dict[str, Any]]:

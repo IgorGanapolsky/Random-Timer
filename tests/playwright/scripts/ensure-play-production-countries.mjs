@@ -180,7 +180,7 @@ async function main() {
   const playUrl = process.env.PLAY_CONSOLE_URL ?? defaultPlayUrl;
   const countryName = process.env.PLAY_TARGET_COUNTRY ?? "United States";
   const accountName = process.env.PLAY_EXPECTED_ACCOUNT_NAME ?? "IgorGanapolsky";
-  const appName = process.env.PLAY_EXPECTED_APP_NAME ?? "Random Tactical Timer";
+  const appName = process.env.PLAY_EXPECTED_APP_NAME ?? "Random Timer: Reaction Drills";
   const artifactDir =
     process.env.PLAY_COUNTRY_ARTIFACT_DIR ??
     path.resolve(process.cwd(), "test-results/play-production-countries");
