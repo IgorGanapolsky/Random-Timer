@@ -380,7 +380,11 @@ def test_android_setup_screen_has_single_start_timer_cta_and_clear_free_loop_cop
     assert 'repeatLoopDetailTitle(isPro = isPro)' in android_setup
     assert 'repeatLoopDetailSummary(' in android_setup
     assert 'Infinite Loop (Pro: set 1–100 rounds)' in android_setup
-    assert ".navigationBarsPadding()" in android_setup
+    assert (
+        ".navigationBarsPadding()" in android_setup
+        or "WindowInsets.safeDrawing" in android_setup
+    )
+    assert "Quick start:" not in android_setup
 
 
 def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
@@ -392,6 +396,7 @@ def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
     assert '"Start Timer"' in ios_setup
     assert 'PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted))' in ios_setup
     assert "Spacer(minLength: 140)" in ios_setup
+    assert "Quick start:" not in ios_setup
 
 
 def test_repeat_loop_detail_copy_matches_android_on_both_platforms():
