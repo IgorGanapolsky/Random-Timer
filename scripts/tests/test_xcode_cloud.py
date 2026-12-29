@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import re
 import shutil
 import stat
 import subprocess
@@ -443,6 +444,21 @@ class CiScriptsTests(unittest.TestCase):
         info = plistlib.loads(path.read_bytes())
         self.assertEqual(info["WKBackgroundModes"], ["workout-processing"])
         self.assertEqual(info["UIBackgroundModes"], ["audio"])
+
+    def test_siri_and_shortcuts_texts_never_name_apple(self) -> None:
+        # Apple rejects the upload (ITMS-90626) after its pre-upload validation has passed.
+        checked = 0
+        for source in (REPO_ROOT / "native-ios").rglob("*.swift"):
+            code = source.read_text(encoding="utf-8")
+            if "import AppIntents" not in code:
+                continue
+            for line in code[code.index("import AppIntents") :].splitlines():
+                if line.lstrip().startswith("//"):
+                    continue
+                for text in re.findall(r'"([^"]*)"', line):
+                    checked += 1
+                    self.assertNotIn("apple", text.lower(), f"{source.name}: {text}")
+        self.assertGreater(checked, 10)
 
     def test_ci_scripts_exist_are_executable_and_valid_bash(self) -> None:
         ci_dir = REPO_ROOT / "native-ios" / "ci_scripts"

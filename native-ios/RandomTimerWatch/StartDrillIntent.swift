@@ -3,7 +3,7 @@ import AppIntents
 /// Starts a drill from Siri, Shortcuts or the Action button on Apple Watch Ultra.
 struct StartDrillIntent: AppIntent {
     static let title: LocalizedStringResource = "Start a Drill"
-    static let description = IntentDescription("Starts a random timer drill on your Apple Watch.")
+    static let description = IntentDescription("Starts a random timer drill on your watch.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Drill")
