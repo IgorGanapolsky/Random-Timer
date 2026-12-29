@@ -2,26 +2,37 @@ require "json"
 require "tmpdir"
 require "fileutils"
 require "ostruct"
+require_relative "../../native-ios/fastlane/adhoc_helpers"
 
 $lanes = {}
 $calls = []
 $targets = []
 
 class HarnessUI
-  def user_error!(message); raise message; end
-  def message(*); end
-  def important(*); end
-  def success(*); end
+  def user_error!(message); raise IOSAdHoc::Error, message; end
+  def message(*)
+    # Stub that discards Fastlane informational messages during tests.
+  end
+  def important(*)
+    # Stub that discards Fastlane warning messages during tests.
+  end
+  def success(*)
+    # Stub that discards Fastlane success messages during tests.
+  end
 end
 UI = HarnessUI.new
 
 class Harness
-  def default_platform(*); end
+  def default_platform(*)
+    # Stub that ignores the platform declaration; lanes are stored globally.
+  end
   def platform(_name); yield; end
-  def desc(*); end
+  def desc(*)
+    # Stub that ignores lane descriptions, which tests do not need.
+  end
   def lane(name, &block); $lanes[name] = block; end
 
-  def method_missing(name, *args, **kwargs, &block)
+  def method_missing(name, *args, **kwargs, &_block)
     options = args.first.is_a?(Hash) ? args.first : kwargs
     $calls << [name.to_s, options]
     case name
@@ -42,7 +53,7 @@ class Harness
     when :latest_testflight_build_number
       600
     else
-      raise "Unexpected Fastlane action: #{name}"
+      raise ArgumentError, "Unexpected Fastlane action: #{name}"
     end
   end
 
@@ -78,12 +89,13 @@ class FakeProject
       FakeTarget.new("RandomTimerUITests", "bundle.ui-testing", "com.igorganapolsky.randomtimer.uitests")
     ]
   end
-  def save; end
+  def save
+    # Stub that leaves the in-memory project changes available for assertions.
+  end
 end
 
 $project = FakeProject.new
 root = ARGV.fetch(0)
-require File.join(root, "native-ios/fastlane/adhoc_helpers.rb")
 IOSAdHoc.define_singleton_method(:open_project) { $project }
 IOSAdHoc.define_singleton_method(:helper) do |*args, input: nil|
   $calls << ["helper:" + args.first, { args: args.drop(1), input: input }]

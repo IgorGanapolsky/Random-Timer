@@ -25,7 +25,8 @@ MAIN_BUNDLE = "com.igorganapolsky.randomtimer"
 FIREBASE_BASE = "https://firebaseappdistribution.googleapis.com/"
 APPLE_BASE = "https://api.appstoreconnect.apple.com/"
 UDID_RE = re.compile(r"(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})")
-IOS_APP_RE = re.compile(r"1:([0-9]+):ios:[a-fA-F0-9]+")
+IOS_APP_RE = re.compile(r"1:(\d+):ios:[a-fA-F0-9]+", re.ASCII)
+LIST_SEPARATOR_RE = re.compile(r"[,\s]+")
 
 
 class AdHocError(RuntimeError):
@@ -42,7 +43,7 @@ def required(name: str) -> str:
 def split_list(*values: str) -> list[str]:
     result: list[str] = []
     for value in values:
-        for item in re.split(r"[,\s]+", value or ""):
+        for item in LIST_SEPARATOR_RE.split(value or ""):
             if item and item not in result:
                 result.append(item)
     return result
@@ -59,7 +60,7 @@ def parse_devices(*values: str) -> list[str]:
     devices: list[str] = []
     seen: set[str] = set()
     for value in values:
-        for item in re.split(r"[,\s]+", value or ""):
+        for item in LIST_SEPARATOR_RE.split(value or ""):
             if not item:
                 continue
             if not UDID_RE.fullmatch(item):
@@ -72,10 +73,7 @@ def parse_devices(*values: str) -> list[str]:
 
 
 def devices_from_env() -> list[str]:
-    return parse_devices(
-        os.environ.get("IOS_ADHOC_DEVICE_UDIDS", ""),
-        os.environ.get("IOS_ADHOC_DEVICE_UDIDS_INPUT", ""),
-    )
+    return parse_devices(os.environ.get("IOS_ADHOC_DEVICE_UDIDS", ""))
 
 
 def decode_plist(raw: bytes) -> tuple[bytes, dict]:
@@ -164,7 +162,7 @@ def request_json(
     except urllib.error.HTTPError as exc:
         # Do not include response bodies or URLs: they can contain device identifiers.
         raise AdHocError(f"{method} request failed with HTTP {exc.code}.") from None
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except OSError:
         raise AdHocError(f"{method} request failed due to a network error.") from None
     if not content:
         return {}
@@ -244,6 +242,31 @@ def check_existing_certificate() -> None:
             )
 
 
+def register_new_devices(devices: list[str], by_udid: dict[str, dict], token: str) -> int:
+    registered = 0
+    for device in devices:
+        if device.upper() in by_udid:
+            continue
+        suffix = b64url(os.urandom(6))
+        request_json(
+            "POST",
+            APPLE_BASE + "v1/devices",
+            token,
+            payload={
+                "data": {
+                    "type": "devices",
+                    "attributes": {
+                        "name": f"Random Timer Ad Hoc {suffix}",
+                        "platform": "IOS",
+                        "udid": device,
+                    },
+                }
+            },
+        )
+        registered += 1
+    return registered
+
+
 def register_devices(bundle_ids: list[str]) -> None:
     devices = devices_from_env()
     mask(devices)
@@ -271,33 +294,13 @@ def register_devices(bundle_ids: list[str]) -> None:
         if attrs is not None and attrs.get("status") != "ENABLED":
             raise AdHocError("A requested device is disabled in Apple Developer; enable it manually.")
 
-    registered = 0
-    for device in devices:
-        if device.upper() in by_udid:
-            continue
-        suffix = b64url(os.urandom(6))
-        request_json(
-            "POST",
-            APPLE_BASE + "v1/devices",
-            token,
-            payload={
-                "data": {
-                    "type": "devices",
-                    "attributes": {
-                        "name": f"Random Timer Ad Hoc {suffix}",
-                        "platform": "IOS",
-                        "udid": device,
-                    },
-                }
-            },
-        )
-        registered += 1
+    registered = register_new_devices(devices, by_udid, token)
 
     enabled = any(
         a.get("status") == "ENABLED" and a.get("platform") == "IOS" for a in by_udid.values()
     )
     if not devices and not enabled:
-        raise AdHocError("No enabled devices. Set IOS_ADHOC_DEVICE_UDIDS or provide the device input.")
+        raise AdHocError("No enabled devices. Set IOS_ADHOC_DEVICE_UDIDS.")
     print(f"Ad Hoc devices: {registered} newly registered, {len(devices) - registered} already registered.")
 
 
@@ -409,7 +412,34 @@ def firebase_call(session, method: str, path: str, **kwargs) -> dict:
     return response.json() if response.content else {}
 
 
+def safe_upload_path(path: Path) -> Path:
+    # Restrict Firebase uploads to IPA files in temporary build directories.
+    allowed_roots = [tempfile.gettempdir()]
+    runner_temp = os.environ.get("RUNNER_TEMP")
+    if runner_temp:
+        allowed_roots.append(runner_temp)
+    if ".." in path.parts or path.suffix != ".ipa":
+        raise AdHocError("Upload path must name an .ipa file without parent directory segments.")
+    try:
+        if os.path.islink(path):
+            raise AdHocError("Upload path must not be a symbolic link.")
+        raw = os.path.realpath(os.fspath(path))
+        for allowed_root in allowed_roots:
+            base = os.path.realpath(allowed_root)
+            prefix = base + os.sep
+            if not raw.startswith(prefix):
+                continue
+            relative = os.path.relpath(raw, base)
+            fullpath = os.path.normpath(os.path.join(base, relative))
+            if fullpath.startswith(prefix):
+                return Path(fullpath)
+    except (OSError, ValueError):
+        raise AdHocError("Invalid IPA upload path.") from None
+    raise AdHocError("IPA upload path must be inside a temporary build directory.")
+
+
 def upload(path: Path, expected: list[str], session=None, sleep=time.sleep) -> str:
+    path = safe_upload_path(path)
     info = verify_ipa(path, expected)
     _, app_id = firebase_config()
     match = IOS_APP_RE.fullmatch(app_id)
@@ -487,11 +517,8 @@ def main() -> int:
             write_private(ROOT / "native-ios/RandomTimer/GoogleService-Info.plist", data)
             print("Firebase iOS configuration validated and written.")
         elif args.command == "mask-devices":
-            raw = [
-                os.environ.get("IOS_ADHOC_DEVICE_UDIDS", ""),
-                os.environ.get("IOS_ADHOC_DEVICE_UDIDS_INPUT", ""),
-            ]
-            mask([item for value in raw for item in re.split(r"[,\s]+", value) if item])
+            raw = os.environ.get("IOS_ADHOC_DEVICE_UDIDS", "")
+            mask([item for item in LIST_SEPARATOR_RE.split(raw) if item])
             devices = devices_from_env()
             print(f"Validated {len(devices)} device identifier(s).")
         elif args.command == "register-devices":

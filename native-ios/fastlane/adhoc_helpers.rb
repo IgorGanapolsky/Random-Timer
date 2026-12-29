@@ -2,8 +2,12 @@ require "json"
 require "open3"
 require "tmpdir"
 require "fileutils"
+# Load on demand so other Fastlane lanes and tests do not require this dependency.
+autoload :Xcodeproj, "xcodeproj"
 
 module IOSAdHoc
+  class Error < RuntimeError; end
+
   PROJECT = File.expand_path("../RandomTimer.xcodeproj", __dir__)
   HELPER = File.expand_path("../../scripts/ios_firebase_adhoc.py", __dir__)
   SIGNED_TYPES = %w[
@@ -40,14 +44,13 @@ module IOSAdHoc
       value = settings[key]
       return value.to_s unless value.nil? || value.to_s.empty?
       conditional = settings.keys.select { |k| k.to_s.start_with?("#{key}[") }.map { |k| settings[k].to_s }.reject(&:empty?).uniq
-      raise "Unsupported conditional #{key} for target #{target.name}" if conditional.length > 1
+      raise Error, "Unsupported conditional #{key} for target #{target.name}" if conditional.length > 1
       return conditional.first if conditional.length == 1
     end
     nil
   end
 
   def self.open_project
-    require "xcodeproj"
     Xcodeproj::Project.open(PROJECT)
   end
 
@@ -56,7 +59,7 @@ module IOSAdHoc
     project.native_targets.each do |target|
       type = target.product_type.to_s
       next if UNSIGNED_TYPES.include?(type)
-      raise "Unsupported Xcode product type #{type} for target #{target.name}" unless SIGNED_TYPES.include?(type)
+      raise Error, "Unsupported Xcode product type #{type} for target #{target.name}" unless SIGNED_TYPES.include?(type)
 
       bundle = setting(target, project, "Release", "PRODUCT_BUNDLE_IDENTIFIER").to_s
       5.times do
@@ -69,14 +72,14 @@ module IOSAdHoc
         break if previous == bundle
       end
       unless bundle.match?(/\A[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\z/)
-        raise "Could not resolve a bundle identifier for target #{target.name}"
+        raise Error, "Could not resolve a bundle identifier for target #{target.name}"
       end
       result << { name: target.name, bundle: bundle }
     end
     main = result.find { |t| t[:bundle] == "com.igorganapolsky.randomtimer" }
-    raise "Main Random Timer target was not found" unless main
+    raise Error, "Main Random Timer target was not found" unless main
     bundles = result.map { |t| t[:bundle] }
-    raise "Multiple signed targets share a bundle identifier" unless bundles.uniq.length == bundles.length
+    raise Error, "Multiple signed targets share a bundle identifier" unless bundles.uniq.length == bundles.length
     result
   end
 
@@ -88,7 +91,7 @@ module IOSAdHoc
       name = ENV["sigh_#{bundle}_adhoc_profile-name"].to_s
       path = ENV["sigh_#{bundle}_adhoc_profile-path"].to_s
       if name.empty? || path.empty?
-        raise "No Ad Hoc profile for #{bundle}. Run the iOS Ad Hoc Provisioning workflow first."
+        raise Error, "No Ad Hoc profile for #{bundle}. Run the iOS Ad Hoc Provisioning workflow first."
       end
       profiles[bundle] = name
       paths[bundle] = path
@@ -101,7 +104,7 @@ module IOSAdHoc
     options = input.nil? ? {} : { stdin_data: input }
     output, error, status = Open3.capture3(*command, **options)
     puts output unless output.empty?
-    raise(error.strip.empty? ? "Ad Hoc helper failed" : error.strip) unless status.success?
+    raise Error, (error.strip.empty? ? "Ad Hoc helper failed" : error.strip) unless status.success?
     output
   end
 
@@ -111,7 +114,7 @@ module IOSAdHoc
     project.native_targets.each do |target|
       next unless names.include?(target.name)
       config = target.build_configurations.find { |c| c.name == "Release" }
-      raise "Release configuration missing for target #{target.name}" unless config
+      raise Error, "Release configuration missing for target #{target.name}" unless config
       config.build_settings["CURRENT_PROJECT_VERSION"] = build_number.to_s
       config.build_settings.keys.each do |key|
         if key.to_s.start_with?("CURRENT_PROJECT_VERSION[")

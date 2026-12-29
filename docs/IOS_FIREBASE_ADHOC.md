@@ -6,7 +6,7 @@ The workflows become available on the default branch after this change is merged
 
 ## One-time provisioning
 
-1. Choose the devices to register. The preferred option is to save a comma- or newline-separated list in the repository Actions secret `IOS_ADHOC_DEVICE_UDIDS`. Alternatively, enter the list in the provisioning workflow's `device_udids` input. This repository is public, so prefer the secret: workflow inputs should not be treated as secret storage. Never commit device identifiers.
+1. Choose the devices to register. Save a comma- or newline-separated list in the repository Actions secret `IOS_ADHOC_DEVICE_UDIDS`. The provisioning workflow reads device identifiers only from this secret because this repository is public. Never commit device identifiers or pass them as workflow inputs.
 2. New embedded targets, such as an Apple Watch app or its widget, must already have their App ID and required capabilities registered in Apple Developer. The workflows discover all signed application and extension targets from `native-ios/RandomTimer.xcodeproj`.
 3. In GitHub Actions, open **iOS Ad Hoc Provisioning**, select `develop`, and run it. Approve the `firebase-signoff` deployment if you intend to provision the devices.
 4. Check that the run succeeds. It stores Ad Hoc profiles under `profiles/adhoc` in the private `IgorGanapolsky/random-timer-certificates` repository.

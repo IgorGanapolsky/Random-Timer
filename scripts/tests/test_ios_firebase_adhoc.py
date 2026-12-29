@@ -101,14 +101,34 @@ def test_workflows_are_manual_and_require_firebase_signoff(path, command, name):
             subprocess.run(["bash", "-n"], input=run, text=True, check=True)
 
 
-def test_provisioning_workflow_reads_secret_or_optional_input():
+def test_provisioning_workflow_reads_devices_only_from_secret():
     data = workflow(PROV)
     job = data["jobs"]["provision"]
     assert job["env"]["IOS_ADHOC_DEVICE_UDIDS"] == expr("secrets.IOS_ADHOC_DEVICE_UDIDS")
-    assert job["env"]["IOS_ADHOC_DEVICE_UDIDS_INPUT"] == expr("inputs.device_udids")
+    assert "IOS_ADHOC_DEVICE_UDIDS_INPUT" not in job["env"]
     inputs = data["on"]["workflow_dispatch"]["inputs"]
-    assert inputs["device_udids"]["default"] == ""
+    assert list(inputs) == ["refresh_profiles"]
+    assert "device_udids" not in PROV.read_text()
     assert inputs["refresh_profiles"]["default"] == "false"
+
+
+@pytest.mark.parametrize("path", [DIST, PROV])
+def test_workflows_install_hash_locked_binary_python_dependencies(path):
+    data = workflow(path)
+    installs = [
+        line.strip()
+        for job in data["jobs"].values()
+        for step in job["steps"]
+        for line in step.get("run", "").splitlines()
+        if "pip install" in line
+    ]
+    lock = "scripts/requirements-ios-firebase-adhoc.txt"
+    assert installs == [f"python3 -m pip install --require-hashes --only-binary=:all: -r {lock}"]
+    packages = (ROOT / lock).read_text().replace(chr(92) + chr(10), " ").splitlines()
+    requirements = [line for line in packages if line.strip() and not line.lstrip().startswith("#")]
+    assert requirements
+    for requirement in requirements:
+        assert "==" in requirement and "--hash=sha256:" in requirement
 
 
 def test_testflight_lane_no_longer_has_dormant_firebase_upload():
@@ -252,8 +272,7 @@ def mock_apple(monkeypatch, existing, bundles=(MAIN, WIDGET)):
 
 
 def test_register_devices_is_additive_and_does_not_echo_ids(monkeypatch, capsys):
-    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS", DEVICE)
-    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS_INPUT", OTHER_DEVICE + "," + DEVICE.lower())
+    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS", DEVICE + "," + OTHER_DEVICE + "\n" + DEVICE.lower())
     posts = mock_apple(monkeypatch, [device(DEVICE)])
     adhoc.register_devices([MAIN, WIDGET])
     assert len(posts) == 1
@@ -265,7 +284,7 @@ def test_register_devices_is_additive_and_does_not_echo_ids(monkeypatch, capsys)
 
 
 def test_invalid_device_error_does_not_echo_input(monkeypatch):
-    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS_INPUT", "private-invalid-device")
+    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS", "private-invalid-device")
     with pytest.raises(adhoc.AdHocError) as error:
         adhoc.devices_from_env()
     assert "private-invalid-device" not in str(error.value)
@@ -300,8 +319,9 @@ def test_registration_requires_a_device(monkeypatch):
     ({"ApplicationIdentifierPrefix": ["OTHERTEAM1"]}, "does not match"),
 ])
 def test_profile_validation_rejects_non_adhoc_or_mismatched_profiles(changes, message):
+    provisioning_profile = profile(**changes)
     with pytest.raises(adhoc.AdHocError, match=message):
-        adhoc.check_profile(profile(**changes), MAIN)
+        adhoc.check_profile(provisioning_profile, MAIN)
 
 
 def make_ipa(tmp_path, bundles=(MAIN, WIDGET), app_store=False):
@@ -369,6 +389,65 @@ def test_upload_uses_derived_app_and_distributes_to_testers(monkeypatch, tmp_pat
 def test_upload_blocks_app_store_or_incomplete_ipa(monkeypatch, tmp_path, app_store, expected):
     monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
     session = Session()
+    ipa = make_ipa(tmp_path, app_store=app_store)
     with pytest.raises(adhoc.AdHocError):
-        adhoc.upload(make_ipa(tmp_path, app_store=app_store), expected, session=session, sleep=lambda _: None)
+        adhoc.upload(ipa, expected, session=session, sleep=lambda _: None)
     assert session.requests == []
+
+def test_device_identifiers_ignore_removed_workflow_input(monkeypatch, capsys):
+    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS_INPUT", OTHER_DEVICE)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert adhoc.devices_from_env() == []
+    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS", DEVICE)
+    monkeypatch.setattr(adhoc.sys, "argv", ["ios_firebase_adhoc.py", "mask-devices"])
+    assert adhoc.main() == 0
+    output = capsys.readouterr().out
+    assert "::add-mask::" + DEVICE in output
+    assert OTHER_DEVICE not in output
+
+
+@pytest.mark.parametrize("kind", ["outside", "parent", "extension", "symlink", "directory_symlink", "prefix"])
+def test_upload_rejects_unsafe_paths(monkeypatch, tmp_path, kind):
+    allowed = tmp_path / "build"
+    outside = tmp_path / "build-other"
+    allowed.mkdir()
+    outside.mkdir()
+    inside_ipa = make_ipa(allowed)
+    outside_ipa = make_ipa(outside)
+    monkeypatch.setattr(adhoc.tempfile, "gettempdir", lambda: str(allowed))
+    monkeypatch.delenv("RUNNER_TEMP", raising=False)
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+
+    if kind == "outside":
+        ipa = outside_ipa
+    elif kind == "parent":
+        ipa = allowed / ".." / "build" / inside_ipa.name
+    elif kind == "extension":
+        ipa = allowed / "private.txt"
+        ipa.write_bytes(inside_ipa.read_bytes())
+    elif kind == "symlink":
+        ipa = allowed / "link.ipa"
+        ipa.symlink_to(outside_ipa)
+    elif kind == "directory_symlink":
+        (allowed / "linked").symlink_to(outside, target_is_directory=True)
+        ipa = allowed / "linked" / outside_ipa.name
+    else:
+        ipa = Path(str(outside) + "/" + outside_ipa.name)
+
+    session = Session()
+    with pytest.raises(adhoc.AdHocError):
+        adhoc.upload(ipa, [MAIN, WIDGET], session=session, sleep=lambda _: None)
+    assert session.requests == []
+
+
+def test_upload_accepts_ipa_in_runner_temp(monkeypatch, tmp_path):
+    system_temp = tmp_path / "system"
+    runner_temp = tmp_path / "runner"
+    system_temp.mkdir()
+    runner_temp.mkdir()
+    monkeypatch.setattr(adhoc.tempfile, "gettempdir", lambda: str(system_temp))
+    monkeypatch.setenv("RUNNER_TEMP", str(runner_temp))
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    session = Session()
+    release = adhoc.upload(make_ipa(runner_temp), [MAIN, WIDGET], session=session, sleep=lambda _: None)
+    assert release.endswith("/releases/r1")

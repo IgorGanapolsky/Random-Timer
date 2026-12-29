@@ -3,11 +3,6 @@ name: iOS Ad Hoc Provisioning
 on:
   workflow_dispatch:
     inputs:
-      device_udids:
-        description: "Optional comma-separated UDIDs. Prefer the IOS_ADHOC_DEVICE_UDIDS secret."
-        required: false
-        default: ""
-        type: string
       refresh_profiles:
         description: "Regenerate Ad Hoc profiles only"
         required: false
@@ -44,7 +39,6 @@ jobs:
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
       MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
       IOS_ADHOC_DEVICE_UDIDS: ${{ secrets.IOS_ADHOC_DEVICE_UDIDS }}
-      IOS_ADHOC_DEVICE_UDIDS_INPUT: ${{ inputs.device_udids }}
       IOS_ADHOC_REFRESH_PROFILES: ${{ inputs.refresh_profiles && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +68,7 @@ jobs:
 
 
       - name: Install App Store Connect dependencies
-        run: python3 -m pip install cryptography
+        run: "python3 -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-ios-firebase-adhoc.txt"
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
