@@ -21,6 +21,9 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     private let liveActivityService: TimerLiveActivityHandling
     private let backgroundVoiceKeepAliveService: BackgroundVoiceKeepAliveHandling
     private var isAppBackgrounded = false
+    /// Saved Pro settings that wait for the App Store to confirm Pro, which takes a moment after every launch.
+    private var heldBackConfig: TimerConfig?
+    private var entitlementObserver: AnyCancellable?
 
     func consumeQualifiedTrainingPaywallPending() {
         qualifiedTrainingPaywallPending = false
@@ -49,7 +52,8 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         storageService: TimerStorage = StorageService(),
         notificationService: TimerNotificationHandling = NotificationService(),
         liveActivityService: TimerLiveActivityHandling = LiveActivityService(),
-        backgroundVoiceKeepAliveService: BackgroundVoiceKeepAliveHandling = BackgroundVoiceKeepAliveService.shared
+        backgroundVoiceKeepAliveService: BackgroundVoiceKeepAliveHandling = BackgroundVoiceKeepAliveService.shared,
+        proManager: ProManager = .shared
     ) {
         self.storageService = storageService
         self.notificationService = notificationService
@@ -59,7 +63,14 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         // Load config synchronously from storage to avoid UI flicker.
         // Clamp to current Pro entitlement so expired Pro users don't retain Pro-only values.
         let rawConfig = storageService.loadConfigSync() ?? .default
-        self.config = rawConfig.clamped(isPro: ProManager.shared.isPro)
+        let allowedConfig = rawConfig.clamped(isPro: proManager.isPro)
+        self.config = allowedConfig
+        if allowedConfig != rawConfig {
+            heldBackConfig = rawConfig
+            entitlementObserver = proManager.$entitlementLevel.sink { [weak self] level in
+                self?.restoreHeldBackConfig(isPro: level.isPro)
+            }
+        }
 
         // Wire Bluetooth/CarPlay media button and notification action callbacks.
         // Media button behavior must match timer-circle tap (silence + stay on timer screen).
@@ -127,6 +138,8 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     func updateConfig(_ newConfig: TimerConfig) {
         let previousConfig = config
         config = newConfig
+        // The user's newest choice wins over what was saved last time.
+        heldBackConfig = nil
 
         // A range the user picks is final: the one-time move away from the old 30-120s default
         // must not undo it.
@@ -199,12 +212,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         )
 
         timerState = state
-        if ProManager.shared.isPro && state.config.voiceEnabled {
-            AIVoiceCalloutService.shared.beginSession(
-                totalDurationSeconds: Int(state.targetDuration),
-                gender: state.config.voiceGender
-            )
-        }
+        beginVoiceSessionIfNeeded(for: state)
         updateBackgroundVoiceKeepAliveIfNeeded()
 
         AnalyticsService.shared.track(AnalyticsEvents.timerStarted, properties: [
@@ -232,6 +240,14 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         // Schedule notification with the configured alarm sound
         await notificationService.scheduleAlarmNotification(at: state.endDate, soundType: state.config.soundType)
         await scheduleBackgroundVoiceNotificationsIfNeeded(for: current)
+    }
+
+    private func beginVoiceSessionIfNeeded(for state: TimerState) {
+        guard ProManager.shared.isPro, state.config.voiceEnabled else { return }
+        AIVoiceCalloutService.shared.beginSession(
+            totalDurationSeconds: Int(state.targetDuration),
+            gender: state.config.voiceGender
+        )
     }
 
     func cancelTimer() async {
@@ -464,6 +480,18 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         }
     }
 
+    /// Counts a round whose alarm ended while the app was in the background, also when the loop goes on.
+    private func recordBackgroundCompletion(of round: TimerState, source: String) {
+        StoreReviewManager.shared.recordCompletion()
+        recordTrainingSessionCompleted()
+        AnalyticsService.shared.track(AnalyticsEvents.timerCompleted, properties: [
+            "target_duration": round.targetDuration,
+            "source": source,
+            AnalyticsProperties.entitlementLevel: ProManager.shared.entitlementLevel.rawValue,
+        ])
+        AnalyticsService.shared.trackFirstTimerCompletedIfNeeded()
+    }
+
     func handleForeground() async {
         isAppBackgrounded = false
         updateBackgroundVoiceKeepAliveIfNeeded()
@@ -488,26 +516,13 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
                     notificationService.clearNotificationTapFlag()
                     isAlarmSilenced = true
 
-                    if state.config.repeatEnabled {
-                        if state.hasNextRound {
-                            await continueLoop(alarmEndedAt: alarmStart.addingTimeInterval(alarmDuration))
-                        } else {
-                            state.status = .complete
-                            state.alarmTimeRemaining = 0
-                            timerState = state
-                        }
+                    recordBackgroundCompletion(of: state, source: "foreground_return_alarm_expired")
+                    if state.hasNextRound {
+                        await continueLoop(alarmEndedAt: alarmStart.addingTimeInterval(alarmDuration))
                     } else {
                         state.status = .complete
                         state.alarmTimeRemaining = 0
                         timerState = state
-                        StoreReviewManager.shared.recordCompletion()
-                        recordTrainingSessionCompleted()
-                        AnalyticsService.shared.track(AnalyticsEvents.timerCompleted, properties: [
-                            "target_duration": state.targetDuration,
-                            "source": "foreground_return_alarm_expired",
-                            AnalyticsProperties.entitlementLevel: ProManager.shared.entitlementLevel.rawValue,
-                        ])
-                        AnalyticsService.shared.trackFirstTimerCompletedIfNeeded()
                     }
                     return
                 } else {
@@ -565,6 +580,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
                 notificationService.clearNotificationTapFlag()
                 await endLiveActivity()
 
+                recordBackgroundCompletion(of: state, source: "foreground_return_timer_and_alarm_expired")
                 if state.hasNextRound {
                     await continueLoop(alarmEndedAt: alarmStartDate.addingTimeInterval(alarmDuration))
                 } else {
@@ -573,14 +589,6 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
                     state.alarmTimeRemaining = 0
                     state.alarmStartedAt = alarmStartDate
                     timerState = state
-                    StoreReviewManager.shared.recordCompletion()
-                    recordTrainingSessionCompleted()
-                    AnalyticsService.shared.track(AnalyticsEvents.timerCompleted, properties: [
-                        "target_duration": state.targetDuration,
-                        "source": "foreground_return_timer_and_alarm_expired",
-                        AnalyticsProperties.entitlementLevel: ProManager.shared.entitlementLevel.rawValue,
-                    ])
-                    AnalyticsService.shared.trackFirstTimerCompletedIfNeeded()
                 }
                 return
             }
@@ -653,6 +661,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         )
 
         timerState = newState
+        beginVoiceSessionIfNeeded(for: newState)
         updateBackgroundVoiceKeepAliveIfNeeded()
 
         // Save state for recovery
@@ -728,11 +737,10 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         return TimeInterval.random(in: lower...max)
     }
 
-    private func loadSavedConfig() async {
-        if let saved = await storageService.loadConfig() {
-            // Clamp to current Pro entitlement so expired Pro users don't retain Pro-only values.
-            config = saved.clamped(isPro: ProManager.shared.isPro)
-        }
+    private func restoreHeldBackConfig(isPro: Bool) {
+        guard isPro, let saved = heldBackConfig else { return }
+        heldBackConfig = nil
+        config = saved.clamped(isPro: true)
     }
 
     private func restoreActiveTimer() async {

@@ -20,6 +20,7 @@ import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import com.iganapolsky.randomtimer.domain.model.sanitizedStoredRange
 import com.iganapolsky.randomtimer.domain.repository.TimerRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,8 +38,7 @@ class TimerRepositoryImpl
          * Applied on load only — save paths are unchanged so the original values remain persisted
          * and can be restored if the user re-subscribes.
          */
-        private fun TimerConfig.clampedForPro(): TimerConfig {
-            val level = proManager.entitlementLevel.value
+        private fun TimerConfig.clampedForPro(level: EntitlementLevel): TimerConfig {
             val isPro = level.isPro
             val maxAllowed =
                 if (isPro && useExtendedRange) {
@@ -60,6 +60,7 @@ class TimerRepositoryImpl
                 maxSeconds = sanitizedRange.second,
                 soundType = clampedSound,
                 useExtendedRange = if (isPro) useExtendedRange else false,
+                repeatRounds = if (isPro) repeatRounds else 0,
             )
         }
 
@@ -94,7 +95,10 @@ class TimerRepositoryImpl
                 restSeconds = this[KEY_REST_SECONDS] ?: 0,
             )
 
-        override fun getTimerConfig(): Flow<TimerConfig> = dataStore.data.map { preferences -> preferences.toStoredConfig().clampedForPro() }
+        override fun getTimerConfig(): Flow<TimerConfig> =
+            combine(dataStore.data, proManager.entitlementLevel) { preferences, level ->
+                preferences.toStoredConfig().clampedForPro(level)
+            }
 
         override suspend fun saveTimerConfig(config: TimerConfig) {
             dataStore.edit { preferences ->
