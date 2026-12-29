@@ -1,0 +1,4 @@
+interface:
+  display_name: "Timer Firebase delivery"
+  short_description: "Verify internal iPhone and Android tester builds"
+  default_prompt: "Use $rtt-firebase-delivery to check the current internal builds and resolve delivery blockers."

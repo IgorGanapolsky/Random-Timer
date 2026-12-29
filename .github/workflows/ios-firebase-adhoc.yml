@@ -1,13 +1,38 @@
 name: iOS Firebase Ad Hoc Distribution
 
 on:
+  # A direct dispatch checks access and signing readiness only.
   workflow_dispatch:
+  workflow_call:
     inputs:
-      build_number:
-        description: "Optional build number override"
+      distribute:
+        type: boolean
+        default: false
+    secrets:
+      APPSTORE_KEY_ID:
+        required: true
+      APPSTORE_ISSUER_ID:
+        required: true
+      APPSTORE_PRIVATE_KEY:
+        required: true
+      APPLE_TEAM_ID:
+        required: true
+      MATCH_GIT_URL:
+        required: true
+      MATCH_PASSWORD:
+        required: true
+      MATCH_GIT_BASIC_AUTHORIZATION:
+        required: true
+      GOOGLE_SERVICE_INFO_PLIST:
+        required: true
+      FIREBASE_SERVICE_ACCOUNT_JSON:
         required: false
-        default: ""
-        type: string
+      FIREBASE_IOS_SERVICE_ACCOUNT_JSON:
+        required: false
+      FIREBASE_REQUIRED_TESTER_EMAIL:
+        required: true
+      POSTHOG_API_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -17,9 +42,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    name: Verify Firebase and Apple profiles
+    if: >-
+      github.repository == 'IgorGanapolsky/Random-Timer' &&
+      (github.ref == 'refs/heads/develop' ||
+      startsWith(github.ref, 'refs/heads/release/') ||
+      startsWith(github.ref, 'refs/heads/hotfix/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: "python3 -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-ios-firebase-adhoc.txt"
+      - name: Verify iOS access and active profiles without sending a build
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          FIREBASE_IOS_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_IOS_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/timer_delivery_health.py ios
+
   distribute:
     name: Distribute Ad Hoc iOS build to Firebase
+    needs: preflight
     if: >-
+      inputs.distribute == true && needs.preflight.result == 'success' &&
       github.repository == 'IgorGanapolsky/Random-Timer' &&
       (github.ref == 'refs/heads/develop' ||
       startsWith(github.ref, 'refs/heads/release/') ||
@@ -41,15 +96,13 @@ jobs:
       FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
       FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "6"
       GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
-      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-      FIREBASE_INTERNAL_GROUPS: ${{ vars.FIREBASE_INTERNAL_GROUPS }}
-      FIREBASE_INTERNAL_TESTERS: ${{ vars.FIREBASE_INTERNAL_TESTERS || secrets.FIREBASE_INTERNAL_TESTERS }}
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_IOS_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
       FIREBASE_REQUIRED_TESTER_EMAIL: ${{ secrets.FIREBASE_REQUIRED_TESTER_EMAIL }}
       POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
-      IOS_ADHOC_BUILD_NUMBER: ${{ inputs.build_number }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup Python
@@ -60,16 +113,16 @@ jobs:
       - name: Fail fast on required secrets
         env:
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |
           set -euo pipefail
-          for name in APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID MATCH_GIT_URL MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION APPSTORE_PRIVATE_KEY ADMIN_TOKEN GOOGLE_SERVICE_INFO_PLIST FIREBASE_SERVICE_ACCOUNT_JSON; do
+          for name in APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID MATCH_GIT_URL MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION APPSTORE_PRIVATE_KEY FIREBASE_REQUIRED_TESTER_EMAIL GOOGLE_SERVICE_INFO_PLIST FIREBASE_SERVICE_ACCOUNT_JSON; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required secret: $name"
               exit 1
             fi
           done
           echo "ADHOC_ASC_KEY_PATH=${RUNNER_TEMP}/adhoc-asc.p8" >> "$GITHUB_ENV"
+          echo "IOS_ADHOC_BUILD_NUMBER=$((10000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "ADHOC_PYTHON=python3" >> "$GITHUB_ENV"
 
       - name: Install signing and Firebase dependencies
@@ -100,23 +153,19 @@ jobs:
           printf '%s' "$APPSTORE_PRIVATE_KEY" > "$ADHOC_ASC_KEY_PATH"
           python3 scripts/normalize_pem.py "$ADHOC_ASC_KEY_PATH"
 
-      - name: Configure git credentials for match
-        env:
-          GIT_AUTH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-        run: |
-          set -euo pipefail
-          git config --global url."https://x-access-token:${GIT_AUTH_TOKEN}@github.com/".insteadOf "https://github.com/"
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
       - name: Build Ad Hoc IPA and upload to Firebase
         working-directory: native-ios
-        run: fastlane ios firebase_adhoc
+        run: |
+          # Profiles can contain personal data. Keep signing output on the ephemeral runner.
+          if ! fastlane ios firebase_adhoc > "$RUNNER_TEMP/adhoc.log" 2>&1; then
+            echo "::error::Ad hoc delivery failed. Check signing and the Firebase release before retrying."
+            exit 1
+          fi
+          echo "Firebase accepted tester distribution for build $IOS_ADHOC_BUILD_NUMBER at $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up credentials
         if: always()
         run: |
           set -euo pipefail
           rm -f "${RUNNER_TEMP}/adhoc-asc.p8"
-          git config --global --unset-all 'url\.https://x-access-token:.*\.insteadof' || true
           rm -f "$GITHUB_WORKSPACE/native-ios/RandomTimer/GoogleService-Info.plist"

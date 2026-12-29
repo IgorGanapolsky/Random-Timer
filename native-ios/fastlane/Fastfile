@@ -594,8 +594,8 @@ platform :ios do
       build_opts[:xcargs] = xcargs.join(" ") unless xcargs.empty?
       build_app(**build_opts)
 
-      ipa = File.join(directory, "RandomTimer-adhoc.ipa")
-      IOSAdHoc.helper("upload", ipa, *bundles)
+      # Only the IPA in this invocation's private export directory is eligible.
+      Dir.chdir(directory) { IOSAdHoc.helper("upload", *bundles) }
     end
   end
 

@@ -209,31 +209,25 @@ python scripts/delegation_contract.py \
 
 CI/workflows persist contract artifacts under the runner temp directory so every "ready" claim is backed by machine-readable evidence.
 
+## Internal testing
+
+The manual **Internal Distribution** workflow defaults to Firebase for both phones. Choose the branch in Actions and leave the optional ref empty. A Firebase build uses the workflow commit reviewed for sign-off. The iOS and Android jobs run independently. An iOS access failure leaves Android testing available.
+
+| Target | Channels |
+| --- | --- |
+| `firebase` (manual default) | iOS ad hoc and Android APK through Firebase |
+| `ios_firebase` | iOS ad hoc with the Watch companion when embedded |
+| `android_firebase` | Android Firebase only |
+| `ios` | TestFlight only |
+| `android_play` | Play internal only |
+| `all_safe` | TestFlight and Play internal |
+| `all` | TestFlight, Play internal and Android Firebase |
+
+The automatic store validation paths on develop and main keep their existing behavior. Firebase iOS is manual. Production still requires the existing store validation, tester evidence and approval on the exact commit. Never approve a deployment on another person's behalf.
+
+See [iOS testing](IOS_FIREBASE_ADHOC.md) and [Android Firebase configuration](FIREBASE_ANDROID_INFRASTRUCTURE.md). Android runtime analytics, Android testing and iOS testing may use different Firebase projects. If Play Protect flags a build, pause installation and investigate that APK.
+
 ## Store Metadata Locations
-
-## Android Firebase App Distribution
-
-Android Firebase App Distribution is documented separately in [FIREBASE_ANDROID_INFRASTRUCTURE.md](FIREBASE_ANDROID_INFRASTRUCTURE.md).
-
-As of April 7, 2026, production release is blocked until CEO signoff exists for internal builds on the exact release SHA. The default `Internal Distribution` target is now `all` so the approval path produces both artifacts you need to review:
-- iOS TestFlight
-- Android Google Play internal
-- Android Firebase App Distribution
-
-Internal proof is mandatory for every production release. CI must prove the latest TestFlight build is visible to `TESTFLIGHT_INTERNAL_TESTERS` and the latest Firebase APK is visible to `FIREBASE_REQUIRED_TESTER_EMAIL`; production release cannot waive these checks.
-
-Use `target=all_safe` only when Firebase APK delivery must be skipped for explicit debugging reasons.
-
-Target behavior:
-- `all`: iOS TestFlight + Android Google Play internal + Android Firebase App Distribution
-- `all_safe`: iOS TestFlight + Android Google Play internal
-- `ios`: iOS TestFlight only
-- `android_play`: Android Google Play internal only
-- `android_firebase`: Android Firebase App Distribution only
-
-There is no iOS Firebase App Distribution path in CI. iOS internal delivery is TestFlight-only.
-
-Important: Android runtime Firebase and Android App Distribution do not currently use the same Firebase project. Check that document before rotating any Firebase secret.
 
 ### Android (Google Play)
 

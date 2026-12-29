@@ -73,9 +73,9 @@ def profile(bundle=MAIN, **changes):
 ])
 def test_workflows_are_manual_and_require_firebase_signoff(path, command, name):
     data = workflow(path)
-    assert list(data["on"]) == ["workflow_dispatch"]
+    assert list(data["on"]) == (["workflow_dispatch", "workflow_call"] if path == DIST else ["workflow_dispatch"])
     assert data["permissions"] == {"contents": "read"}
-    assert list(data["jobs"]) == [name]
+    assert list(data["jobs"]) == (["preflight", name] if path == DIST else [name])
     job = data["jobs"][name]
     assert job["environment"] == "firebase-signoff"
     assert job["runs-on"] == "macos-26"
@@ -83,7 +83,7 @@ def test_workflows_are_manual_and_require_firebase_signoff(path, command, name):
     assert "refs/heads/develop" in job["if"]
     assert "github.repository" in job["if"]
     runs = [step.get("run", "") for step in job["steps"]]
-    assert command in runs
+    assert any(command in run for run in runs)
     source = path.read_text()
     for forbidden in (
         "upload_to_testflight", "fastlane ios beta", "fastlane beta",
@@ -93,7 +93,7 @@ def test_workflows_are_manual_and_require_firebase_signoff(path, command, name):
     assert job["steps"][-1]["if"] == "always()"
     if path == DIST:
         assert job["env"]["GOOGLE_SERVICE_INFO_PLIST"] == expr("secrets.GOOGLE_SERVICE_INFO_PLIST")
-        assert job["env"]["FIREBASE_SERVICE_ACCOUNT_JSON"] == expr("secrets.FIREBASE_SERVICE_ACCOUNT_JSON")
+        assert job["env"]["FIREBASE_SERVICE_ACCOUNT_JSON"] == expr("secrets.FIREBASE_IOS_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT_JSON")
     for step in job["steps"]:
         run = step.get("run", "")
         assert "inputs.device_udids" not in run
@@ -123,7 +123,7 @@ def test_workflows_install_hash_locked_binary_python_dependencies(path):
         if "pip install" in line
     ]
     lock = "scripts/requirements-ios-firebase-adhoc.txt"
-    assert installs == [f"python3 -m pip install --require-hashes --only-binary=:all: -r {lock}"]
+    assert installs == [f"python3 -m pip install --require-hashes --only-binary=:all: -r {lock}"] * len(data["jobs"])
     packages = (ROOT / lock).read_text().replace(chr(92) + chr(10), " ").splitlines()
     requirements = [line for line in packages if line.strip() and not line.lstrip().startswith("#")]
     assert requirements
@@ -324,22 +324,28 @@ def test_profile_validation_rejects_non_adhoc_or_mismatched_profiles(changes, me
         adhoc.check_profile(provisioning_profile, MAIN)
 
 
-def make_ipa(tmp_path, bundles=(MAIN, WIDGET), app_store=False):
+def make_ipa(tmp_path, bundles=(MAIN, WIDGET), app_store=False, profiles=None, metadata=None):
     path = tmp_path / "RandomTimer.ipa"
     with zipfile.ZipFile(path, "w") as archive:
         for index, bundle in enumerate(bundles):
             directory = "Payload/RandomTimer.app"
-            if index:
-                directory += f"/PlugIns/Extension{index}.appex"
-            archive.writestr(
-                directory + "/Info.plist",
-                plistlib.dumps({
-                    "CFBundleIdentifier": bundle,
-                    "CFBundleVersion": "601",
-                    "CFBundleShortVersionString": "1.3.65",
-                }),
-            )
+            info = {
+                "CFBundleIdentifier": bundle,
+                "CFBundleVersion": "601",
+                "CFBundleShortVersionString": "1.3.65",
+            }
             data = profile(bundle, **({"ProvisionedDevices": []} if app_store else {}))
+            if bundle in (WATCH, WATCH_WIDGET):
+                directory += "/Watch/RandomTimerWatch.app"
+                data["ProvisionedDevices"] = [OTHER_DEVICE]
+            if bundle == WATCH:
+                info.update(WKApplication=True, WKCompanionAppBundleIdentifier=MAIN)
+                data["Entitlements"]["com.apple.developer.healthkit"] = True
+            elif index:
+                directory += f"/PlugIns/Extension{index}.appex"
+            info.update((metadata or {}).get(bundle, {}))
+            data.update((profiles or {}).get(bundle, {}))
+            archive.writestr(directory + "/Info.plist", plistlib.dumps(info))
             archive.writestr(directory + "/embedded.mobileprovision", plistlib.dumps(data))
     return path
 
@@ -355,8 +361,9 @@ class Response:
 
 
 class Session:
-    def __init__(self):
+    def __init__(self, **release):
         self.requests = []
+        self.release = release
 
     def request(self, method, url, **kwargs):
         self.requests.append((method, url, kwargs))
@@ -364,7 +371,9 @@ class Session:
         if "/releases:upload" in url:
             return Response({"name": prefix + "/releases/operations/abc"})
         if "/operations/" in url:
-            return Response({"done": True, "response": {"release": {"name": prefix + "/releases/r1"}}})
+            release = {"name": prefix + "/releases/r1", "buildVersion": "601", "displayVersion": "1.3.65"}
+            release.update(self.release)
+            return Response({"done": True, "response": {"release": release}})
         return Response(None)
 
 
@@ -441,6 +450,7 @@ def test_upload_rejects_unsafe_paths(monkeypatch, tmp_path, kind):
 
 
 def test_upload_accepts_ipa_in_runner_temp(monkeypatch, tmp_path):
+    monkeypatch.setenv("FIREBASE_REQUIRED_TESTER_EMAIL", "tester@example.invalid")
     system_temp = tmp_path / "system"
     runner_temp = tmp_path / "runner"
     system_temp.mkdir()
@@ -451,3 +461,97 @@ def test_upload_accepts_ipa_in_runner_temp(monkeypatch, tmp_path):
     session = Session()
     release = adhoc.upload(make_ipa(runner_temp), [MAIN, WIDGET], session=session, sleep=lambda _: None)
     assert release.endswith("/releases/r1")
+
+
+def test_phone_and_watch_can_have_distinct_device_lists(monkeypatch, tmp_path):
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    monkeypatch.setenv("IOS_ADHOC_DEVICE_UDIDS", ",".join([DEVICE, OTHER_DEVICE]))
+    bundles = [MAIN, WIDGET, WATCH, WATCH_WIDGET]
+    ipa = make_ipa(tmp_path, bundles)
+    assert adhoc.verify_ipa(ipa, bundles)["CFBundleIdentifier"] == MAIN
+
+
+def test_even_an_incomplete_project_cannot_omit_the_widget(monkeypatch, tmp_path):
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    with pytest.raises(adhoc.AdHocError, match="widget"):
+        adhoc.verify_ipa(make_ipa(tmp_path, [MAIN]), [MAIN])
+
+
+@pytest.mark.parametrize("changes", [
+    {"profiles": {WIDGET: {"ProvisionedDevices": [OTHER_DEVICE]}}},
+    {"profiles": {WATCH: {"Entitlements": profile(WATCH)["Entitlements"]}}},
+    {"profiles": {WATCH_WIDGET: {"ProvisionedDevices": [DEVICE]}}},
+    {"metadata": {WATCH: {"WKCompanionAppBundleIdentifier": "wrong"}}},
+    {"metadata": {WATCH: {"WKApplication": False}}},
+    {"metadata": {WATCH: {"CFBundleShortVersionString": "1.3.64"}}},
+    {"metadata": {WATCH: {"CFBundleVersion": "602"}}},
+    {"metadata": {WIDGET: {"CFBundleVersion": "602"}}},
+    {"metadata": {WIDGET: {"CFBundleIdentifier": DEVICE}}},
+])
+def test_invalid_bundle_or_profile_blocks_upload(monkeypatch, tmp_path, changes):
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    monkeypatch.setenv("FIREBASE_REQUIRED_TESTER_EMAIL", "one@example.com")
+    bundles = [MAIN, WIDGET, WATCH, WATCH_WIDGET]
+    session = Session()
+    with pytest.raises(adhoc.AdHocError) as error:
+        adhoc.upload(make_ipa(tmp_path, bundles, **changes), bundles, session=session)
+    assert DEVICE not in str(error.value) and OTHER_DEVICE not in str(error.value)
+    assert session.requests == []
+
+
+@pytest.mark.parametrize("release", [
+    {"buildVersion": "602"}, {"displayVersion": "1.3.66"}, {"name": "projects/other/apps/a/releases/1"},
+    {"buildVersion": None}, {"name": f"projects/123456/apps/{APP_ID}/releases/r1:distribute"},
+])
+def test_wrong_firebase_release_stops_before_distribution(monkeypatch, tmp_path, release):
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    monkeypatch.setenv("FIREBASE_REQUIRED_TESTER_EMAIL", "one@example.com")
+    session = Session(**release)
+    with pytest.raises(adhoc.AdHocError, match="Firebase release did not match"):
+        adhoc.upload(make_ipa(tmp_path), [MAIN, WIDGET], session=session, sleep=lambda _: None)
+    assert [call[0] for call in session.requests] == ["POST", "GET"]
+
+
+def test_no_implicit_test_group(monkeypatch, tmp_path):
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    session = Session()
+    with pytest.raises(adhoc.AdHocError, match="testers"):
+        adhoc.upload(make_ipa(tmp_path), [MAIN, WIDGET], session=session)
+    assert session.requests == []
+
+
+def test_provisioning_verifies_phone_and_watch_device_coverage(monkeypatch, tmp_path):
+    monkeypatch.setattr(adhoc, "decode_profile", plistlib.loads)
+    mapping = {}
+    for bundle in [MAIN, WIDGET, WATCH]:
+        data = profile(bundle)
+        if bundle == WATCH:
+            data["Entitlements"]["com.apple.developer.healthkit"] = True
+            data["ProvisionedDevices"] = [OTHER_DEVICE]
+        path = tmp_path / f"{bundle}.mobileprovision"
+        path.write_bytes(plistlib.dumps(data))
+        mapping[bundle] = str(path)
+    adhoc.verify_profiles(mapping, [DEVICE, OTHER_DEVICE])
+    with pytest.raises(adhoc.AdHocError, match="missing 1 requested") as error:
+        adhoc.verify_profiles(mapping, [DEVICE, OTHER_DEVICE, "00000000-0000000000000003"])
+    assert "00000000-0000000000000003" not in str(error.value)
+
+
+def test_only_temporary_fastlane_output_can_be_uploaded(tmp_path, monkeypatch):
+    monkeypatch.setattr(adhoc.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(adhoc.AdHocError):
+        adhoc.exported_ipa()
+    export = tmp_path / "randomtimer-adhoc-test"
+    export.mkdir()
+    monkeypatch.chdir(export)
+    with pytest.raises(adhoc.AdHocError):
+        adhoc.exported_ipa()
+    actual = export / "RandomTimer-adhoc.ipa"
+    actual.write_bytes(b"fixture")
+    assert adhoc.exported_ipa() == actual.resolve()
+    other = export / "previous.ipa"
+    actual.rename(other)
+    actual.symlink_to(other)
+    with pytest.raises(adhoc.AdHocError):
+        adhoc.exported_ipa()

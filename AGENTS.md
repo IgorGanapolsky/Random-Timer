@@ -34,9 +34,13 @@ Every agent working on Random Tactical Timer keeps one shared audit trail:
 
 Unified journey + capability catalog: [`docs/DEVELOPERS.md`](docs/DEVELOPERS.md) and [`docs/developer_capabilities.json`](docs/developer_capabilities.json). Prefer that hub over scavenging overlapping guides. Audit with `python3 scripts/developers_docs_audit.py --repo-root .`.
 
-## iPhone TestFlight Delivery (Zero-Approval, Any Agent)
+## Firebase internal testing
 
-Any agent can push Random Timer iOS builds directly to Igor's iPhone (`iganapolsky@gmail.com`) via three automated rails — full runbook in [`docs/AGENT_TESTFLIGHT_DELIVERY.md`](docs/AGENT_TESTFLIGHT_DELIVERY.md) and skill `.claude/skills/random-timer-testflight-push/SKILL.md`:
+Start with the project procedures in .agents/skills/rtt-firebase-delivery and .agents/skills/rtt-watch-readiness. Use Internal Distribution with the default firebase target for manual internal testing. See docs/IOS_FIREBASE_ADHOC.md for preflight and signing. A delivery request is separate from deployment sign-off. A listed build is not proof of installation.
+
+## TestFlight beta validation
+
+For explicit Apple beta validation, see [`docs/AGENT_TESTFLIGHT_DELIVERY.md`](docs/AGENT_TESTFLIGHT_DELIVERY.md) and skill `.claude/skills/random-timer-testflight-push/SKILL.md`:
 - **Auto on merge:** Merging/pushing `native-ios/**` or `content/pro_audio/**` to `develop` automatically runs `.github/workflows/xcode-cloud-testflight.yml` (Xcode Cloud primary + zero-approval Fastlane fallback + ASC visibility verification).
 - **PR slash command:** Comment `/testflight` or `/ship-iphone` (or apply label `ship-testflight`) on any same-repo PR.
 - **CLI from anywhere:** `gh workflow run xcode-cloud-testflight.yml --repo IgorGanapolsky/Random-Timer --ref develop -f mode=auto -f ref=<branch-or-sha>`.

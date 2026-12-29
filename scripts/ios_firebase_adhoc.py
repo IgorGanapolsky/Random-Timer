@@ -22,6 +22,8 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_BUNDLE = "com.igorganapolsky.randomtimer"
+WIDGET_BUNDLE = MAIN_BUNDLE + ".widget"
+WATCH_BUNDLE = MAIN_BUNDLE + ".watchkitapp"
 FIREBASE_BASE = "https://firebaseappdistribution.googleapis.com/"
 APPLE_BASE = "https://api.appstoreconnect.apple.com/"
 UDID_RE = re.compile(r"(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})")
@@ -123,7 +125,7 @@ def testers() -> tuple[list[str], list[str]]:
     )
     groups = split_list(os.environ.get("FIREBASE_INTERNAL_GROUPS", ""))
     if not emails and not groups:
-        groups = ["internal-testers"]
+        raise AdHocError("Explicit Firebase testers or groups are required.")
     return emails, groups
 
 
@@ -327,10 +329,13 @@ def decode_profile(data: bytes) -> dict:
         raise AdHocError("Provisioning profile content is invalid.") from None
 
 
-def check_profile(profile: dict, bundle_id: str, devices: list[str] | None = None) -> None:
+def check_profile(profile: dict, bundle_id: str, devices: list[str] | None = None) -> set[str]:
     entitlements = profile.get("Entitlements") or {}
-    provisioned = {str(d).upper() for d in profile.get("ProvisionedDevices") or []}
-    if not provisioned or profile.get("ProvisionsAllDevices") or entitlements.get("get-task-allow"):
+    raw_devices = profile.get("ProvisionedDevices")
+    if not isinstance(raw_devices, list) or not all(isinstance(d, str) and d.strip() for d in raw_devices):
+        raise AdHocError("Profile contains an invalid device list.")
+    provisioned = {d.upper() for d in raw_devices}
+    if not provisioned or profile.get("ProvisionsAllDevices") or entitlements.get("get-task-allow") is not False:
         raise AdHocError(f"Profile for {bundle_id} is not an Ad Hoc distribution profile.")
     expiration = profile.get("ExpirationDate")
     if not isinstance(expiration, dt.datetime):
@@ -344,27 +349,53 @@ def check_profile(profile: dict, bundle_id: str, devices: list[str] | None = Non
     if app_identifier not in {f"{p}.{bundle_id}" for p in prefixes}:
         raise AdHocError(f"Provisioning profile does not match {bundle_id}.")
     team = os.environ.get("APPLE_TEAM_ID", "").strip()
-    if team and team not in (profile.get("TeamIdentifier") or []):
+    teams = profile.get("TeamIdentifier")
+    if not isinstance(teams, list) or len(teams) != 1 or not teams[0] or (team and teams != [team]):
         raise AdHocError(f"Provisioning profile for {bundle_id} belongs to another Apple team.")
+    if bundle_id == WATCH_BUNDLE and entitlements.get("com.apple.developer.healthkit") is not True:
+        raise AdHocError("The Watch profile must include HealthKit.")
     missing = [d for d in (devices or []) if d.upper() not in provisioned]
     if missing:
         raise AdHocError(f"Ad Hoc profile for {bundle_id} is missing {len(missing)} requested device(s).")
 
+    return provisioned
+
+
+def check_coverage(coverage: dict[str, set[str]], devices: list[str] | None = None) -> None:
+    if not {MAIN_BUNDLE, WIDGET_BUNDLE} <= coverage.keys():
+        raise AdHocError("Both iPhone and widget profiles are required.")
+    for bundle, registered in coverage.items():
+        is_watch = bundle == WATCH_BUNDLE or bundle.startswith(WATCH_BUNDLE + ".")
+        if is_watch and WATCH_BUNDLE not in coverage:
+            raise AdHocError("Missing Watch companion profile.")
+        if registered != coverage[WATCH_BUNDLE if is_watch else MAIN_BUNDLE]:
+            raise AdHocError("The app and its extensions cover different devices.")
+    # The secret can include both iPhone and Watch UDIDs. Each platform signs its own devices.
+    missing = {device.upper() for device in devices or []} - set().union(*coverage.values())
+    if missing:
+        raise AdHocError(f"Profiles are missing {len(missing)} requested device(s).")
+
 
 def verify_profiles(mapping: dict[str, str], devices: list[str] | None = None) -> None:
-    if MAIN_BUNDLE not in mapping:
-        raise AdHocError("Main application profile is missing.")
-    for bundle_id, path in mapping.items():
-        check_profile(decode_profile(Path(path).read_bytes()), bundle_id, devices)
+    coverage = {
+        bundle: check_profile(decode_profile(Path(path).read_bytes()), bundle)
+        for bundle, path in mapping.items()
+    }
+    check_coverage(coverage, devices)
 
 
 def verify_ipa(path: Path, expected: list[str]) -> dict:
     if not path.is_file():
         raise AdHocError("Ad Hoc IPA was not created.")
-    found: set[str] = set()
+    coverage: dict[str, set[str]] = {}
+    versions: set[tuple[str, str]] = set()
     main_info = None
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
+        roots = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+        if len(roots) != 1 or len(names) != len(archive.namelist()):
+            raise AdHocError("Expected one main app with unique archive entries.")
+        root = PurePosixPath(roots[0]).parent
         for name in sorted(names):
             p = PurePosixPath(name)
             if not name.startswith("Payload/") or p.name != "Info.plist":
@@ -374,18 +405,39 @@ def verify_ipa(path: Path, expected: list[str]) -> dict:
                 continue
             info = plistlib.loads(archive.read(name))
             bundle_id = str(info.get("CFBundleIdentifier", ""))
+            if bundle_id not in expected or bundle_id in coverage or not parent.is_relative_to(root):
+                raise AdHocError("Unexpected or duplicate target in IPA.")
+            relative = str(parent.relative_to(root))
+            if bundle_id == MAIN_BUNDLE:
+                if parent != root:
+                    raise AdHocError("Unexpected main app path.")
+                main_info = info
+            elif bundle_id == WATCH_BUNDLE:
+                if (
+                    not re.fullmatch(r"Watch/[^/]+\.app", relative)
+                    or info.get("WKApplication") is not True
+                    or info.get("WKCompanionAppBundleIdentifier") != MAIN_BUNDLE
+                ):
+                    raise AdHocError("Watch app does not match its iPhone companion.")
+            elif bundle_id.startswith(WATCH_BUNDLE + "."):
+                if not re.fullmatch(r"Watch/[^/]+\.app/PlugIns/[^/]+\.appex", relative):
+                    raise AdHocError("Unexpected Watch extension path.")
+            elif not re.fullmatch(r"PlugIns/[^/]+\.appex", relative):
+                raise AdHocError("Unexpected iPhone extension path.")
+            version = info.get("CFBundleShortVersionString")
+            build = info.get("CFBundleVersion")
+            if not all(isinstance(v, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", v) for v in (version, build)):
+                raise AdHocError("Invalid version or build in IPA.")
+            versions.add((version, build))
             profile_name = str(parent / "embedded.mobileprovision")
             if profile_name not in names:
-                raise AdHocError(f"IPA bundle {bundle_id} has no embedded provisioning profile.")
-            check_profile(decode_profile(archive.read(profile_name)), bundle_id)
-            found.add(bundle_id)
-            if len(parent.parts) == 2:
-                main_info = info
-    if not main_info or main_info.get("CFBundleIdentifier") != MAIN_BUNDLE:
-        raise AdHocError("IPA does not contain the expected main application.")
-    missing = set(expected) - found
-    if missing:
-        raise AdHocError("IPA is missing signed targets: " + ", ".join(sorted(missing)))
+                raise AdHocError("IPA target has no embedded provisioning profile.")
+            coverage[bundle_id] = check_profile(decode_profile(archive.read(profile_name)), bundle_id)
+    if not main_info or set(expected) != coverage.keys():
+        raise AdHocError("IPA is missing signed targets.")
+    if len(versions) != 1:
+        raise AdHocError("IPA targets have inconsistent versions or builds.")
+    check_coverage(coverage, devices_from_env())
     return main_info
 
 
@@ -470,11 +522,15 @@ def upload(path: Path, expected: list[str], session=None, sleep=time.sleep) -> s
     else:
         raise AdHocError("Timed out waiting for Firebase to process the IPA.")
     if operation.get("error"):
-        code = (operation.get("error") or {}).get("code", "unknown")
-        raise AdHocError(f"Firebase could not process the IPA (error code {code}).")
-    release = str(((operation.get("response") or {}).get("release") or {}).get("name", ""))
-    if not release.startswith(app + "/releases/") or ".." in release:
-        raise AdHocError("Firebase did not return a release for the uploaded IPA.")
+        raise AdHocError("Firebase could not process the IPA.")
+    metadata = (operation.get("response") or {}).get("release") or {}
+    release = str(metadata.get("name", ""))
+    if (
+        not re.fullmatch(re.escape(app) + r"/releases/[A-Za-z0-9_-]+", release)
+        or metadata.get("displayVersion") != info["CFBundleShortVersionString"]
+        or metadata.get("buildVersion") != info["CFBundleVersion"]
+    ):
+        raise AdHocError("Firebase release did not match the uploaded app, version and build.")
     sha = os.environ.get("GITHUB_SHA", "local")
     firebase_call(
         session,
@@ -497,6 +553,17 @@ def upload(path: Path, expected: list[str], session=None, sleep=time.sleep) -> s
     return release
 
 
+def exported_ipa() -> Path:
+    """The Fastlane build creates this directory and removes it after upload."""
+    directory = Path.cwd().resolve()
+    if directory.parent != Path(tempfile.gettempdir()).resolve() or not directory.name.startswith("randomtimer-adhoc-"):
+        raise AdHocError("Expected the temporary Fastlane export directory.")
+    ipa = directory / "RandomTimer-adhoc.ipa"
+    if ipa.is_symlink() or not ipa.is_file():
+        raise AdHocError("Expected a regular IPA from this build.")
+    return ipa
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -507,7 +574,6 @@ def main() -> int:
     profiles = sub.add_parser("verify-profiles")
     profiles.add_argument("--require-devices", action="store_true")
     up = sub.add_parser("upload")
-    up.add_argument("ipa", type=Path)
     up.add_argument("bundles", nargs="+")
     args = parser.parse_args()
     try:
@@ -527,9 +593,13 @@ def main() -> int:
             verify_profiles(json.load(sys.stdin), devices_from_env() if args.require_devices else None)
             print("Ad Hoc provisioning profiles verified.")
         elif args.command == "upload":
-            upload(args.ipa, args.bundles)
+            upload(exported_ipa(), args.bundles)
     except AdHocError as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    except Exception:
+        # Unexpected service errors can contain private URLs or device identifiers.
+        print(f"Error: {args.command} failed. Check configuration and access.", file=sys.stderr)
         return 1
     return 0
 
