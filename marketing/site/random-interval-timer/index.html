@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Random Interval Timer: Free Online Reaction Timer</title>
+<meta name="description" content="Free online random interval reaction timer for fighters and HIIT. Pick a wait range, press Start, and react to the three-beep alarm with no countdown.">
+<link rel="canonical" href="https://igorganapolsky.github.io/Random-Timer/random-interval-timer/">
+<meta name="apple-itunes-app" content="app-id=6758355312">
+<meta property="og:title" content="Random Interval Timer: Free Online Reaction Timer">
+<meta property="og:description" content="Free online random interval reaction timer for fighters and HIIT. Pick a wait range, press Start, and react to the three-beep alarm with no countdown.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://igorganapolsky.github.io/Random-Timer/random-interval-timer/">
+<meta property="og:image" content="https://igorganapolsky.github.io/Random-Timer/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Random Interval Timer","url":"https://igorganapolsky.github.io/Random-Timer/random-interval-timer/","applicationCategory":"HealthApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<style>
+:root{--bg:#0b0b0f;--panel:#1c1c21;--raise:#25252c;--line:#3a3a42;--text:#f5f5f7;--muted:#b4b4bd;--red:#dc2626;--red-d:#b91c1c;--red-a:#991b1b;--err-bg:#2a1215;--err-fg:#fca5a5}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--bg);color:var(--text);font:400 16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+a{color:var(--text);text-underline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.skip{position:absolute;left:-9999px;background:var(--text);color:var(--bg);padding:12px 16px;font-weight:700;text-decoration:none;z-index:20}
+.skip:focus{left:12px;top:12px}
+.topbar{border-bottom:1px solid var(--line);background:var(--panel)}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.topbar a{display:inline-flex;align-items:center;min-height:48px;font-weight:700;text-decoration:none;font-size:.9375rem}
+.topbar a:hover{text-decoration:underline}
+main{padding:20px 0 40px}
+h1{margin:0 0 8px;font-size:clamp(1.625rem,4.5vw,2.2rem);line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+h2{margin:0 0 12px;font-size:1.2rem;line-height:1.3}
+h3{margin:0 0 4px;font-size:1.05rem;line-height:1.3}
+p{margin:0}
+.intro,.muted{color:var(--muted)}
+.intro{max-width:66ch;margin-bottom:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.stage{padding:18px 16px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;transition:background-color .12s}
+.stage.sig{background:var(--red);color:#fff}
+.stage.sig .muted,.stage.sig .sub{color:#fff}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;font-size:.9rem;margin-bottom:14px;font-variant-numeric:tabular-nums}
+.rnd{font-weight:700}
+.stage-in{min-height:100px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}
+.big{font-size:clamp(1.5rem,6vw,2.4rem);line-height:1.15;font-weight:700;letter-spacing:-.015em}
+.stage.sig .big{font-size:clamp(2.25rem,9vw,3.4rem);letter-spacing:.04em}
+.big.cd{font-size:clamp(2.4rem,10vw,3.75rem);font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);max-width:44ch}
+.sub.em{color:var(--text);font-weight:600;font-size:1.0625rem}
+.track{width:100%;max-width:380px;height:8px;background:var(--bg);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
+.fill{height:100%;background:var(--text);transform-origin:left}
+.body{padding:16px;display:flex;flex-direction:column;gap:18px}
+.btn,.preset,.num,.store-link{font-family:inherit;font-size:1rem;font-weight:600;line-height:1.2;border-radius:8px;min-height:48px}
+.btn,.preset,.store-link{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;transition:background-color .12s,border-color .12s}
+.start{width:100%;min-height:56px;border:2px solid transparent;background:var(--red);color:#fff;font-size:1.15rem;font-weight:700}
+.start:hover{background:var(--red-d)}
+.start[data-run="1"]{background:var(--red-a);border-color:var(--text)}
+.start[data-run="1"]:hover{background:var(--red-d)}
+.sec{padding:10px 16px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:.9375rem;white-space:nowrap}
+.sec:hover:not(:disabled),.preset:hover:not(:disabled),.store-link:hover{background:var(--raise);border-color:var(--muted)}
+.note{font-size:.875rem;color:var(--muted);text-align:center}
+.err{padding:12px 14px;background:var(--err-bg);border:1px solid var(--red);border-radius:8px;color:var(--err-fg);font-size:.9375rem}
+.lbl{display:block;font-size:.875rem;font-weight:600;margin-bottom:6px}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.preset{padding:8px 10px;border:1px solid var(--line);background:var(--bg);color:var(--text);flex-direction:column;align-items:flex-start;gap:2px;font-size:.875rem;white-space:nowrap}
+.preset[aria-pressed="true"]{background:var(--raise);border-color:var(--text)}
+.preset span:last-child{font-size:.8rem;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.preset:disabled,.num:disabled,.chk input:disabled{opacity:.5;cursor:not-allowed}
+.fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.num{width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}
+.num[aria-invalid="true"]{border-color:var(--red)}
+.hint{display:block;margin-top:4px;font-size:.8rem;color:var(--muted)}
+.chk{display:inline-flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;font-size:.9375rem}
+.chk input{width:22px;height:22px;margin:0;accent-color:var(--red);cursor:pointer;flex-shrink:0}
+.audio{padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.vol{flex:1}
+.vol-h{display:flex;justify-content:space-between;font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
+.vol input{width:100%;min-height:48px;margin:0;accent-color:var(--red);cursor:pointer}
+.res{margin-top:18px;padding:18px 16px}
+.res-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.res-h h2{margin:0}
+.res-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;font-variant-numeric:tabular-nums}
+.res-l li{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}
+.res-l strong{font-weight:700}
+.sect{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--muted);max-width:66ch}
+.steps strong{color:var(--text)}
+.drills{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.drill{padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.drill p{font-size:.9375rem;color:var(--muted)}
+.drill .dm{font-size:.85rem;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.drill .sec{align-self:flex-start}
+.stores{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.store-link{padding:10px 16px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:.9375rem}
+footer{border-top:1px solid var(--line);padding:12px 0 28px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 20px}
+footer a{display:inline-flex;align-items:center;min-height:48px;font-size:.9375rem;color:var(--muted)}
+footer a:hover{color:var(--text)}
+.flash{position:fixed;inset:0;background:var(--red);opacity:0;pointer-events:none;z-index:30}
+/* One fade, not a strobe: repeated red flashes can trigger seizures. */
+.flash.on{animation:fl .68s ease-out 1}
+@keyframes fl{0%,30%{opacity:.9}100%{opacity:0}}
+[hidden]{display:none!important}
+@media(min-width:480px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.res-l{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:640px){.wrap{padding:0 24px}.stage,.body,.res{padding:22px}.presets{grid-template-columns:repeat(4,minmax(0,1fr))}.preset{font-size:.9375rem}.audio{flex-direction:row;align-items:center;gap:20px}.drills{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:760px){.fields{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.stage,.btn,.preset,.store-link{transition:none}.flash.on{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#timer">Skip to timer</a>
+<div id="flash" class="flash" aria-hidden="true"></div>
+<header class="topbar">
+<div class="wrap"><a href="../">Random Tactical Timer</a></div>
+</header>
+<div class="wrap">
+<main>
+<h1>Random Interval Timer</h1>
+<p class="intro">Set a shortest and longest wait, press Start, and react when the three-beep alarm fires. Each round picks a random delay with no countdown, so you react to the signal instead of watching the clock.</p>
+
+<section id="timer" class="panel" aria-labelledby="t-h">
+<h2 id="t-h" class="sr">Reaction timer</h2>
+<div id="stage" class="stage">
+<div class="meta"><span id="rnd" class="rnd">Ready</span><span id="cfg" class="muted">3 to 10 s wait · 5 s rest</span></div>
+<div class="stage-in">
+<p id="pri" class="big">Ready</p>
+<p id="sub" class="sub">Choose a preset or range, then press Start.</p>
+<div id="trk" class="track" hidden aria-hidden="true"><div id="fill" class="fill"></div></div>
+</div>
+</div>
+<div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
+
+<div class="body">
+<button type="button" id="go" class="btn start" data-run="0">Start</button>
+<p class="note">Keep this tab open and in front, because phones pause background tabs. Press Space to start or stop when no field is focused.</p>
+<div id="err" class="err" role="alert" hidden></div>
+
+<div>
+<span id="pl" class="lbl">Presets</span>
+<div class="presets" role="group" aria-labelledby="pl">
+<button type="button" class="preset" data-min="3" data-max="10" aria-pressed="true"><span>Shadowboxing</span><span>3 to 10 s</span></button>
+<button type="button" class="preset" data-min="5" data-max="20" aria-pressed="false"><span>Heavy bag</span><span>5 to 20 s</span></button>
+<button type="button" class="preset" data-min="15" data-max="60" aria-pressed="false"><span>BJJ scramble</span><span>15 to 60 s</span></button>
+<button type="button" class="preset" data-min="10" data-max="40" aria-pressed="false"><span>HIIT</span><span>10 to 40 s</span></button>
+</div>
+</div>
+
+<div class="fields">
+<div><label class="lbl" for="min">Shortest wait (s)</label><input id="min" class="num" type="number" inputmode="numeric" min="1" max="300" step="1" value="3" aria-describedby="h1"><span id="h1" class="hint">1 to 300 s</span></div>
+<div><label class="lbl" for="max">Longest wait (s)</label><input id="max" class="num" type="number" inputmode="numeric" min="1" max="300" step="1" value="10" aria-describedby="h2"><span id="h2" class="hint">1 to 300 s</span></div>
+<div><label class="lbl" for="rds">Rounds</label><input id="rds" class="num" type="number" inputmode="numeric" min="1" max="50" step="1" value="10" aria-describedby="h3"><span id="h3" class="hint">1 to 50</span></div>
+<div><label class="lbl" for="rst">Rest (s)</label><input id="rst" class="num" type="number" inputmode="numeric" min="0" max="120" step="1" value="5" aria-describedby="h4"><span id="h4" class="hint">0 to 120 s</span></div>
+</div>
+
+<label class="chk" for="inf"><input type="checkbox" id="inf"><span>Keep going until stopped</span></label>
+
+<div class="audio">
+<div class="vol">
+<div class="vol-h"><label for="vol">Volume</label><span id="volv" class="muted">85%</span></div>
+<input id="vol" type="range" min="0" max="100" step="1" value="85">
+</div>
+<button type="button" id="tst" class="btn sec">Test sound</button>
+</div>
+</div>
+</section>
+
+<section id="res" class="panel res" aria-labelledby="r-h" hidden>
+<div class="res-h"><h2 id="r-h">How long each wait was</h2><p id="rsum" class="muted"></p></div>
+<ol id="rl" class="res-l"></ol>
+</section>
+
+<section class="sect" aria-labelledby="how-h">
+<h2 id="how-h">How to use it</h2>
+<ol class="steps">
+<li><strong>Set your range.</strong> Pick a preset or enter a shortest and longest wait from 1 to 300 seconds.</li>
+<li><strong>Choose rounds and rest.</strong> Run 1 to 50 rounds or check Keep going until stopped, and add 0 to 120 seconds of rest with a visible countdown.</li>
+<li><strong>Test the sound.</strong> Press Test sound and adjust Volume so you can hear the three beeps over gloves, bags, or gym noise.</li>
+<li><strong>React on the signal.</strong> Press Start or Space. Each wait stays hidden until the alarm goes off, and every round's actual wait is listed when you finish.</li>
+</ol>
+</section>
+
+<section class="sect" aria-labelledby="dr-h">
+<h2 id="dr-h">Four drills</h2>
+<div class="drills">
+<article class="panel drill"><div><h3>Shadowboxing</h3><p class="dm">3 to 10 s wait</p><p>Move in stance with your guard up during the wait. On the three beeps, throw a fast combination or slip and counter, then reset during the rest.</p></div><button type="button" class="btn sec ld" data-min="3" data-max="10">Use 3 to 10 s</button></article>
+<article class="panel drill"><div><h3>Heavy bag</h3><p class="dm">5 to 20 s wait</p><p>Circle the bag and manage distance with light feints. At the alarm, commit to a sharp power combination or a three-second flurry.</p></div><button type="button" class="btn sec ld" data-min="5" data-max="20">Use 5 to 20 s</button></article>
+<article class="panel drill"><div><h3>BJJ scramble</h3><p class="dm">15 to 60 s wait</p><p>Hold a position or flow roll while waiting. When the signal goes off, explode into a takedown entry, pass, or escape.</p></div><button type="button" class="btn sec ld" data-min="15" data-max="60">Use 15 to 60 s</button></article>
+<article class="panel drill"><div><h3>HIIT bursts</h3><p class="dm">10 to 40 s wait</p><p>Stay light on your feet. On the alarm, go all out with sprawls, burpees, or sprints for a few seconds, then recover during the rest.</p></div><button type="button" class="btn sec ld" data-min="10" data-max="40">Use 10 to 40 s</button></article>
+</div>
+</section>
+
+<section class="sect" aria-labelledby="app-h">
+<h2 id="app-h">Train with your phone locked</h2>
+<p class="muted">The free iPhone and Android app keeps timing on the lock screen, where a browser tab can't.</p>
+<div class="stores">
+<a class="store-link" href="https://apps.apple.com/us/app/random-tactical-timer/id6758355312">Free on the App Store</a>
+<a class="store-link" href="https://play.google.com/store/apps/details?id=com.iganapolsky.randomtimer&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dweb_timer%26utm_campaign%3Drandom_interval_timer">Free on Google Play</a>
+</div>
+</section>
+</main>
+
+<footer>
+<nav aria-label="Footer">
+<a href="../support/">Support</a>
+<a href="../privacy-policy/">Privacy</a>
+</nav>
+</footer>
+</div>
+
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const stg=$("stage"),rnd=$("rnd"),cfg=$("cfg"),pri=$("pri"),sub=$("sub"),trk=$("trk"),fill=$("fill"),live=$("live"),fl=$("flash"),go=$("go"),err=$("err"),minI=$("min"),maxI=$("max"),rdsI=$("rds"),rstI=$("rst"),infI=$("inf"),volI=$("vol"),volV=$("volv"),tst=$("tst"),res=$("res"),rsum=$("rsum"),rl=$("rl");
+const presets=[...document.querySelectorAll(".preset")];
+const rmq=matchMedia("(prefers-reduced-motion:reduce)");
+let ctx,gain,comp,wake,flId,tId,rId,aNodes=[],tNodes=[];
+const s={run:false,ph:"idle",min:3,max:10,tot:10,inf:false,rst:5,r:0,wait:0,dl:0,dur:0,sched:false,log:[]};
+
+const say=m=>{live.textContent="";setTimeout(()=>{live.textContent=m},20)};
+const clearLoops=()=>{clearTimeout(tId);cancelAnimationFrame(rId);tId=rId=0};
+const stopNodes=g=>{g.forEach(n=>{try{n.stop&&n.stop()}catch{}try{n.disconnect()}catch{}});g.length=0};
+const rLabel=n=>s.inf?`Round ${n}`:`Round ${n} of ${s.tot}`;
+
+function initAudio(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!ctx){
+    ctx=new AC();
+    comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-12;comp.ratio.value=6;
+    gain=ctx.createGain();
+    gain.gain.value=volI.value/100;
+    comp.connect(gain);gain.connect(ctx.destination);
+  }
+  if(ctx.state!=="running")ctx.resume().catch(()=>{});
+  return ctx;
+}
+
+function alarm(delay,isTest){
+  if(!initAudio())return;
+  const g=isTest?tNodes:aNodes,t0=ctx.currentTime+Math.max(.01,delay||0);
+  stopNodes(g);
+  [[0,.14,987.77],[.22,.14,987.77],[.44,.24,1174.66]].forEach(([o,d,f])=>{
+    const a=t0+o,b=a+d,e=ctx.createGain(),lp=ctx.createBiquadFilter(),o1=ctx.createOscillator(),o2=ctx.createOscillator(),g1=ctx.createGain(),g2=ctx.createGain();
+    e.gain.setValueAtTime(.0001,a);e.gain.linearRampToValueAtTime(.95,a+.006);e.gain.setValueAtTime(.95,b-.014);e.gain.linearRampToValueAtTime(.0001,b);
+    lp.type="lowpass";lp.frequency.setValueAtTime(3800,a);
+    o1.type="sawtooth";o1.frequency.setValueAtTime(f,a);g1.gain.value=.62;
+    o2.type="square";o2.frequency.setValueAtTime(f*2,a);g2.gain.value=.32;
+    o1.connect(g1);o2.connect(g2);g1.connect(lp);g2.connect(lp);lp.connect(e);e.connect(comp);
+    o1.start(a);o2.start(a);o1.stop(b+.02);o2.stop(b+.02);
+    g.push(o1,o2,g1,g2,lp,e);
+  });
+}
+
+async function lock(){
+  if(!s.run||!navigator.wakeLock||(wake&&!wake.released))return;
+  try{
+    const w=await navigator.wakeLock.request("screen");
+    if(!s.run){w.release().catch(()=>{});return}
+    wake=w;w.addEventListener("release",()=>{if(wake===w)wake=null});
+  }catch{}
+}
+
+function unlock(){if(wake){const w=wake;wake=null;w.release().catch(()=>{})}}
+
+function syncMeta(){
+  presets.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.min===minI.value.trim()&&b.dataset.max===maxI.value.trim())));
+  cfg.textContent=`${minI.value.trim()||"?"} to ${maxI.value.trim()||"?"} s wait \u00b7 ${rstI.value.trim()||"0"} s rest`;
+}
+
+function clearErr(){
+  err.hidden=true;err.textContent="";
+  [minI,maxI,rdsI,rstI].forEach(i=>i.setAttribute("aria-invalid","false"));
+}
+
+function setDisabled(d){
+  [minI,maxI,rstI,infI,...presets].forEach(el=>el.disabled=d);
+  rdsI.disabled=d||infI.checked;
+}
+
+function startWait(){
+  clearLoops();
+  s.r++;s.ph="wait";s.sched=false;
+  if(s.min===s.max){s.wait=s.min*1e3}else{
+    // 53 random bits, so every wait in the range is equally likely.
+    const b=new Uint32Array(2);crypto.getRandomValues(b);
+    s.wait=Math.round((s.min+((b[0]>>>5)*67108864+(b[1]>>>6))/9007199254740992*(s.max-s.min))*1e3);
+  }
+  s.dur=s.wait;s.dl=performance.now()+s.wait;
+  stg.classList.remove("sig");trk.hidden=true;pri.classList.remove("cd");
+  rnd.textContent=rLabel(s.r);pri.textContent="Wait for the signal";
+  sub.textContent="You don't know when it will go off";sub.classList.add("em");
+  say(`${rLabel(s.r)}. Wait for the signal.`);
+  tick();
+}
+
+function stopSession(done){
+  clearLoops();
+  if(!done){
+    stopNodes(aNodes);stopNodes(tNodes);
+    try{navigator.vibrate&&navigator.vibrate(0)}catch{}
+  }
+  s.run=false;s.ph=done?"done":"idle";s.sched=false;
+  unlock();setDisabled(false);
+  go.textContent="Start";go.dataset.run="0";
+  stg.classList.remove("sig");trk.hidden=true;pri.classList.remove("cd");sub.classList.remove("em");
+  const n=s.log.length;
+  if(done){
+    rnd.textContent=`Finished \u00b7 ${n} ${n===1?"round":"rounds"}`;
+    pri.textContent="Session complete";
+    sub.textContent="See how long each wait was below, or press Start again.";
+    say(`Session complete. ${n} ${n===1?"round":"rounds"} finished.`);
+  }else{
+    rnd.textContent="Stopped";pri.textContent="Ready";
+    sub.textContent=n?`Stopped after ${n} ${n===1?"signal":"signals"}.`:"Choose a preset or range, then press Start.";
+    say("Timer stopped.");
+  }
+  rl.innerHTML="";
+  if(n){
+    s.log.forEach(x=>{const li=document.createElement("li");li.innerHTML=`<span class="muted">Round ${x.r}</span><strong>${(x.w/1e3).toFixed(1)} s</strong>`;rl.appendChild(li)});
+    rsum.textContent=`${n} ${n===1?"round":"rounds"}`;
+    res.hidden=false;
+  }else res.hidden=true;
+}
+
+function tick(){
+  clearLoops();
+  if(!s.run)return;
+  const rem=s.dl-performance.now();
+  if(s.ph==="wait"){
+    if(!s.sched&&rem<=140){s.sched=true;alarm(Math.max(.01,rem/1e3),false)}
+    if(rem<=0){
+      s.ph="sig";s.log.push({r:s.r,w:s.wait});
+      clearTimeout(flId);fl.classList.remove("on");
+      if(!rmq.matches){void fl.offsetWidth;fl.classList.add("on");flId=setTimeout(()=>fl.classList.remove("on"),720)}
+      try{navigator.vibrate&&navigator.vibrate([140,80,140,80,260])}catch{}
+      stg.classList.add("sig");trk.hidden=true;pri.classList.remove("cd");sub.classList.remove("em");
+      rnd.textContent=rLabel(s.r);pri.textContent="GO";sub.textContent="React now";
+      say(`Go. Round ${s.r}.`);
+      s.dur=900;s.dl=performance.now()+900;
+      tId=setTimeout(tick,60);return;
+    }
+    tId=setTimeout(tick,rem<=140?Math.max(8,rem):Math.min(80,Math.max(15,rem-140)));return;
+  }
+  if(s.ph==="sig"){
+    if(rem<=0){
+      if(!s.inf&&s.r>=s.tot)stopSession(true);
+      else if(s.rst>0){
+        s.ph="rest";s.dur=s.rst*1e3;s.dl=performance.now()+s.dur;
+        stg.classList.remove("sig");pri.classList.add("cd");sub.classList.remove("em");trk.hidden=false;
+        rnd.textContent=`${rLabel(s.r)} \u00b7 Rest`;sub.textContent=`Next up: ${rLabel(s.r+1)}`;
+        say(`Rest for ${s.rst} ${s.rst===1?"second":"seconds"}.`);
+        tick();
+      }else startWait();
+      return;
+    }
+    tId=setTimeout(tick,Math.min(60,Math.max(10,rem)));return;
+  }
+  if(s.ph==="rest"){
+    if(rem<=0){startWait();return}
+    pri.textContent=`${(rem/1e3).toFixed(1)} s`;
+    fill.style.transform=`scaleX(${Math.max(0,Math.min(1,rem/s.dur)).toFixed(4)})`;
+    rId=requestAnimationFrame(tick);tId=setTimeout(tick,250);
+  }
+}
+
+function start(){
+  clearErr();
+  const num=el=>{const v=el.value.trim(),n=Number(v);return v!==""&&Number.isInteger(n)?n:NaN};
+  const mn=num(minI),mx=num(maxI),rd=num(rdsI),rs=num(rstI),e=[];
+  if(isNaN(mn)||mn<1||mn>300){minI.setAttribute("aria-invalid","true");e.push("Shortest wait must be 1 to 300 s.")}
+  if(isNaN(mx)||mx<1||mx>300){maxI.setAttribute("aria-invalid","true");e.push("Longest wait must be 1 to 300 s.")}
+  if(!isNaN(mn)&&!isNaN(mx)&&mn>=1&&mx<=300&&mn>mx){minI.setAttribute("aria-invalid","true");maxI.setAttribute("aria-invalid","true");e.push("Shortest wait cannot be longer than the longest wait.")}
+  if(!infI.checked&&(isNaN(rd)||rd<1||rd>50)){rdsI.setAttribute("aria-invalid","true");e.push("Rounds must be 1 to 50.")}
+  if(isNaN(rs)||rs<0||rs>120){rstI.setAttribute("aria-invalid","true");e.push("Rest must be 0 to 120 s.")}
+  if(e.length){err.textContent=e.join(" ");err.hidden=false;return}
+  initAudio();stopNodes(aNodes);stopNodes(tNodes);
+  Object.assign(s,{min:mn,max:mx,tot:infI.checked?0:rd,inf:infI.checked,rst:rs,r:0,log:[],run:true});
+  res.hidden=true;rl.innerHTML="";
+  setDisabled(true);syncMeta();
+  go.textContent="Stop";go.dataset.run="1";
+  lock();startWait();
+}
+
+go.addEventListener("click",()=>s.run?stopSession(false):start());
+presets.forEach(b=>b.addEventListener("click",()=>{
+  if(s.run)return;
+  minI.value=b.dataset.min;maxI.value=b.dataset.max;clearErr();syncMeta();
+  say(`Preset ${b.firstChild.textContent}, ${b.dataset.min} to ${b.dataset.max} seconds.`);
+}));
+document.querySelectorAll(".ld").forEach(b=>b.addEventListener("click",()=>{
+  if(s.run)stopSession(false);
+  minI.value=b.dataset.min;maxI.value=b.dataset.max;clearErr();syncMeta();
+  $("timer").scrollIntoView({behavior:rmq.matches?"auto":"smooth"});go.focus({preventScroll:true});
+}));
+[minI,maxI,rdsI,rstI].forEach(i=>i.addEventListener("input",()=>{clearErr();syncMeta()}));
+infI.addEventListener("change",()=>{rdsI.disabled=s.run||infI.checked;clearErr()});
+volI.addEventListener("input",()=>{
+  volV.textContent=`${volI.value}%`;
+  if(ctx&&gain)gain.gain.setTargetAtTime(volI.value/100,ctx.currentTime,.015);
+});
+tst.addEventListener("click",()=>{alarm(.01,true);say("Playing test alarm.")});
+document.addEventListener("keydown",e=>{
+  if(e.code!=="Space"||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  const a=document.activeElement;
+  if(a&&(/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName)||a.isContentEditable))return;
+  e.preventDefault();s.run?stopSession(false):start();
+});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&s.run){lock();tick()}});
+syncMeta();
+})();
+</script>
+</body>
+</html>
