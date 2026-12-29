@@ -6,24 +6,59 @@ final class WatchSyncService: NSObject {
     static let shared = WatchSyncService()
 
     private var latest: WatchSyncPayload?
+    private var lastSubmitted: WatchSyncPayload?
+    private var pending: Task<Void, Never>?
 
+    /// Foregrounding retries activation or a previously failed submission.
     func activate() {
         guard WCSession.isSupported() else { return }
-        WCSession.default.delegate = self
-        WCSession.default.activate()
+        let session = WCSession.default
+        if session.delegate !== self { session.delegate = self }
+        if session.activationState == .notActivated {
+            session.activate()
+        } else {
+            flush()
+        }
     }
 
     func send(config: TimerConfig, isPro: Bool) {
-        latest = WatchSyncPayload(config: config, isPro: isPro)
+        guard WCSession.isSupported() else { return }
+        let payload = WatchSyncPayload(config: config, isPro: isPro)
+        guard payload != latest || pending == nil else { return }
+        latest = payload
+        pending?.cancel()
+        pending = nil
+        guard latest != lastSubmitted else { return }
+        // Coalesce slider events. Never capture a selection in a delayed callback.
+        pending = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            self.pending = nil
+            self.pushLatest()
+        }
+    }
+
+    /// Submit the newest settings before suspension, or after a watch switch.
+    func flush(reset: Bool = false) {
+        pending?.cancel()
+        pending = nil
+        if reset { lastSubmitted = nil }
         pushLatest()
     }
 
-    /// The watch gets the last value even if its app isn't open. watchOS drops values that didn't change.
     private func pushLatest() {
-        guard WCSession.isSupported(), let latest else { return }
+        guard WCSession.isSupported(), let latest, latest != lastSubmitted else { return }
         let session = WCSession.default
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
-        try? session.updateApplicationContext(latest.applicationContext)
+        let context = latest.applicationContext
+        guard !context.isEmpty else { return }
+        do {
+            try session.updateApplicationContext(context)
+            lastSubmitted = latest
+        } catch {
+            // Keep the newest payload eligible for the next foreground or connection change.
+            lastSubmitted = nil
+        }
     }
 }
 
@@ -33,18 +68,17 @@ extension WatchSyncService: WCSessionDelegate {
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: (any Error)?
     ) {
-        Task { @MainActor in pushLatest() }
+        guard activationState == .activated else { return }
+        Task { @MainActor in flush(reset: true) }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 
-    /// The user switched to another watch.
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
-        WCSession.default.activate()
+        session.activate()
     }
 
-    /// The watch app was installed, or a watch was paired.
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in pushLatest() }
+        Task { @MainActor in flush(reset: true) }
     }
 }

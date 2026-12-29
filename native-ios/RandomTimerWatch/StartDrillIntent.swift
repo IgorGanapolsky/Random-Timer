@@ -12,15 +12,18 @@ struct StartDrillIntent: AppIntent {
     init() {}
 
     @MainActor
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = WatchTimerModel.shared
         model.launch()
+        if let current = model.session, current.phase != .finished {
+            return .result(dialog: "You already have a drill. Your timer is unchanged.")
+        }
         if let preset = TimerPreset.defaults.first(where: { $0.id == drill.rawValue }) {
             model.start(preset: preset)
         } else {
             model.startOwnTimer()
         }
-        return .result()
+        return .result(dialog: "Drill started.")
     }
 }
 

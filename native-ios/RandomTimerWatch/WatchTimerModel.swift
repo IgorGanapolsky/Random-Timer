@@ -51,11 +51,13 @@ final class WatchTimerModel {
         workout.onLost = { [weak self] in self?.scheduleAlerts() }
         workout.onFinished = { [weak self] saved in self?.savedToHealth = saved }
         phone.onPayload = { [weak self] in self?.apply($0) }
+        phone.onCompanionRemoved = { [weak self] in self?.forgetPhone() }
         phone.activate()
         restoreSession()
     }
 
     func appBecameActive() {
+        if launched { phone.activate() }
         guard let session, session.phase != .finished, !session.isPaused else { return }
         run()
         // Only some coming signals fit in the notification queue, so top it up.
@@ -66,17 +68,20 @@ final class WatchTimerModel {
         let savedAt = defaults.object(forKey: Key.savedAt) as? Date ?? .distantPast
         guard var stored: WatchTimerSession = load(Key.session),
               stored.phase != .finished,
-              Date().timeIntervalSince(savedAt) < Self.restoreLimit else {
+              (0..<Self.restoreLimit).contains(Date().timeIntervalSince(savedAt)) else {
+            alerts.cancel()
             save(nil)
             Task { await workout.discardLeftover() }
             return
         }
         _ = stored.advance(to: Date())
         guard stored.phase != .finished else {
+            alerts.cancel()
             save(nil)
             Task { await workout.discardLeftover() }
             return
         }
+        if stored.isPaused { alerts.cancel() }
         session = stored
         run()
         startWorkout(recovering: true)
@@ -105,6 +110,17 @@ final class WatchTimerModel {
         store(config, Key.config)
     }
 
+    /// A confirmed uninstall is different from an unreachable phone. Keep local edits
+    /// within the free bounds. A workout in progress has its own immutable config.
+    private func forgetPhone() {
+        defaults.removeObject(forKey: Key.phonePayload)
+        guard isPro else { return }
+        isPro = false
+        defaults.set(false, forKey: Key.isPro)
+        config = config.clamped(isPro: false)
+        store(config, Key.config)
+    }
+
     // MARK: - Drill controls
 
     func start(preset: TimerPreset) {
@@ -116,8 +132,8 @@ final class WatchTimerModel {
     }
 
     private func start(config: TimerConfig, drillID: String?) {
-        // One drill at a time: a second start, from Siri for example, replaces the first.
-        if let session, session.phase != .finished { workout.end(save: shouldSave(session)) }
+        // A duplicate tap or Shortcut must not discard a live or paused run.
+        if let session, session.phase != .finished { return }
         alerts.cancel()
         savedToHealth = nil
         let new = WatchTimerSession(config: config, drillID: drillID, startedAt: Date())
@@ -191,6 +207,7 @@ final class WatchTimerModel {
         let untilNextPhase = max(current.phaseEndsAt.timeIntervalSince(now), 0.02)
         switch current.phase {
         case .finished:
+            alerts.cancel()
             WKInterfaceDevice.current().play(.success)
             workout.end(save: shouldSave(current))
             return nil
@@ -207,12 +224,13 @@ final class WatchTimerModel {
 
     /// A workout keeps the app running with the wrist down. Without one, notifications give the signals.
     private func startWorkout(recovering: Bool = false) {
+        guard let seed = session?.seed else { return }
         Task {
+            guard session?.seed == seed, session?.phase != .finished else { return }
             let running = await workout.start(recovering: recovering)
-            guard let session, session.phase != .finished else {
-                workout.end(save: false)
-                return
-            }
+            // Stop and a new start may both occur during authorization.
+            guard session?.seed == seed, session?.phase != .finished else { return }
+            guard let session else { return }
             guard running else {
                 scheduleAlerts()
                 return

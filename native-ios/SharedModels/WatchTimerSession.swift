@@ -150,3 +150,15 @@ private struct SeededGenerator: RandomNumberGenerator {
         return value ^ (value >> 31)
     }
 }
+
+/// Persist just the random batch ID so a relaunched Watch can cancel its own cues.
+/// Distinct batches make concurrent cancellation and rescheduling safe.
+struct WatchCueBatch: Sendable {
+    static let limit = 60
+    let id: UUID
+
+    init(id: UUID = UUID()) { self.id = id }
+
+    func identifier(_ index: Int) -> String { "drill-\(id.uuidString)-\(index)" }
+    var identifiers: [String] { (0..<Self.limit).map(identifier) }
+}
