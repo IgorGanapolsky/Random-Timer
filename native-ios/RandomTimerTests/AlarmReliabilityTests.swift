@@ -122,6 +122,67 @@ final class AlarmReliabilityTests: XCTestCase {
         XCTAssertEqual(notifications.playAlarmCount, 0)
     }
 
+    func testRoundsThatEndInTheBackgroundAreCounted() async {
+        let loop = makeConfig(repeatEnabled: true, repeatRounds: 2)
+        // Round 1 of 2 with its alarm ended, round 2 of 2 the same, and round 2 left while its alarm sounded.
+        var leftDuringAlarm = makeState(
+            config: loop, target: 10, startedSecondsAgo: 120, remaining: 0, status: .alarm, roundCount: 2
+        )
+        leftDuringAlarm.alarmStartedAt = Date().addingTimeInterval(-110)
+        let rounds = [
+            makeState(config: loop, target: 10, startedSecondsAgo: 120, remaining: 8, roundCount: 1),
+            makeState(config: loop, target: 10, startedSecondsAgo: 120, remaining: 8, roundCount: 2),
+            leftDuringAlarm,
+        ]
+        for round in rounds {
+            let (manager, _) = makeManager()
+            manager._setTimerStateForTesting(round)
+            let before = TrainingStatsService.shared.totalSessions
+
+            await manager.handleForeground()
+
+            XCTAssertEqual(TrainingStatsService.shared.totalSessions, before + 1)
+            await manager.cancelTimer()
+        }
+    }
+
+    // MARK: - Pro settings after a restart
+
+    func testProSettingsComeBackOnceTheStoreConfirmsPro() async {
+        let storage = makeRealStorage()
+        let saved = RandomTimer.TimerConfig(
+            minSeconds: 60, maxSeconds: 900, useExtendedRange: true, repeatRounds: 7
+        )
+        await storage.saveConfig(saved)
+        let store = SlowStore()
+        let pro = ProManager(readStoreLevel: { await store.answer() })
+        let (manager, _) = makeManager(storage: storage, proManager: pro)
+        XCTAssertEqual(manager.config.maxSeconds, 300)
+
+        store.level = .elite
+        await waitUntil { manager.config == saved }
+
+        XCTAssertEqual(manager.config, saved)
+    }
+
+    func testAChoiceMadeBeforeTheStoreAnswersIsKept() async {
+        let storage = makeRealStorage()
+        await storage.saveConfig(
+            RandomTimer.TimerConfig(minSeconds: 60, maxSeconds: 900, useExtendedRange: true)
+        )
+        let store = SlowStore()
+        let pro = ProManager(readStoreLevel: { await store.answer() })
+        let (manager, _) = makeManager(storage: storage, proManager: pro)
+        let picked = makeConfig(minSeconds: 10, maxSeconds: 20)
+        manager.updateConfig(picked)
+
+        store.level = .elite
+        await waitUntil { pro.isPro }
+
+        XCTAssertTrue(pro.isPro)
+        XCTAssertEqual(manager.config, picked)
+    }
+
     // MARK: - Pause
 
     func testPausedTimeDoesNotMakeTheAlarmFireEarly() async {
@@ -447,14 +508,16 @@ final class AlarmReliabilityTests: XCTestCase {
 
     private func makeManager(
         storage: TimerStorage = EmptyStorage(),
-        liveActivity: TimerLiveActivityHandling = NoLiveActivity()
+        liveActivity: TimerLiveActivityHandling = NoLiveActivity(),
+        proManager: ProManager = .shared
     ) -> (TimerManager, FakeNotifications) {
         let notifications = FakeNotifications()
         let manager = TimerManager(
             storageService: storage,
             notificationService: notifications,
             liveActivityService: liveActivity,
-            backgroundVoiceKeepAliveService: NoKeepAlive()
+            backgroundVoiceKeepAliveService: NoKeepAlive(),
+            proManager: proManager
         )
         return (manager, notifications)
     }
@@ -538,6 +601,17 @@ private final class FakeNotifications: TimerNotificationHandling {
     func cancelReengagementReminders() {}
     func scheduleMonthlyContentReminder(releaseMonth: String, now: Date) {}
     func cancelMonthlyContentReminder() {}
+}
+
+/// The App Store, which answers when the test says so.
+@MainActor
+private final class SlowStore {
+    var level: RandomTimer.EntitlementLevel?
+
+    func answer() async -> RandomTimer.EntitlementLevel {
+        while level == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        return level ?? .none
+    }
 }
 
 private struct EmptyStorage: TimerStorage {

@@ -12,15 +12,21 @@ import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TimerRepositoryImplTest {
     @Test
     fun getTimerConfig_returns_defaults_when_preferences_are_empty() =
@@ -89,7 +95,33 @@ class TimerRepositoryImplTest {
             assertThat(restored?.state).isEqualTo(state)
         }
 
-    private fun createRepository(testScope: TestScope): TimerRepositoryImpl {
+    @Test
+    fun getTimerConfig_follows_pro_when_it_is_confirmed_or_ends() =
+        runTest {
+            val level = MutableStateFlow(EntitlementLevel.NONE)
+            val repo = createRepository(this, level)
+            val proConfig =
+                TimerConfig.DEFAULT.copy(minSeconds = 60, maxSeconds = 900, useExtendedRange = true, repeatRounds = 7)
+            repo.saveTimerConfig(proConfig)
+            val seen = mutableListOf<TimerConfig>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.getTimerConfig().toList(seen) }
+            runCurrent()
+            assertThat(seen.last().repeatRounds).isEqualTo(0)
+            assertThat(seen.last().maxSeconds).isEqualTo(TimerConfig.MAX_SECONDS_FREE)
+
+            level.value = EntitlementLevel.ELITE
+            runCurrent()
+            assertThat(seen.last()).isEqualTo(proConfig)
+
+            level.value = EntitlementLevel.NONE
+            runCurrent()
+            assertThat(seen.last().repeatRounds).isEqualTo(0)
+        }
+
+    private fun createRepository(
+        testScope: TestScope,
+        entitlementLevelFlow: MutableStateFlow<EntitlementLevel> = MutableStateFlow(EntitlementLevel.NONE),
+    ): TimerRepositoryImpl {
         val dataStore =
             PreferenceDataStoreFactory.create(
                 scope = testScope.backgroundScope,
@@ -99,7 +131,6 @@ class TimerRepositoryImplTest {
             )
 
         val proManager = mockk<ProManager>(relaxed = true)
-        val entitlementLevelFlow = MutableStateFlow(EntitlementLevel.NONE)
         val isProFlow = MutableStateFlow(false)
 
         every { proManager.entitlementLevel } returns entitlementLevelFlow.asStateFlow()
