@@ -51,7 +51,7 @@ DEFAULT_SITE_DESCRIPTION = (
     "testing, and release quality."
 )
 LEGACY_MARKETING_SITE_SEGMENT = "/marketing/site"
-SITEMAP_PAGES = ("", "ai-visibility/", "support/", "blog/")
+SITEMAP_PAGES = ("", "random-interval-timer/", "ai-visibility/", "support/", "blog/")
 AB_PILOT_WINDOW_DAYS = 14
 CANONICAL_PRIVACY_POLICY_SEGMENT = "/privacy-policy/"
 

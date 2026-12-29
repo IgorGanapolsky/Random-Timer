@@ -9,6 +9,8 @@ from urllib.parse import urljoin
 
 import pytest
 
+from scripts.growth_content_pipeline import SITEMAP_PAGES
+
 SITE = Path(__file__).resolve().parents[2] / "marketing" / "site"
 BASE = "https://igorganapolsky.github.io/Random-Timer/"
 
@@ -57,6 +59,13 @@ def test_sitemap_lists_the_home_page_and_only_pages_that_exist() -> None:
     urls = re.findall(r"<loc>(.*?)</loc>", (SITE / "sitemap.xml").read_text(encoding="utf-8"))
     assert BASE in urls
     assert [u for u in urls if not published(u)] == []
+
+
+def test_rebuilding_the_blog_keeps_every_page_in_the_sitemap() -> None:
+    urls = re.findall(r"<loc>(.*?)</loc>", (SITE / "sitemap.xml").read_text(encoding="utf-8"))
+    pages = {u.removeprefix(BASE) for u in urls}
+    by_hand = {p for p in pages if not re.match(r"(posts|privacy-policy)/", p)}
+    assert by_hand - set(SITEMAP_PAGES) == set()
 
 
 def test_robots_points_to_the_published_sitemap() -> None:
