@@ -93,8 +93,9 @@ Give each writing subagent its own worktree, a brief that stands alone, and the 
 
 ## Harness
 
-In Claude Code, map Cursor names with `references/claude-code.md`. Also:
+In Claude Code, map Cursor names with `references/claude-code.md`. That file assumes the pstack plugin, and here the skills are plain project files. Also:
 
+- There is no `pstack:` prefix. Commands are `/poteto-mode`, `/arena` and so on. For `pstack:poteto-agent` or `pstack:comment-sicko`, use `general-purpose` and start the brief with the path of this file, or of `../no-comments/references/comment-sicko.md`.
 - `watch-pr`, `/deslop`, `control-ui` and `control-cli` are not installed. For PR status use `gh api` REST or the session's PR tools. Before a commit, reread the diff and cut what isn't needed. To drive the app use `.maestro/`, an emulator or a simulator.
 - Transcripts: `~/.claude/projects/<slug>/*.jsonl`, this workspace only.
 - Bugbot comments: judge each with `references/bugbot-triage.md`.
