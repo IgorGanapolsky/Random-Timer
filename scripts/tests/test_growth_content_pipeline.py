@@ -100,7 +100,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             (root / "diagrams" / "2026-02-19-sample.svg").write_text("<svg></svg>", encoding="utf-8")
 
             summary = pipeline.build_site(root)
-            index_text = (root / "site" / "index.html").read_text(encoding="utf-8")
+            index_text = (root / "site" / "blog" / "index.html").read_text(encoding="utf-8")
             self.assertEqual(summary["post_count"], 1)
             self.assertIn("Sample", index_text)
             self.assertTrue((root / "site" / "llms.txt").is_file())
@@ -191,7 +191,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
                 pipeline.build_site(root)
 
             post_html = (root / "site" / "posts" / "2026-02-19-sample.html").read_text(encoding="utf-8")
-            index_html = (root / "site" / "index.html").read_text(encoding="utf-8")
+            index_html = (root / "site" / "blog" / "index.html").read_text(encoding="utf-8")
             robots = (root / "site" / "robots.txt").read_text(encoding="utf-8")
             self.assertIn('property="og:title"', post_html)
             self.assertIn('name="twitter:card"', post_html)
@@ -304,7 +304,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             resolved = pipeline.resolve_blog_base_url(Path("marketing"))
         self.assertEqual(
             resolved,
-            "https://igorganapolsky.github.io/Random-Timer/marketing/site",
+            "https://igorganapolsky.github.io/Random-Timer",
         )
 
     def test_resolve_blog_base_url_respects_env_override(self):
