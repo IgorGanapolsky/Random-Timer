@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-29-android-unit-tests-can-fail-in-ff7a6cfe",
+  "text": "Android unit tests can fail in a cloud agent because Maven Central answers 429 for the Robolectric runtime jar. That is a rate limit, not a code failure. Run the tests in GitHub Actions instead.",
+  "kind": "lesson",
+  "topics": [
+    "android",
+    "ci",
+    "testing"
+  ],
+  "source": "https://github.com/IgorGanapolsky/Random-Timer/pull/2079",
+  "author": "Claude",
+  "learned": "2026-12-29"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-29-pr-2078-paywall-plan-comparison-is-88432c08",
+  "text": "PR 2078 (paywall plan comparison) is stacked on PR 2075, not on develop. Merge 2075 first.",
+  "kind": "status",
+  "topics": [
+    "merge",
+    "paywall"
+  ],
+  "source": "https://github.com/IgorGanapolsky/Random-Timer/pull/2078",
+  "author": "Claude",
+  "learned": "2026-12-29"
+}

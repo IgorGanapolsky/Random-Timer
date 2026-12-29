@@ -1,3 +1,26 @@
 {
-  "hooks": {}
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/rose-lite-session.sh",
+            "timeout": 45
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/rose-lite-prompt.sh",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
 }

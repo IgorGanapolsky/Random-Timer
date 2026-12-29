@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
 from unittest import mock
@@ -18,6 +19,10 @@ sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "memory"))
 
 from agent_rose_lite import autowire  # noqa: E402
 from memory_manager import MemoryManager  # noqa: E402
+
+
+# A fixed date here made the test fail once the seeded cells had decayed away.
+RECENT = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class AutowireCoreTests(unittest.TestCase):
@@ -33,7 +38,7 @@ class AutowireCoreTests(unittest.TestCase):
                     "content": "Play targetSdk 36 needs Robolectric 4.16 and JDK 21",
                     "evidence_count": 2,
                     "first_seen": "2026-09-01T00:00:00Z",
-                    "last_seen": "2026-09-07T00:00:00Z",
+                    "last_seen": RECENT,
                     "source_ids": ["lesson_sdk"],
                 },
                 {
@@ -44,7 +49,7 @@ class AutowireCoreTests(unittest.TestCase):
                     "content": "iOS cosine period equals full cycle time",
                     "evidence_count": 1,
                     "first_seen": "2026-09-01T00:00:00Z",
-                    "last_seen": "2026-09-07T00:00:00Z",
+                    "last_seen": RECENT,
                     "source_ids": ["lesson_ui"],
                 },
             ]
