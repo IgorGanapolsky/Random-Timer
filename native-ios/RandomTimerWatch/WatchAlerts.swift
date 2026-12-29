@@ -6,12 +6,11 @@ final class WatchAlerts: NSObject {
     /// watchOS keeps at most 64 waiting notifications per app.
     private static let limit = 60
 
-    private let center = UNUserNotificationCenter.current()
     private var latest: Task<Void, Never>?
 
     override init() {
         super.init()
-        center.delegate = self
+        UNUserNotificationCenter.current().delegate = self
     }
 
     func schedule(_ session: WatchTimerSession) {
@@ -20,7 +19,8 @@ final class WatchAlerts: NSObject {
         #endif
         cancel()
         latest = Task {
-            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            guard allowed == true else { return }
             for (index, item) in session.upcomingEvents(limit: Self.limit).enumerated() {
                 guard !Task.isCancelled else { return }
                 let delay = item.date.timeIntervalSinceNow
@@ -29,18 +29,19 @@ final class WatchAlerts: NSObject {
                 content.title = Self.title(item.event, config: session.config)
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
-                try? await center.add(
+                try? await UNUserNotificationCenter.current().add(
                     UNNotificationRequest(identifier: "signal-\(index)", content: content, trigger: trigger)
                 )
             }
             // Cancelled while the last one was being added.
-            if Task.isCancelled { center.removeAllPendingNotificationRequests() }
+            if Task.isCancelled { UNUserNotificationCenter.current().removeAllPendingNotificationRequests() }
         }
     }
 
     func cancel() {
         latest?.cancel()
         latest = nil
+        let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
     }
