@@ -455,6 +455,7 @@ class CiScriptsTests(unittest.TestCase):
                 (ios / "RandomTimer.xcodeproj").mkdir(parents=True)
                 (ios / "RandomTimer").mkdir(parents=True)
                 (ios / "RandomTimerWidget").mkdir(parents=True)
+                (ios / "RandomTimerWatch").mkdir(parents=True)
 
                 for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
                     shutil.copy2(REPO_ROOT / "native-ios" / "ci_scripts" / name, ios / "ci_scripts" / name)
@@ -473,6 +474,10 @@ class CiScriptsTests(unittest.TestCase):
                 shutil.copy2(
                     REPO_ROOT / "native-ios" / "RandomTimerWidget" / "Info.plist",
                     ios / "RandomTimerWidget" / "Info.plist",
+                )
+                shutil.copy2(
+                    REPO_ROOT / "native-ios" / "RandomTimerWatch" / "Info.plist",
+                    ios / "RandomTimerWatch" / "Info.plist",
                 )
 
                 env = {
