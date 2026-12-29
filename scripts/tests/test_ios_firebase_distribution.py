@@ -84,6 +84,26 @@ def test_missing_firebase_file_is_a_clear_error(monkeypatch):
         dist.iphone_app_id()
 
 
+@pytest.mark.parametrize("group, ok", [({"testerCount": 1}, True), ({}, False)])
+def test_access_check_stops_when_nobody_would_get_the_build(monkeypatch, group, ok):
+    class Firebase:
+        def _get_token(self):
+            return "t"
+
+        def _get_group(self, alias):
+            assert alias == dist.TESTER_GROUP
+            return group
+
+    monkeypatch.setattr(dist, "iphone_app_id", lambda: "1:12:ios:abc")
+    monkeypatch.setattr(dist, "_firebase", lambda app_id: Firebase())
+    monkeypatch.setattr(dist, "_call", lambda *args, **kwargs: {})
+    if ok:
+        dist.check_access()
+    else:
+        with pytest.raises(dist.DistributionError, match="no testers"):
+            dist.check_access()
+
+
 def test_apple_summary_never_contains_device_details():
     class Client:
         def get_all(self, path, params=None):
@@ -132,8 +152,9 @@ def test_workflow_never_publishes_the_ipa_and_never_uploads_to_testflight():
     workflow = (ROOT / ".github/workflows/ios-firebase-distribution.yml").read_text(encoding="utf-8")
     # The repository is public and an ad hoc IPA lists the testers' device IDs.
     assert "upload-artifact" not in workflow
-    # Repository variables are printed in public logs, so the tester's address must be a secret.
+    # Repository variables are printed in public logs, and testers belong in the Firebase group.
     assert "vars." not in workflow
+    assert "TESTER_EMAIL" not in workflow
     assert "runs-on: macos-26" in workflow
     lane = (ROOT / "distribution/ios-firebase/fastlane/Fastfile").read_text(encoding="utf-8")
     assert "upload_to_testflight" not in lane

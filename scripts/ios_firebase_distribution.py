@@ -26,6 +26,8 @@ for folder in (SCRIPTS, SCRIPTS / "asc"):
         sys.path.insert(0, str(folder))
 
 BUNDLE_ID = "com.igorganapolsky.randomtimer"
+# Lives in Firebase, so no address has to be stored in this public repository.
+TESTER_GROUP = "iphone-testers"
 FIREBASE_API = "https://firebaseappdistribution.googleapis.com"
 _BUNDLE_INFO = re.compile(r"^Payload/[^/]+\.app/(?:.+\.(?:app|appex)/)?Info\.plist$")
 
@@ -158,10 +160,6 @@ def _firebase(app_id: str) -> Any:
     return FirebaseInternalDistributor(app_id=app_id)
 
 
-def _csv(name: str) -> list[str]:
-    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
-
-
 def preflight() -> None:
     from asc_client import ASCClient
 
@@ -174,7 +172,10 @@ def check_access() -> None:
     import requests
 
     app_id = iphone_app_id()
-    token = _firebase(app_id)._get_token()
+    firebase = _firebase(app_id)
+    token = firebase._get_token()
+    if int(firebase._get_group(TESTER_GROUP).get("testerCount", 0)) < 1:
+        raise DistributionError(f"The Firebase group {TESTER_GROUP} has no testers")
     releases = _call(requests, "GET", f"{FIREBASE_API}/v1/{_app_path(app_id)}/releases", token, params={"pageSize": 1})
     print(f"Firebase iPhone app is ready; has earlier releases: {bool(releases.get('releases'))}")
 
@@ -182,9 +183,6 @@ def check_access() -> None:
 def upload(ipa: Path, notes: str) -> None:
     import requests
 
-    testers = sorted({email.lower() for email in _csv("FIREBASE_REQUIRED_TESTER_EMAIL")})
-    if not testers:
-        raise DistributionError("FIREBASE_REQUIRED_TESTER_EMAIL is empty")
     details = inspect_ipa(ipa)
     app_id = iphone_app_id()
     firebase = _firebase(app_id)
@@ -201,13 +199,13 @@ def upload(ipa: Path, notes: str) -> None:
     result = firebase.ensure(
         build_version=details["build"],
         display_version=details["version"],
-        group_aliases=[],
-        tester_emails=testers,
-        required_testers=testers,
+        group_aliases=[TESTER_GROUP],
+        tester_emails=[],
+        required_testers=[],
     )
     if not result.get("passed"):
         raise DistributionError(result.get("details", "Firebase did not confirm the distribution"))
-    print(f"iPhone build {details['version']} ({details['build']}) is on Firebase for {len(testers)} tester(s)")
+    print(f"iPhone build {details['version']} ({details['build']}) is on Firebase for the group {TESTER_GROUP}")
 
 
 def main() -> int:

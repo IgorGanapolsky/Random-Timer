@@ -6,7 +6,7 @@ iPhone test builds don't need TestFlight. `.github/workflows/ios-firebase-distri
 |---|---|
 | Firebase project | `random-timer-ios-2026` (the project in `GOOGLE_SERVICE_INFO_PLIST`), not the Android tester project |
 | Upload account | the one in `FIREBASE_SERVICE_ACCOUNT_JSON`, with only `roles/firebaseappdistro.admin` on that project |
-| Tester | `FIREBASE_REQUIRED_TESTER_EMAIL` |
+| Testers | the Firebase group `iphone-testers`, edited under App Distribution, Testers & Groups. Use the Google account that Safari on the iPhone is signed in with |
 | Build numbers | 10000 + run number, so they can't be confused with TestFlight's |
 
 ## Send a build
