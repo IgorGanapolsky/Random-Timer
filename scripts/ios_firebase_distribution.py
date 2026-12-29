@@ -97,7 +97,7 @@ def apple_summary(client: Any) -> dict[str, Any]:
     profiles = attributes("/profiles")
     bundle_ids = [item.get("identifier", "") for item in attributes("/bundleIds")]
     return {
-        "enabled_devices": dict(Counter(d.get("deviceType", "?") for d in devices if d.get("status") == "ENABLED")),
+        "enabled_devices": dict(Counter(d.get("deviceClass", "?") for d in devices if d.get("status") == "ENABLED")),
         "certificates": sorted(f"{c.get('certificateType')} until {str(c.get('expirationDate'))[:10]}" for c in certificates),
         "profiles": dict(Counter(f"{p.get('profileType')} {p.get('profileState')}" for p in profiles)),
         "bundle_ids": sorted(b for b in bundle_ids if b.startswith(BUNDLE_ID)),
@@ -165,6 +165,16 @@ def preflight() -> None:
 
     app_id = firebase_app_id(os.environ["GOOGLE_SERVICE_INFO_PLIST"])
     firebase = _firebase(app_id)
+    android = os.environ.get("FIREBASE_ANDROID_APP_ID", "")
+    print(f"iPhone app is in the same Firebase project as Android: {app_id.split(':')[1] == android.split(':')[1]}")
+    for label, number in (("Android", android.split(":")[1]), ("iPhone", app_id.split(":")[1])):
+        try:
+            apps = _call(
+                requests, "GET", f"https://firebase.googleapis.com/v1beta1/projects/{number}/iosApps", firebase._get_token()
+            ).get("apps", [])
+            print(f"{label} project: {len(apps)} iPhone app(s), this one registered: {any(a.get('bundleId') == BUNDLE_ID for a in apps)}")
+        except DistributionError as exc:
+            print(f"{label} project: {exc}")
     releases = _call(
         requests, "GET", f"{FIREBASE_API}/v1/{_app_path(app_id)}/releases", firebase._get_token(), params={"pageSize": 1}
     )

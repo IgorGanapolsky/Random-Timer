@@ -75,7 +75,7 @@ def test_apple_summary_never_contains_device_details():
     class Client:
         def get_all(self, path, params=None):
             if path == "/devices":
-                return [{"attributes": {"name": "Private Name", "udid": UDID, "status": "ENABLED", "deviceType": "IPHONE"}}]
+                return [{"attributes": {"name": "Private Name", "udid": UDID, "status": "ENABLED", "deviceClass": "IPHONE"}}]
             if path == "/certificates":
                 return [{"attributes": {"certificateType": "DISTRIBUTION", "expirationDate": "2027-05-01T00:00:00"}}]
             if path == "/profiles":
