@@ -170,6 +170,22 @@ class GrowthContentPipelineTests(unittest.TestCase):
             self.assertNotIn("<h1>", legacy_page)
             self.assertIn("https://example.com/app/privacy-policy/", llms)
 
+    def test_build_site_fills_only_the_analytics_slot_of_the_product_home(self):
+        repo_home = Path(__file__).resolve().parents[2] / "marketing" / "site" / "index.html"
+        original = repo_home.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "site" / "index.html"
+            home.parent.mkdir(parents=True)
+            home.write_text(original, encoding="utf-8")
+            with patch.dict("os.environ", {"PLAUSIBLE_DOMAIN": "example.test"}):
+                pipeline.build_site(root)
+                pipeline.build_site(root)
+            self.assertEqual(home.read_text(encoding="utf-8").count('data-domain="example.test"'), 1)
+            with patch.dict("os.environ", {"PLAUSIBLE_DOMAIN": "", "GA4_MEASUREMENT_ID": ""}):
+                pipeline.build_site(root)
+            self.assertEqual(home.read_text(encoding="utf-8"), original)
+
     def test_build_site_writes_social_meta_structured_data_and_robots(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

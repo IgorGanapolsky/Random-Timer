@@ -1019,6 +1019,14 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         """
     ).strip()
     # site/index.html is the hand-written product page. The blog lives under /blog/.
+    # Only the marked analytics slot in the product page is generated.
+    product_home = site_root / "index.html"
+    if product_home.is_file():
+        start, end = "<!-- analytics:start -->", "<!-- analytics:end -->"
+        before, found_start, rest = product_home.read_text(encoding="utf-8").partition(start)
+        _, found_end, after = rest.partition(end)
+        if found_start and found_end:
+            product_home.write_text(f"{before}{start}{analytics_block.strip()}{end}{after}", encoding="utf-8")
     blog_root = site_root / "blog"
     blog_root.mkdir(parents=True, exist_ok=True)
     (blog_root / "index.html").write_text(index_html + "\n", encoding="utf-8")
