@@ -1,1 +1,1 @@
-Boxe, MMA, BJJ e HIIT: reaja ao sinal, não ao relógio.
+Timer aleatório para boxe, MMA, BJJ e HIIT. Reaja ao sinal, não ao relógio.

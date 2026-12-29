@@ -5,7 +5,7 @@ Um timer de rounds comum ensina quando esperar o gongo. Este toca em um momento 
 Escolha um intervalo, como 5 a 30 segundos. Toque em Start. O tempo restante fica escondido até o alarme tocar, e aí você se move.
 
 COMO OS LUTADORES USAM
-• Sombra: solte uma combinação a cada sinal
+• Boxe de sombra: solte uma combinação a cada sinal
 • Saco de pancada: trabalhe leve e exploda no sinal
 • Manopla e sparring: comece, troque ou acelere quando tocar
 • BJJ e wrestling: faça o scramble ou retome a posição no sinal
@@ -14,7 +14,7 @@ COMO OS LUTADORES USAM
 GRÁTIS
 • Cinco treinos prontos: Reaction, Shadowboxing, Grappling, Boxing e MMA
 • Seu próprio intervalo, até 5 minutos
-• Modo loop: um novo intervalo aleatório começa sozinho
+• Modo loop: um novo intervalo aleatório começa sozinho, com descanso entre os rounds se você quiser
 • Alarmes altos e vibração
 
 PRO
