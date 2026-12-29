@@ -86,3 +86,14 @@ def test_home_page_sells_the_app() -> None:
     assert "apps.apple.com/us/app/random-tactical-timer/id6758355312" in html
     assert "play.google.com/store/apps/details?id=com.iganapolsky.randomtimer" in html
     assert "Engineering Blog" not in re.search(r"<title>(.*?)</title>", html).group(1)
+
+
+def test_web_timer_page_can_be_found_and_sells_the_app() -> None:
+    url = f"{BASE}random-interval-timer/"
+    assert url in (SITE / "sitemap.xml").read_text(encoding="utf-8")
+    assert url in (SITE / "llms.txt").read_text(encoding="utf-8")
+    assert url in extract_own_urls((SITE / "index.html").read_text(encoding="utf-8"), "index.html")
+    html = (SITE / "random-interval-timer" / "index.html").read_text(encoding="utf-8")
+    assert f'<link rel="canonical" href="{url}">' in html
+    assert "apps.apple.com/us/app/random-tactical-timer/id6758355312" in html
+    assert "play.google.com/store/apps/details?id=com.iganapolsky.randomtimer" in html
