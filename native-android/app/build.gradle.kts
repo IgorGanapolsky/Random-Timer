@@ -56,6 +56,8 @@ android {
 
         // PostHog Analytics - from gradle.properties or CI secret
         buildConfigField("String", "POSTHOG_API_KEY", "\"${System.getenv("POSTHOG_API_KEY") ?: project.findProperty("POSTHOG_API_KEY") ?: ""}\"")
+        // RevenueCat public Android key. It is safe to publish. Empty means RevenueCat is off.
+        buildConfigField("String", "REVENUECAT_API_KEY", "\"\"")
         buildConfigField(
             "String",
             "PRO_AUDIO_MANIFEST_URL",
@@ -197,6 +199,7 @@ dependencies {
 
     // In-App Billing
     implementation(libs.play.billing)
+    implementation(libs.revenuecat)
 
     // AdMob (rewarded ads; gated by PostHog flag at runtime)
     implementation(libs.play.services.ads)

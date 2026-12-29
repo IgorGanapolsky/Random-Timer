@@ -38,10 +38,15 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
     private let readStoreLevel: @MainActor () async -> EntitlementLevel
     private var transactionListener: Task<Void, Never>?
     private let launchOverrideEntitlementLevel: EntitlementLevel?
+    private let purchaseReporter: PurchaseReporter
 
     /// The app uses `shared`. Tests create more to act out a restart or a slow store.
-    init(readStoreLevel: @escaping @MainActor () async -> EntitlementLevel = ProManager.currentStoreLevel) {
+    init(
+        readStoreLevel: @escaping @MainActor () async -> EntitlementLevel = ProManager.currentStoreLevel,
+        purchaseReporter: PurchaseReporter? = nil
+    ) {
         self.readStoreLevel = readStoreLevel
+        self.purchaseReporter = purchaseReporter ?? .shared
         let args = ProcessInfo.processInfo.arguments
         launchOverrideEntitlementLevel = Self.entitlementOverride(forLaunchArguments: args)
         if let launchOverrideEntitlementLevel {
@@ -136,6 +141,7 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
                 let transaction = try Self.checkVerified(verification)
                 updateEntitlement(for: transaction.productID)
                 await transaction.finish()
+                Task { await purchaseReporter.reportPurchase(result) }
                 // Track only user-eligible trial purchases; configured intro offers are not enough.
                 if isEligibleForTrial && transaction.productID == product.id {
                     AnalyticsService.shared.track(
@@ -186,6 +192,9 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
         latestReadID += 1
         let readID = latestReadID
         let highestLevel = await readStoreLevel()
+        if highestLevel.isPro {
+            Task { await purchaseReporter.reportOwned(Self.ownedTransactionIDs) }
+        }
 
         // A slow read that a newer read or a purchase replaced may still unlock Pro, but must not downgrade it.
         guard readID == latestReadID || !isPro else { return .alreadyUnlocked }
@@ -217,6 +226,14 @@ final class ProManager: ObservableObject { // swiftlint:disable:this no_observab
             if level == .elite || highestLevel == .none { highestLevel = level }
         }
         return highestLevel
+    }
+
+    private static func ownedTransactionIDs() async -> Set<UInt64> {
+        var ids: Set<UInt64> = []
+        for await result in Transaction.currentEntitlements {
+            if let transaction = try? checkVerified(result) { ids.insert(transaction.originalID) }
+        }
+        return ids
     }
 
     // MARK: - Transaction Listener

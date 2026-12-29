@@ -50,6 +50,7 @@ class ProManager
         private val analyticsService: AnalyticsService,
         private val packStore: ProAudioPackStore,
         private val externalScope: CoroutineScope,
+        private val purchaseReporter: PurchaseReporter,
     ) : PurchasesUpdatedListener {
         companion object {
             const val BASE_PRODUCT_ID = "pro_base"
@@ -275,6 +276,7 @@ class ProManager
 
             // A payment can finish while the app is closed. Google refunds it after three days unless it is acknowledged.
             purchased.forEach { acknowledgePurchaseIfNeeded(it) }
+            externalScope.launch { purchaseReporter.report(purchased.map { it.purchaseToken }) }
 
             if (trackResult) {
                 trackRestoreResult(
@@ -843,7 +845,10 @@ class ProManager
                     if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
                         hasPurchased = true
                         updateEntitlementFromPurchase(purchase)
-                        externalScope.launch { acknowledgePurchaseIfNeeded(purchase) }
+                        externalScope.launch {
+                            acknowledgePurchaseIfNeeded(purchase)
+                            purchaseReporter.report(listOf(purchase.purchaseToken))
+                        }
                     }
                 }
             }
