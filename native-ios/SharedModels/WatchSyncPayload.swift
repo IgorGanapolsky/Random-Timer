@@ -35,7 +35,7 @@ enum WatchPhoneUpdate: Equatable {
 
     /// `delivered`: this context came from the iPhone while the watch app was running.
     init(context: [String: Any], delivered: Bool, companionInstalled: Bool) {
-        guard companionInstalled else {
+        guard companionInstalled || delivered else {
             self = .forget
             return
         }

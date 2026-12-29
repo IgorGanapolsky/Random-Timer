@@ -12,6 +12,15 @@ final class WatchAlerts: NSObject {
         UNUserNotificationCenter.current().delegate = self
     }
 
+    /// Asks to send notifications if the user has not answered yet.
+    func askPermission() async -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--no-alerts") { return false }
+        #endif
+        let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        return allowed == true
+    }
+
     func schedule(_ session: WatchTimerSession) {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--no-alerts") { return }
@@ -22,8 +31,7 @@ final class WatchAlerts: NSObject {
         UserDefaults.standard.set(batch.id.uuidString, forKey: Self.batchKey)
         latest = Task {
             guard !Task.isCancelled else { return }
-            let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            guard allowed == true, !Task.isCancelled else { return }
+            guard await askPermission(), !Task.isCancelled else { return }
             for (index, item) in session.upcomingEvents(limit: WatchCueBatch.limit).enumerated() {
                 guard !Task.isCancelled else { return }
                 let delay = item.date.timeIntervalSinceNow

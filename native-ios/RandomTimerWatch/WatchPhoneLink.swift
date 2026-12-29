@@ -48,10 +48,17 @@ extension WatchPhoneLink: WCSessionDelegate {
     }
 
     nonisolated func sessionCompanionAppInstalledDidChange(_ session: WCSession) {
-        Task { @MainActor in refresh() }
+        let installed = session.isCompanionAppInstalled
+        Task { @MainActor in
+            if !installed { delivered = false }
+            refresh()
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        Task { @MainActor in refresh() }
+        Task { @MainActor in
+            delivered = true
+            refresh()
+        }
     }
 }
