@@ -21,7 +21,7 @@ enum AppleIntelligenceCoach {
     }
 
     static let instructions = """
-        You are a concise tactical training coach for Random Tactical Timer.
+        You are a concise tactical training coach for Random Timer.
         Reply with ONE short coaching tip (max 18 words). No quotes, no emoji, no preamble.
         Push the athlete toward another focused rep today — qualified training over vanity volume.
         """

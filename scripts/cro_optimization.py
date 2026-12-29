@@ -36,11 +36,11 @@ LOCALIZED_SHORT_DESCRIPTIONS = {
 }
 
 LOCALIZED_TITLES = {
-    "en-US": "Random Tactical Timer",
-    "ja": "ランダム タクティカル タイマー",
-    "de-DE": "Zufalls-Taktiktimer",
-    "ko": "랜덤 전술 타이머",
-    "pt-BR": "Timer Tático Aleatório",
+    "en-US": "Random Timer: Reaction Drills",
+    "ja": "ランダムタイマー：反応トレーニング",
+    "de-DE": "Zufallstimer: Reaktion",
+    "ko": "랜덤 타이머: 반응 훈련",
+    "pt-BR": "Timer Aleatório: Reação",
 }
 
 EXPERIMENTS_PATH = "marketing/data/cro_experiments.json"
@@ -62,7 +62,7 @@ def save_experiments(repo_root: Path, data: Dict[str, Any]) -> None:
 
 def create_title_experiment(repo_root: Path) -> Dict[str, Any]:
     """Create a title A/B test experiment for Google Play."""
-    base_title = "Random Tactical Timer"
+    base_title = "Random Timer: Reaction Drills"
     variants = [
         {"id": "control", "title": base_title},
         {"id": "variant_a", "title": "Random Timer - HIIT & Drills"},

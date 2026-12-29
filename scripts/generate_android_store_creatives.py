@@ -82,7 +82,7 @@ class FeatureGraphicCopy:
 
 FEATURE_COPY = FeatureGraphicCopy(
     eyebrow="TRAIN REACTION, NOT RHYTHM",
-    title="Random Tactical Timer",
+    title="Random Timer: Reaction Drills",
     subtitle="Unpredictable cues for dry fire, combat sports, and interval drills.",
 )
 

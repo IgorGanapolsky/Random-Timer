@@ -2,7 +2,7 @@ import ActivityKit
 import WidgetKit
 import SwiftUI
 
-/// Live Activity configuration for Random Tactical Timer
+/// Live Activity configuration for Random Timer
 /// Displays timer status on Lock Screen and Dynamic Island
 struct RandomTimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
@@ -417,7 +417,7 @@ struct ResumeTimerIntent: LiveActivityIntent {
 // MARK: - Previews
 
 #Preview("Lock Screen - Running", as: .content, using: TimerActivityAttributes(
-    timerName: "Random Tactical Timer",
+    timerName: "Random Timer",
     endDate: Date().addingTimeInterval(180),
     minSeconds: 60,
     maxSeconds: 180
@@ -428,7 +428,7 @@ struct ResumeTimerIntent: LiveActivityIntent {
 }
 
 #Preview("Lock Screen - Alarm", as: .content, using: TimerActivityAttributes(
-    timerName: "Random Tactical Timer",
+    timerName: "Random Timer",
     endDate: Date(),
     minSeconds: 60,
     maxSeconds: 180
@@ -439,7 +439,7 @@ struct ResumeTimerIntent: LiveActivityIntent {
 }
 
 #Preview("Dynamic Island - Compact", as: .dynamicIsland(.compact), using: TimerActivityAttributes(
-    timerName: "Random Tactical Timer",
+    timerName: "Random Timer",
     endDate: Date().addingTimeInterval(180),
     minSeconds: 60,
     maxSeconds: 180
@@ -450,7 +450,7 @@ struct ResumeTimerIntent: LiveActivityIntent {
 }
 
 #Preview("Dynamic Island - Expanded", as: .dynamicIsland(.expanded), using: TimerActivityAttributes(
-    timerName: "Random Tactical Timer",
+    timerName: "Random Timer",
     endDate: Date().addingTimeInterval(180),
     minSeconds: 60,
     maxSeconds: 180

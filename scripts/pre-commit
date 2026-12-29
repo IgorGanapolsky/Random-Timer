@@ -273,8 +273,8 @@ fi
 
 for file in $STAGED_SWIFT $STAGED_KT; do
   if [ -n "$file" ] && [ -f "$file" ]; then
-    if grep -n '"Random Timer"' "$file" 2>/dev/null | grep -qv 'test\|Test'; then
-      warn "$file: Contains 'Random Timer' — should be 'Random Tactical Timer'"
+    if grep -n 'Random Tactical Timer\|Rand Timer' "$file" 2>/dev/null | grep -qv 'test\|Test'; then
+      warn "$file: Uses an old app name — should be 'Random Timer'"
     fi
   fi
 done

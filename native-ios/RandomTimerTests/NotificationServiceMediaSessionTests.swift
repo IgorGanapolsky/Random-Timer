@@ -17,7 +17,7 @@ final class NotificationServiceMediaSessionTests: XCTestCase {
 
         let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
         XCTAssertNotNil(info)
-        XCTAssertEqual(info?[MPMediaItemPropertyTitle] as? String, "Random Tactical Timer - Alarm")
+        XCTAssertEqual(info?[MPMediaItemPropertyTitle] as? String, "Random Timer - Alarm")
 
         let commandCenter = MPRemoteCommandCenter.shared()
         XCTAssertTrue(commandCenter.playCommand.isEnabled)

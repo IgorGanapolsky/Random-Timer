@@ -466,7 +466,7 @@ def test_device_tests_workflow_covers_ios_simulator_maestro_and_agent_device():
     assert "home-pre-agent.png" in ios_script
     assert "Simulator home screenshot was not captured." in ios_script
     assert "retry_agent_device \"wait-home\"" not in ios_script
-    assert "Random Tactical Timer|Start First Drill|Start Timer|Timer Range" in ios_script
+    assert "Random Timer|Start First Drill|Start Timer|Timer Range" in ios_script
     assert ios_script.index("regression-sound-arsenal-paywall-ios.yaml") < ios_script.index("agent-device diagnostic screenshot")
     assert "retry_agent_device_capture \"snapshot\" \"$AGENT_DEVICE_TIMEOUT_SECONDS\"" not in ios_script
     assert "retry_agent_device \"install\" \"$AGENT_DEVICE_TIMEOUT_SECONDS\" install" in ios_script

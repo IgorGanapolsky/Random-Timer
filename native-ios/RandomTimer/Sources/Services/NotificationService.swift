@@ -441,8 +441,8 @@ final class NotificationService: NSObject, TimerNotificationHandling {
 
         // Set now playing info so the lock screen / Bluetooth shows our app
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-            MPMediaItemPropertyTitle: "Random Tactical Timer - Alarm",
-            MPMediaItemPropertyArtist: "Random Tactical Timer"
+            MPMediaItemPropertyTitle: "Random Timer - Alarm",
+            MPMediaItemPropertyArtist: "Random Timer"
         ]
     }
 
@@ -568,7 +568,7 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         // 72-hour reminder (if they miss the 24h one)
         let content72 = UNMutableNotificationContent()
         content72.title = "Don't break the habit"
-        content72.body = "Fighters train when they don't feel like it. Open Random Tactical Timer."
+        content72.body = "Fighters train when they don't feel like it. Open Random Timer."
         content72.sound = .default
 
         let trigger72 = UNTimeIntervalNotificationTrigger(timeInterval: 72 * 3600, repeats: false)
