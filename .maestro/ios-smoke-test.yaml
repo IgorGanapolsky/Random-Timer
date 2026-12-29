@@ -7,7 +7,7 @@ appId: com.igorganapolsky.randomtimer
     clearState: true
 
 # Verify main screen elements are visible
-- assertVisible: 'Random Tactical Timer'
+- assertVisible: 'Random Timer'
 - assertVisible:
     text: '.*Timer Range.*'
 - assertVisible: 'Start First Drill'

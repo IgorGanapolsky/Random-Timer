@@ -4,7 +4,7 @@ appId: com.iganapolsky.randomtimer
 - launchApp
 
 # Verify main screen elements
-- assertVisible: 'Random Tactical Timer'
+- assertVisible: 'Random Timer'
 - assertVisible: 'Start Timer'
 
 # Start the timer

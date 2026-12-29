@@ -4,7 +4,7 @@ appId: com.iganapolsky.randomtimer
 - launchApp
 
 # Verify main screen elements are visible
-- assertVisible: 'Random Tactical Timer'
+- assertVisible: 'Random Timer'
 - assertVisible:
     text: '.*Timer Range.*'
 - assertVisible: 'PICK A DRILL'
