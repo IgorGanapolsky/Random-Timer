@@ -1,41 +1,35 @@
-# iOS Firebase App Distribution fallback
+# Test on iPhone and Apple Watch with Firebase
 
-This manual fallback delivers a signed Ad Hoc IPA through Firebase App Distribution when TestFlight cannot be used. Neither workflow uploads to TestFlight or the App Store. Both run only when manually dispatched on `develop`, a `release/*` branch, or a `hotfix/*` branch, and both require the repository owner's approval of the `firebase-signoff` environment.
+Use **Internal Distribution** for tester builds. It defaults to Firebase on iOS and Android. Each platform runs independently. Store validation stays available through the [release targets](RELEASE.md#internal-testing).
 
-The workflows become available on the default branch after this change is merged.
+## Check readiness
 
-## One-time provisioning
+Run **iOS Firebase Ad Hoc Distribution** directly to check access without building or notifying anyone. Use develop, release/* or hotfix/*. The check allows a first build in a readable, empty iOS project. HTTP 403 means the release list was denied. Confirm the configured service account has App Distribution access to the project selected by the iOS plist. Avoid changing Android credentials to fix an iOS denial.
 
-1. Choose the devices to register. Save a comma- or newline-separated list in the repository Actions secret `IOS_ADHOC_DEVICE_UDIDS`. The provisioning workflow reads device identifiers only from this secret because this repository is public. Never commit device identifiers or pass them as workflow inputs.
-2. New embedded targets, such as an Apple Watch app or its widget, must already have their App ID and required capabilities registered in Apple Developer. The workflows discover all signed application and extension targets from `native-ios/RandomTimer.xcodeproj`.
-3. In GitHub Actions, open **iOS Ad Hoc Provisioning**, select `develop`, and run it. Approve the `firebase-signoff` deployment if you intend to provision the devices.
-4. Check that the run succeeds. It stores Ad Hoc profiles under `profiles/adhoc` in the private `IgorGanapolsky/random-timer-certificates` repository.
+**Timer delivery health** runs two independent checks daily at 13:23 UTC on develop. The Firebase job reads the latest version and build for each platform. The Watch job checks the embedded target, companion ID, HealthKit and active Apple ad hoc profiles. The Watch job reports missing support until the companion is included on develop. An empty app has no release to verify. Both jobs use read-only requests. Neither job can establish whether a particular tester installed a build.
 
-Provisioning reuses the existing distribution certificate. It stops if that certificate is missing, and it does not revoke certificates or change App Store profiles. Existing registered devices are left unchanged. Do not use **iOS Cert Regen** for this setup; that workflow revokes and recreates certificates.
+## Set up devices
 
-Rerun provisioning after adding a device or an embedded target, or when Ad Hoc profiles expire. Set `refresh_profiles` to force regeneration of Ad Hoc profiles only.
+1. Keep the approved device list in the private IOS_ADHOC_DEVICE_UDIDS repository secret. Never use a workflow input, public log, ticket or commit for device identifiers.
+2. Confirm the iOS app and widget identifiers are registered. When the Watch is embedded, also confirm the .watchkitapp identifier is registered with HealthKit. Check the intended iPhone and Watch are each eligible.
+3. Only for an explicitly authorized change, run **iOS Ad Hoc Provisioning** on an allowed branch. The protected firebase-signoff environment requires human approval. Verify the private match repository contains the ad hoc profiles and that the distribution certificate was reused. Refresh profiles only when needed. Never use certificate regeneration to repair missing profiles.
 
-## Distribute a build
+## Deliver an approved build
 
-1. Open **iOS Firebase Ad Hoc Distribution**, select `develop`, and run it.
-2. Optionally specify `build_number`. By default the build number is greater than the project version and, when available, the latest App Store Connect build.
-3. Approve the `firebase-signoff` deployment.
-4. Install the release from the Firebase App Distribution invitation on a registered device. If iOS asks to trust the developer certificate, follow the instructions shown by the Firebase app.
+1. Select **Internal Distribution**, choose an allowed branch and leave the optional ref blank. Choose firebase for both phones, ios_firebase for iOS alone or android_firebase for Android alone.
+2. Verify the expected commit. On iOS a successful preflight is required before the protected signing job. Each distribution needs its own human approval. The build number is 10000 plus the Internal Distribution run number. The iOS build uses read-only match.
+3. Check the IPA contains the app, widget and all signed targets discovered in the project. The iPhone and widget must cover the same devices. A Watch and its extensions use their own set. Version, build, signing team, companion and HealthKit must agree. The IPA stays on the ephemeral runner.
+4. Verify the Firebase response matches the exact app, version and build before granting tester access. Check the recorded commit in release notes. Before retrying a partially completed request, inspect the existing release to avoid duplicate invitations.
+5. Verify physical installation and launch independently. Test a short drill and an immediate restart on the Watch. Confirm fresh settings arrive after reconnecting the phone. Keep hardware results distinct from simulator checks.
 
-The distribution lane fetches profiles with read-only Fastlane match and fails if any target is missing a valid Ad Hoc profile. Before uploading, it verifies every embedded profile in the IPA. The IPA is not uploaded as a GitHub Actions artifact because Ad Hoc profiles contain device identifiers.
+## Configuration
 
-## Credentials
+- GOOGLE_SERVICE_INFO_PLIST selects the iOS Firebase app. FIREBASE_IOS_SERVICE_ACCOUNT_JSON can provide a separate iOS credential. Otherwise the workflow uses FIREBASE_SERVICE_ACCOUNT_JSON. Only the explicitly configured FIREBASE_REQUIRED_TESTER_EMAIL addresses are passed to iOS distribution.
+- APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_PRIVATE_KEY and APPLE_TEAM_ID select the Apple team. MATCH_GIT_URL, MATCH_PASSWORD and MATCH_GIT_BASIC_AUTHORIZATION provide access to its private signing repository.
+- Keep tester addresses, accounts, profiles, device lists and signed download links out of public logs.
 
-Distribution reuses existing repository secrets:
+Run the offline tests with the following command.
 
-- `GOOGLE_SERVICE_INFO_PLIST`: supplies the iOS Firebase app ID in `GOOGLE_APP_ID`.
-- `FIREBASE_SERVICE_ACCOUNT_JSON`: authenticates the Firebase upload. The service account needs permission to distribute Firebase App Distribution releases.
-- `FIREBASE_INTERNAL_GROUPS` variable, `FIREBASE_INTERNAL_TESTERS` variable or secret, and `FIREBASE_REQUIRED_TESTER_EMAIL`: determine recipients. If none are set, the `internal-testers` group is used.
-- `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPSTORE_PRIVATE_KEY`, and `APPLE_TEAM_ID`: App Store Connect access.
-- `MATCH_GIT_URL`, `MATCH_PASSWORD`, `MATCH_GIT_BASIC_AUTHORIZATION`, and `ADMIN_TOKEN`: access to the private match repository.
-
-## Tests
-
-```sh
-python3 -m pytest scripts/tests/test_ios_firebase_adhoc.py -q
-```
+~~~sh
+python3 -m pytest -q scripts/tests/test_firebase_first.py scripts/tests/test_timer_delivery_health.py scripts/tests/test_ios_firebase_adhoc.py
+~~~

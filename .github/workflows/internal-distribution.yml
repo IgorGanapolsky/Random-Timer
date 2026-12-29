@@ -6,17 +6,19 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Git ref to distribute (optional, defaults to current branch)"
+        description: "Optional ref for store validation. For Firebase leave blank and select the branch above."
         required: false
         type: string
       target:
         description: >
-          Distribution target. Default all = iOS TestFlight + Play internal + Firebase APK for CEO signoff.
-          Use all_safe to skip Firebase when explicit debugging does not require it.
+          Default firebase sends internal builds to Firebase for both phones after approval.
+          Select all for store validation, or all_safe to omit Firebase.
         required: false
-        default: all
+        default: firebase
         type: choice
         options:
+          - firebase
+          - ios_firebase
           - all_safe
           - all
           - ios
@@ -24,8 +26,8 @@ on:
           - android_firebase
 
 concurrency:
-  group: internal-distribution-${{ github.event_name }}-${{ inputs.ref || github.ref_name }}-${{ inputs.target || 'all' }}
-  cancel-in-progress: true
+  group: internal-distribution-${{ github.event_name }}-${{ inputs.ref || github.ref_name }}-${{ inputs.target || (github.event_name == 'push' && 'all' || 'firebase') }}
+  cancel-in-progress: false
 
 jobs:
   gate:
@@ -42,7 +44,7 @@ jobs:
       - name: Resolve requested ref to commit SHA
         id: resolve
         env:
-          TARGET_REF: ${{ github.event_name == 'push' && github.sha || inputs.ref || github.ref_name }}
+          TARGET_REF: ${{ github.event_name == 'push' && github.sha || inputs.ref || github.sha }}
           REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
           set -euo pipefail
@@ -76,7 +78,7 @@ jobs:
           REF=""
           SHA=""
           REASON="not_eligible"
-          TARGET="${INPUT_TARGET:-all}"
+          TARGET="${INPUT_TARGET:-firebase}"
 
           if [[ "$EVENT_NAME" == "push" ]]; then
             if [[ "$GITHUB_REF_NAME_VALUE" != "main" && "$GITHUB_REF_NAME_VALUE" != "develop" ]]; then
@@ -105,7 +107,7 @@ jobs:
           elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             # Budget ack check removed — REQUIRED_BUDGET_ACK was never defined,
             # causing unbound variable crash with set -u.
-            TARGET="${INPUT_TARGET:-all}"
+            TARGET="${INPUT_TARGET:-firebase}"
             case "$TARGET" in
               all_safe)
                 ;;
@@ -115,7 +117,13 @@ jobs:
                 ;;
               android_play)
                 ;;
-              android_firebase)
+              firebase|ios_firebase|android_firebase)
+                # Sign only the workflow revision reviewed in the approvals screen.
+                if [[ "$RESOLVED_SHA" != "$GITHUB_SHA_VALUE" ]] ||
+                   [[ "$GITHUB_REF" != refs/heads/develop && "$GITHUB_REF" != refs/heads/release/* && "$GITHUB_REF" != refs/heads/hotfix/* ]]; then
+                  echo "::error::Choose develop, release/* or hotfix/* in the branch picker and leave ref blank."
+                  exit 1
+                fi
                 ;;
               *)
                 echo "❌ Unsupported target: $TARGET"
@@ -561,10 +569,33 @@ jobs:
         run: |
           rm -f /tmp/release.keystore native-android/play-store-key.json
 
+  ios-firebase-internal:
+    name: iOS Firebase (Internal)
+    needs: [gate]
+    if: github.event_name == 'workflow_dispatch' && needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'firebase' || needs.gate.outputs.target == 'ios_firebase')
+    uses: ./.github/workflows/ios-firebase-adhoc.yml
+    permissions:
+      contents: read
+    with:
+      distribute: true
+    secrets:
+      APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+      APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+      APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+      GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+      FIREBASE_IOS_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_IOS_SERVICE_ACCOUNT_JSON }}
+      FIREBASE_REQUIRED_TESTER_EMAIL: ${{ secrets.FIREBASE_REQUIRED_TESTER_EMAIL }}
+      POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+
   android-firebase-signoff:
     name: Android Firebase Signoff
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'android_firebase')
+    if: needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'firebase' || needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'android_firebase')
     runs-on: ubuntu-latest
     environment: firebase-signoff
     permissions:
@@ -587,18 +618,17 @@ jobs:
   android-firebase-internal:
     name: Android Firebase (Internal)
     needs: [gate, android-firebase-signoff]
-    if: needs.gate.outputs.should_run == 'true' && needs.android-firebase-signoff.result == 'success' && (needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'android_firebase')
+    if: needs.gate.outputs.should_run == 'true' && needs.android-firebase-signoff.result == 'success' && (needs.gate.outputs.target == 'firebase' || needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'android_firebase')
     runs-on: ubuntu-latest
     steps:
-      - name: Note Play Protect mitigation
-        run: |
-          echo "Android Firebase internal APK delivery is explicit opt-in only."
-          echo "Reason: Play Protect classified a recent Firebase-distributed APK as harmful during tester install."
-          echo "Use target=all_safe or target=android_play unless Firebase APK delivery is required for debugging."
+      - name: Remind testers about Play Protect
+        run: echo "Stop if Play Protect flags an APK. Investigate the exact build and use Play internal testing for comparison."
 
+      # Build the exact revision recorded by the protected sign-off job.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.ref }}
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
 
       - name: Fail fast on Firebase distribution auth inputs
         env:

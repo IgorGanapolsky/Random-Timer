@@ -179,7 +179,7 @@ def test_internal_distribution_workflow_supports_targeted_reruns_and_firebase_de
     source = INTERNAL_DISTRIBUTION_WORKFLOW.read_text(encoding="utf-8")
 
     assert "target:" in source
-    assert "default: all" in source
+    assert "default: firebase" in source
     assert "android_firebase" in source
     assert "android-firebase-internal" in source or "Android Firebase" in source
     assert "FIREBASE_SERVICE_ACCOUNT_JSON" in source

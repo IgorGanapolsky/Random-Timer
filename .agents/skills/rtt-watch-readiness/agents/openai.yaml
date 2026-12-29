@@ -1,0 +1,4 @@
+interface:
+  display_name: "Timer Watch readiness"
+  short_description: "Check Watch signing, delivery and paired drills"
+  default_prompt: "Use $rtt-watch-readiness to verify the Timer companion and trace a missing Apple Watch install."

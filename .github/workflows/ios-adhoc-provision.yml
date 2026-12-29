@@ -53,10 +53,9 @@ jobs:
       - name: Fail fast on required secrets
         env:
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |
           set -euo pipefail
-          for name in APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID MATCH_GIT_URL MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION APPSTORE_PRIVATE_KEY ADMIN_TOKEN; do
+          for name in APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID MATCH_GIT_URL MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION APPSTORE_PRIVATE_KEY; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required secret: $name"
               exit 1
@@ -88,11 +87,8 @@ jobs:
           python3 scripts/normalize_pem.py "$ADHOC_ASC_KEY_PATH"
 
       - name: Configure git credentials for match
-        env:
-          GIT_AUTH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |
           set -euo pipefail
-          git config --global url."https://x-access-token:${GIT_AUTH_TOKEN}@github.com/".insteadOf "https://github.com/"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -105,4 +101,3 @@ jobs:
         run: |
           set -euo pipefail
           rm -f "${RUNNER_TEMP}/adhoc-asc.p8"
-          git config --global --unset-all 'url\.https://x-access-token:.*\.insteadof' || true
