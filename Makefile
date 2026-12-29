@@ -48,31 +48,43 @@ run-android-emulator:
 	echo "==> Launching app..."; \
 	adb -s $$EMU shell am start -n $(ANDROID_PACKAGE)/.MainActivity
 
-# Run on connected iOS physical device (uses ios-deploy to avoid devicectl hanging)
+# Run on connected iOS physical device (pins exact device ID and fails fast on any step)
 run-ios-device:
-	@DEVICE_ID=$$(xcodebuild -project $(IOS_PROJECT) -scheme $(IOS_SCHEME) -showdestinations 2>&1 | \
-		grep "platform:iOS," | grep -v Simulator | grep -v placeholder | \
-		head -1 | sed 's/.*id:\([^,}]*\).*/\1/'); \
+	@set -eu; \
+	DEVICE_ID="$${IOS_DEVICE_ID:-}"; \
 	if [ -z "$$DEVICE_ID" ]; then \
-		echo "ERROR: No physical iOS device found. Connect via USB and trust the computer."; \
+		DEVICE_ID=$$(xcodebuild -project $(IOS_PROJECT) -scheme $(IOS_SCHEME) -showdestinations 2>&1 | \
+			grep "platform:iOS," | grep -v Simulator | grep -v placeholder | \
+			head -1 | sed 's/.*id:\([^,}]*\).*/\1/' | xargs || true); \
+	fi; \
+	if [ -z "$$DEVICE_ID" ]; then \
+		echo "ERROR: No physical iOS device found. Connect via USB, trust this Mac, or pass IOS_DEVICE_ID=<UDID>."; \
 		exit 1; \
 	fi; \
-	DEVICE_NAME=$$(xcodebuild -project $(IOS_PROJECT) -scheme $(IOS_SCHEME) -showdestinations 2>&1 | \
-		grep "platform:iOS," | grep -v Simulator | grep -v placeholder | \
-		head -1 | sed 's/.*name:\([^}]*\).*/\1/' | xargs); \
-	echo "==> Building for $$DEVICE_NAME ($$DEVICE_ID)..."; \
+	echo "==> Preflighting Developer Mode / DDI on $$DEVICE_ID..."; \
+	if ! xcrun devicectl device info apps --device "$$DEVICE_ID" >/dev/null 2>&1; then \
+		echo "ERROR: Device $$DEVICE_ID is not ready (check USB connection and Settings -> Privacy & Security -> Developer Mode)."; \
+		exit 1; \
+	fi; \
+	DERIVED_DIR="$${IOS_DERIVED_DATA_PATH:-/tmp/random-timer-ios-device-derived}"; \
+	echo "==> Building $(IOS_SCHEME) for $$DEVICE_ID..."; \
 	xcodebuild -project $(IOS_PROJECT) \
 		-scheme $(IOS_SCHEME) \
 		-destination "id=$$DEVICE_ID" \
 		-configuration Debug \
-		build 2>&1 | tail -1; \
-	APP_PATH="$$(xcodebuild -project $(IOS_PROJECT) -scheme $(IOS_SCHEME) -configuration Debug -showBuildSettings 2>/dev/null | grep ' CONFIGURATION_BUILD_DIR' | grep -v EXCLUDED | head -1 | awk '{print $$3}')/$(IOS_SCHEME).app"; \
-	echo "==> Installing via ios-deploy..."; \
-	ios-deploy --bundle "$$APP_PATH" --no-wifi --nostart; \
-	echo "==> Launching..."; \
-	xcrun devicectl device process launch --device "$$DEVICE_ID" com.igorganapolsky.randomtimer 2>&1 | tail -1 && \
-	echo "✅ App running on $$DEVICE_NAME" || \
-	echo "❌ Launch failed. Check device connection."
+		-derivedDataPath "$$DERIVED_DIR" \
+		-allowProvisioningUpdates \
+		build; \
+	APP_PATH="$$DERIVED_DIR/Build/Products/Debug-iphoneos/$(IOS_SCHEME).app"; \
+	if [ ! -d "$$APP_PATH" ]; then \
+		echo "ERROR: Built app bundle not found at $$APP_PATH"; \
+		exit 1; \
+	fi; \
+	echo "==> Installing $$APP_PATH on $$DEVICE_ID via devicectl..."; \
+	xcrun devicectl device install app --device "$$DEVICE_ID" "$$APP_PATH"; \
+	echo "==> Launching com.igorganapolsky.randomtimer on $$DEVICE_ID..."; \
+	xcrun devicectl device process launch --device "$$DEVICE_ID" com.igorganapolsky.randomtimer; \
+	echo "✅ App running on $$DEVICE_ID"
 
 # Run on iOS Simulator
 run-ios-sim:

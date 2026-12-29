@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import RandomTimer
 
@@ -106,6 +107,59 @@ final class CircularTimerViewTests: XCTestCase {
     func testRunningStatusBreathesText() {
         XCTAssertTrue(CircularTimerView.shouldBreatheText(for: .running))
         XCTAssertFalse(CircularTimerView.shouldResetTextBreathing(for: .running))
+    }
+
+    // MARK: - Ring by phase (must match Android CircularTimerTest)
+
+    func testRingColorNamesThePhase() {
+        XCTAssertEqual(CircularTimerView.ringColor(for: .running, isResting: false), .timerActive)
+        XCTAssertEqual(CircularTimerView.ringColor(for: .running, isResting: true), .timerWarning)
+        XCTAssertEqual(CircularTimerView.ringColor(for: .paused, isResting: false), .textSecondary)
+        XCTAssertEqual(CircularTimerView.ringColor(for: .paused, isResting: true), .textSecondary)
+        XCTAssertEqual(CircularTimerView.ringColor(for: .alarm, isResting: false), .timerComplete)
+        XCTAssertEqual(CircularTimerView.ringColor(for: .complete, isResting: false), .timerComplete)
+    }
+
+    func testRingNeverHintsThatTheAlarmIsClose() {
+        for closeToAlarm: RandomTimer.TimerStatus in [.warning, .danger] {
+            XCTAssertEqual(
+                CircularTimerView.ringColor(for: closeToAlarm, isResting: false),
+                CircularTimerView.ringColor(for: .running, isResting: false)
+            )
+            XCTAssertEqual(
+                CircularTimerView.ringAlpha(for: closeToAlarm, pulseT: 0.5),
+                CircularTimerView.ringAlpha(for: .running, pulseT: 0.5)
+            )
+        }
+        XCTAssertEqual(CircularTimerView.ringSweep(progress: 0.9, isResting: false), 1)
+    }
+
+    func testRingEmptiesDuringARest() {
+        XCTAssertEqual(CircularTimerView.ringSweep(progress: 0, isResting: true), 1)
+        XCTAssertEqual(CircularTimerView.ringSweep(progress: 0.75, isResting: true), 0.25)
+        XCTAssertEqual(CircularTimerView.ringSweep(progress: 2, isResting: true), 0)
+    }
+
+    func testRingStaysBrightEnoughToSeeAcrossAGym() {
+        XCTAssertEqual(CircularTimerView.ringAlpha(for: .running, pulseT: 0), 0.6, accuracy: 0.001)
+        XCTAssertEqual(CircularTimerView.ringAlpha(for: .running, pulseT: 1), 1, accuracy: 0.001)
+        XCTAssertEqual(CircularTimerView.ringAlpha(for: .paused, pulseT: 0), 0.75, accuracy: 0.001)
+        XCTAssertEqual(CircularTimerView.ringAlpha(for: .alarm, pulseT: 0), 1)
+    }
+
+    func testRingShrinksOnAShortPhoneSoTheButtonsStayOnScreen() {
+        func height(shrinks: Bool, room: CGFloat) -> CGFloat {
+            let ring = CircularTimerView(progress: 0, status: .running, rangeText: "5s - 10s", shrinksToFit: shrinks)
+            return UIHostingController(rootView: ring).sizeThatFits(in: CGSize(width: 375, height: room)).height
+        }
+        XCTAssertEqual(height(shrinks: true, room: 280), 280, accuracy: 1)
+        XCTAssertEqual(height(shrinks: true, room: 700), height(shrinks: false, room: 700), accuracy: 1)
+        XCTAssertGreaterThan(height(shrinks: false, room: 280), 300)
+    }
+
+    func testTextStaysInsideTheRing() {
+        let insideEdge = CircularTimerView.glowInset + CircularTimerView.strokeWidth / 2
+        XCTAssertGreaterThan(CircularTimerView.textInset, insideEdge)
     }
 
     func testLoopBadgeTextShowsOffStateWhenDisabled() {
