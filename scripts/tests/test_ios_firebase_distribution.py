@@ -64,11 +64,31 @@ def test_profiles_must_cover_the_same_devices(tmp_path):
     assert UDID not in str(error.value)
 
 
-def test_firebase_app_id_must_belong_to_the_iphone_app():
-    good = plistlib.dumps({"BUNDLE_ID": APP, "GOOGLE_APP_ID": "1:12:ios:abc"}).decode()
-    assert dist.firebase_app_id(good) == "1:12:ios:abc"
-    with pytest.raises(dist.DistributionError, match="iPhone app"):
-        dist.firebase_app_id(good.replace(APP, "com.iganapolsky.randomtimer"))
+class FakeFirebase:
+    def __init__(self, apps):
+        self.apps, self.created = apps, []
+
+    def request(self, method, url, **kwargs):
+        if method == "POST":
+            self.created.append(kwargs["json"]["bundleId"])
+            self.apps.append({"bundleId": kwargs["json"]["bundleId"], "appId": "1:12:ios:new"})
+        body = {"apps": self.apps}
+        return type("Response", (), {"status_code": 200, "json": lambda _: body})()
+
+
+def test_iphone_app_is_registered_only_when_missing():
+    firebase = FakeFirebase([{"bundleId": "other.app", "appId": "1:12:ios:other"}])
+    for _ in range(2):
+        assert dist.register_app("12", token="t", http=firebase, sleep=lambda _: None) == "1:12:ios:new"
+    assert firebase.created == [APP]
+
+
+def test_tester_project_comes_from_the_android_app(monkeypatch):
+    monkeypatch.setenv("FIREBASE_ANDROID_APP_ID", "1:12:android:abc")
+    assert dist.tester_project() == "12"
+    monkeypatch.setenv("FIREBASE_ANDROID_APP_ID", "")
+    with pytest.raises(dist.DistributionError):
+        dist.tester_project()
 
 
 def test_apple_summary_never_contains_device_details():
