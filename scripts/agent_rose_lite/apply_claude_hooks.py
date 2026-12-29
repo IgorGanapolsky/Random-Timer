@@ -33,16 +33,21 @@ def apply(*, check_only: bool = False) -> int:
     if missing:
         print(json.dumps({"ok": False, "missing": missing}))
         return 1
-    if check_only:
-        print(json.dumps({"ok": True, "events": sorted(hooks.keys())}))
-        return 0
-
     existing: dict = {}
     if SETTINGS.exists():
         try:
             existing = json.loads(SETTINGS.read_text())
         except json.JSONDecodeError:
             existing = {}
+    if check_only:
+        installed = existing.get("hooks") or {}
+        absent = sorted(e for e, entries in hooks.items() if installed.get(e) != entries)
+        if absent:
+            print(json.dumps({"ok": False, "not_installed": absent}))
+            return 1
+        print(json.dumps({"ok": True, "events": sorted(hooks.keys())}))
+        return 0
+
     merged = merge_hooks(existing, rose)
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(merged, indent=2) + "\n")
@@ -55,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Validate manifest only; do not write settings.json",
+        help="Check that settings.json has the hooks; do not write it",
     )
     args = parser.parse_args(argv)
     return apply(check_only=args.check)
