@@ -2,6 +2,9 @@ import XCTest
 @testable import RandomTimer
 
 final class WatchTimerSessionTests: XCTestCase {
+    /// The test target compiles its own copy of this type too; these tests need the app's.
+    private typealias TimerConfig = RandomTimer.TimerConfig
+
     private let start = Date(timeIntervalSinceReferenceDate: 0)
     private let rounds = TimerConfig(minSeconds: 150, maxSeconds: 210, alarmDuration: 5, repeatEnabled: true, restSeconds: 60)
     private let signals = TimerConfig(minSeconds: 5, maxSeconds: 10, alarmDuration: 2, repeatEnabled: true)
@@ -114,6 +117,8 @@ final class WatchTimerSessionTests: XCTestCase {
 }
 
 final class WatchSyncPayloadTests: XCTestCase {
+    private typealias TimerConfig = RandomTimer.TimerConfig
+
     func testRoundTrip() {
         let payload = WatchSyncPayload(config: TimerConfig(minSeconds: 12, maxSeconds: 48, repeatEnabled: true), isPro: false)
         XCTAssertEqual(WatchSyncPayload(applicationContext: payload.applicationContext), payload)
