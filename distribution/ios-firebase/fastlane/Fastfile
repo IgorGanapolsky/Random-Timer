@@ -1,0 +1,64 @@
+# Ad hoc iPhone builds for Firebase App Distribution. Never talks to TestFlight.
+# Lives outside native-ios/ so that a change here doesn't start a TestFlight build.
+default_platform(:ios)
+
+platform :ios do
+  desc "Build an ad hoc IPA for the devices registered on the Apple team"
+  lane :build do
+    setup_ci
+
+    project = File.expand_path("../../../native-ios/RandomTimer.xcodeproj", __dir__)
+    # Every signed target needs its own profile. Add new embedded targets here.
+    targets = {
+      "RandomTimer" => "com.igorganapolsky.randomtimer",
+      "RandomTimerWidgetExtension" => "com.igorganapolsky.randomtimer.widget",
+      "RandomTimerWatch" => "com.igorganapolsky.randomtimer.watchkitapp"
+    }
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APPSTORE_KEY_ID"),
+      issuer_id: ENV.fetch("APPSTORE_ISSUER_ID"),
+      key_filepath: File.expand_path("~/.appstoreconnect/private_keys/AuthKey_#{ENV.fetch('APPSTORE_KEY_ID')}.p8")
+    )
+
+    # Read-only: reuses the existing distribution certificate and can't create or revoke one.
+    match(type: "appstore", app_identifier: targets.values, readonly: true, api_key: api_key)
+
+    profiles = targets.transform_values { |bundle_id| "Firebase AdHoc #{bundle_id}" }
+    targets.each do |target, bundle_id|
+      # force renews only the profile with this exact name, so that new devices are included.
+      get_provisioning_profile(
+        api_key: api_key,
+        adhoc: true,
+        app_identifier: bundle_id,
+        provisioning_name: profiles[target],
+        ignore_profiles_with_different_name: true,
+        force: true,
+        output_path: ENV.fetch("RUNNER_TEMP")
+      )
+      update_code_signing_settings(
+        path: project,
+        use_automatic_signing: false,
+        targets: [target],
+        code_sign_identity: "Apple Distribution",
+        profile_name: profiles[target]
+      )
+    end
+
+    increment_build_number(xcodeproj: project, build_number: ENV.fetch("BUILD_NUMBER"))
+
+    options = {
+      project: project,
+      scheme: "RandomTimer",
+      export_method: "ad-hoc",
+      output_directory: ENV.fetch("RUNNER_TEMP"),
+      output_name: "RandomTimer-Firebase.ipa",
+      export_options: {
+        signingStyle: "manual",
+        provisioningProfiles: targets.to_h { |target, bundle_id| [bundle_id, profiles[target]] }
+      }
+    }
+    posthog = ENV["POSTHOG_API_KEY"].to_s
+    options[:xcargs] = "POSTHOG_API_KEY=#{posthog}" unless posthog.empty?
+    build_app(**options)
+  end
+end
