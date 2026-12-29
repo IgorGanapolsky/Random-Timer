@@ -399,6 +399,12 @@ def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
     assert "Quick start:" not in ios_setup
 
 
+def test_start_button_has_no_caption_repeating_the_timer_range():
+    for setup in (_read(ANDROID_SETUP), _read(IOS_SETUP)):
+        assert "Quick start:" not in setup
+        assert "primaryStartButtonCaption" not in setup
+
+
 def test_repeat_loop_detail_copy_matches_android_on_both_platforms():
     android_setup = _read(ANDROID_SETUP)
     ios_setup = _read(IOS_SETUP)
