@@ -10,6 +10,35 @@ final class WatchTimerSessionTests: XCTestCase {
         WatchTimerSession(config: config, seed: seed, startedAt: start)
     }
 
+    func testReschedulingCannotCancelTheNewBatch() {
+        let old = WatchCueBatch()
+        let replacement = WatchCueBatch()
+        let pending = Set(replacement.identifiers)
+        XCTAssertEqual(pending.count, WatchCueBatch.limit)
+        XCTAssertTrue(pending.isDisjoint(with: old.identifiers))
+        XCTAssertFalse(pending.contains(old.identifier(0)))
+    }
+
+    func testWatchCanRecoverIdentifiersAfterRelaunch() throws {
+        let original = WatchCueBatch()
+        let restored = WatchCueBatch(id: try XCTUnwrap(UUID(uuidString: original.id.uuidString)))
+        let events = session(signals).upcomingEvents(limit: WatchCueBatch.limit)
+        XCTAssertEqual(events.count, WatchCueBatch.limit)
+        XCTAssertEqual(events.indices.map(original.identifier), restored.identifiers)
+    }
+
+    func testPausedRunKeepsItsOriginalCueAfterRelaunch() throws {
+        var timer = session(rounds)
+        let original = timer.phaseEndsAt
+        timer.pause(at: start + 4)
+        let data = try JSONEncoder().encode(timer)
+        var restored = try JSONDecoder().decode(WatchTimerSession.self, from: data)
+        XCTAssertTrue(restored.upcomingEvents(limit: WatchCueBatch.limit).isEmpty)
+        restored.resume(at: start + 20)
+        XCTAssertEqual(restored.phaseEndsAt, original + 16)
+        XCTAssertEqual(restored.upcomingEvents(limit: 1).first?.date, original + 16)
+    }
+
     func testRoundsStayInRangeAndDiffer() {
         let session = session(rounds)
         let durations = (1...200).map(session.roundDuration)

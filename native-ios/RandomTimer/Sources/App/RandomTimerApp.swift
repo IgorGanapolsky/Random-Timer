@@ -81,10 +81,12 @@ struct RandomTimerApp: App {
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
+                WatchSyncService.shared.activate()
                 Task {
                     await refreshAppActiveServices()
                 }
             case .background:
+                WatchSyncService.shared.flush()
                 timerManager.handleBackground()
             default:
                 break

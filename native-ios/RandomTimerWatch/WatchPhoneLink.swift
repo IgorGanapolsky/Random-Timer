@@ -4,15 +4,30 @@ import WatchConnectivity
 @MainActor
 final class WatchPhoneLink: NSObject {
     var onPayload: ((WatchSyncPayload) -> Void)?
+    var onCompanionRemoved: (() -> Void)?
 
     func activate() {
-        WCSession.default.delegate = self
-        WCSession.default.activate()
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        if session.delegate !== self { session.delegate = self }
+        if session.activationState == .notActivated {
+            session.activate()
+        } else {
+            refresh()
+        }
     }
 
-    private nonisolated func receive(_ context: [String: Any]) {
-        guard let payload = WatchSyncPayload(applicationContext: context) else { return }
-        Task { @MainActor in onPayload?(payload) }
+    private func refresh() {
+        let session = WCSession.default
+        guard session.activationState == .activated else { return }
+        // Missing connectivity is not an uninstall. Use the cached context even offline.
+        guard session.isCompanionAppInstalled else {
+            onCompanionRemoved?()
+            return
+        }
+        // Read after the actor hop so a delayed callback cannot overwrite newer settings.
+        guard let payload = WatchSyncPayload(applicationContext: session.receivedApplicationContext) else { return }
+        onPayload?(payload)
     }
 }
 
@@ -22,10 +37,15 @@ extension WatchPhoneLink: WCSessionDelegate {
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: (any Error)?
     ) {
-        receive(session.receivedApplicationContext)
+        guard activationState == .activated else { return }
+        Task { @MainActor in refresh() }
+    }
+
+    nonisolated func sessionCompanionAppInstalledDidChange(_ session: WCSession) {
+        Task { @MainActor in refresh() }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        receive(applicationContext)
+        Task { @MainActor in refresh() }
     }
 }

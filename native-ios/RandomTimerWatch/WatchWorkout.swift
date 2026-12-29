@@ -11,7 +11,7 @@ final class WatchWorkout: NSObject {
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
     /// Workouts that are stopping, and whether to save each.
-    private var ending: [ObjectIdentifier: Bool] = [:]
+    private var ending: [ObjectIdentifier: (save: Bool, generation: Int)] = [:]
     private var startCount = 0
 
     var isRunning: Bool { session != nil }
@@ -58,7 +58,7 @@ final class WatchWorkout: NSObject {
         startCount += 1
         guard let stopping = session else { return }
         session = nil
-        ending[ObjectIdentifier(stopping)] = save
+        ending[ObjectIdentifier(stopping)] = (save, startCount)
         stopping.stopActivity(with: Date())
     }
 
@@ -91,7 +91,7 @@ final class WatchWorkout: NSObject {
         }
     }
 
-    private func finish(_ stopped: HKWorkoutSession, at date: Date, save: Bool) async {
+    private func finish(_ stopped: HKWorkoutSession, at date: Date, save: Bool, generation: Int) async {
         let builder = stopped.associatedWorkoutBuilder()
         var saved = false
         do {
@@ -99,7 +99,9 @@ final class WatchWorkout: NSObject {
             if save {
                 // The saved workout can be nil without an error while the watch is locked.
                 saved = await withCheckedContinuation { continuation in
-                    builder.finishWorkout { _, error in continuation.resume(returning: error == nil) }
+                    builder.finishWorkout { workout, error in
+                        continuation.resume(returning: workout != nil && error == nil)
+                    }
                 }
             } else {
                 builder.discardWorkout()
@@ -109,14 +111,15 @@ final class WatchWorkout: NSObject {
         }
         stopped.end()
         ending[ObjectIdentifier(stopped)] = nil
-        onFinished?(saved)
+        // An old workout can finish after another drill has started.
+        if generation == startCount { onFinished?(saved) }
     }
 
     private func changed(_ changed: HKWorkoutSession, to state: HKWorkoutSessionState, at date: Date) {
         switch state {
         case .stopped:
-            if let save = ending[ObjectIdentifier(changed)] {
-                Task { await finish(changed, at: date, save: save) }
+            if let pending = ending[ObjectIdentifier(changed)] {
+                Task { await finish(changed, at: date, save: pending.save, generation: pending.generation) }
             } else {
                 lose(changed)
             }

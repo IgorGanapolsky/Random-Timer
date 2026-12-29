@@ -3,8 +3,7 @@ import UserNotifications
 /// Gives the signals as notifications when no workout keeps the app running.
 @MainActor
 final class WatchAlerts: NSObject {
-    /// watchOS keeps at most 64 waiting notifications per app.
-    private static let limit = 60
+    private static let batchKey = "watch.pendingCueBatch"
 
     private var latest: Task<Void, Never>?
 
@@ -18,10 +17,14 @@ final class WatchAlerts: NSObject {
         if ProcessInfo.processInfo.arguments.contains("--no-alerts") { return }
         #endif
         cancel()
+        guard !session.isPaused, session.phase != .finished else { return }
+        let batch = WatchCueBatch()
+        UserDefaults.standard.set(batch.id.uuidString, forKey: Self.batchKey)
         latest = Task {
+            guard !Task.isCancelled else { return }
             let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            guard allowed == true else { return }
-            for (index, item) in session.upcomingEvents(limit: Self.limit).enumerated() {
+            guard allowed == true, !Task.isCancelled else { return }
+            for (index, item) in session.upcomingEvents(limit: WatchCueBatch.limit).enumerated() {
                 guard !Task.isCancelled else { return }
                 let delay = item.date.timeIntervalSinceNow
                 guard delay > 0 else { continue }
@@ -29,21 +32,34 @@ final class WatchAlerts: NSObject {
                 content.title = Self.title(item.event, config: session.config)
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+                let identifier = batch.identifier(index)
                 try? await UNUserNotificationCenter.current().add(
-                    UNNotificationRequest(identifier: "signal-\(index)", content: content, trigger: trigger)
+                    UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
                 )
+                // A late add can complete after Stop, Pause or a fresh schedule.
+                // Remove only the old request, never its replacement.
+                if Task.isCancelled {
+                    remove([identifier])
+                    return
+                }
             }
-            // Cancelled while the last one was being added.
-            if Task.isCancelled { UNUserNotificationCenter.current().removeAllPendingNotificationRequests() }
         }
     }
 
     func cancel() {
         latest?.cancel()
         latest = nil
+        let defaults = UserDefaults.standard
+        guard let rawID = defaults.string(forKey: Self.batchKey),
+              let id = UUID(uuidString: rawID) else { return }
+        defaults.removeObject(forKey: Self.batchKey)
+        remove(WatchCueBatch(id: id).identifiers)
+    }
+
+    private func remove(_ identifiers: [String]) {
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
     private static func title(_ event: WatchTimerSession.Event, config: TimerConfig) -> String {
