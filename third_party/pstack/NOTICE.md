@@ -1,1 +1,1 @@
-Vendored principles + unslop from https://github.com/cursor/plugins/tree/main/pstack @ v0.15.2 (MIT). Full plugin via /add-plugin pstack.
+pstack by Lauren Tan (poteto), MIT. Vendored from the mirror https://github.com/backnotprop/pstack at commit dc8edf6e5e0dcff3bfd5ab6e4390916df0ad0c44 (v0.15.51); original: https://github.com/cursor/plugins/tree/main/pstack. Copied by `scripts/sync_pstack.py` without the Codex-only `agents/` files. `poteto-mode/SKILL.md` is adapted for Random Timer.
