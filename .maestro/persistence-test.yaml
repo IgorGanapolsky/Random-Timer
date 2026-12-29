@@ -8,7 +8,7 @@ appId: com.iganapolsky.randomtimer
 # Wait for app to load
 - waitForAnimationToEnd
 
-- assertVisible: 'Random Tactical Timer'
+- assertVisible: 'Random Timer'
 
 # Volume is in Settings
 - scrollUntilVisible:
@@ -40,4 +40,4 @@ appId: com.iganapolsky.randomtimer
 - waitForAnimationToEnd
 
 # Check that volume persisted (should not be 100% after tap moved it)
-- assertVisible: 'Random Tactical Timer'
+- assertVisible: 'Random Timer'
