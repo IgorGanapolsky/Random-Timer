@@ -16,16 +16,21 @@ final class WatchWorkout: NSObject {
 
     var isRunning: Bool { session != nil }
 
-    /// Starts a workout. `recovering` takes back the one that was running before the app was restarted.
-    func start(recovering: Bool) async -> Bool {
+    /// Asks for Health access if the user has not answered yet. False if Health can't be used.
+    func askPermission() async -> Bool {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--no-health") { return false }
         #endif
         guard HKHealthStore.isHealthDataAvailable() else { return false }
+        try? await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [])
+        return store.authorizationStatus(for: .workoutType()) == .sharingAuthorized
+    }
+
+    /// Starts a workout. `recovering` takes back the one that was running before the app was restarted.
+    func start(recovering: Bool) async -> Bool {
         startCount += 1
         let thisStart = startCount
-        try? await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [])
-        guard store.authorizationStatus(for: .workoutType()) == .sharingAuthorized else { return false }
+        guard await askPermission() else { return false }
         let recovered = recovering ? await activeWorkout() : nil
         await waitForEnding()
         // A newer drill, or the end of this one, came in the meantime.
