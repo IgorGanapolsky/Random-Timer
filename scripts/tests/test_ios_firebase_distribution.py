@@ -45,6 +45,16 @@ def test_ad_hoc_ipa_passes_and_reports_versions(tmp_path):
     assert result == {"version": "1.3.65", "build": "10007", "bundles": 2, "devices": 1}
 
 
+def test_only_the_built_ipa_can_be_uploaded(tmp_path, monkeypatch):
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    with pytest.raises(dist.DistributionError, match="not found"):
+        dist.built_ipa()
+    (tmp_path / dist.IPA_NAME).write_bytes(b"ipa")
+    assert dist.built_ipa() == tmp_path / dist.IPA_NAME
+    lane = (ROOT / "distribution/ios-firebase/fastlane/Fastfile").read_text(encoding="utf-8")
+    assert dist.IPA_NAME in lane and "RUNNER_TEMP" in lane
+
+
 def test_app_store_profile_is_rejected(tmp_path):
     ipa = _ipa(tmp_path, _profile(APP, ProvisionedDevices=[]), _profile(WIDGET))
     with pytest.raises(dist.DistributionError, match="no registered devices"):

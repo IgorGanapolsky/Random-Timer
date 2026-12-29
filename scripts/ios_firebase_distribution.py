@@ -28,12 +28,21 @@ for folder in (SCRIPTS, SCRIPTS / "asc"):
 BUNDLE_ID = "com.igorganapolsky.randomtimer"
 # Lives in Firebase, so no address has to be stored in this public repository.
 TESTER_GROUP = "iphone-testers"
+IPA_NAME = "RandomTimer-Firebase.ipa"
 FIREBASE_API = "https://firebaseappdistribution.googleapis.com"
 _BUNDLE_INFO = re.compile(r"^Payload/[^/]+\.app/(?:.+\.(?:app|appex)/)?Info\.plist$")
 
 
 class DistributionError(RuntimeError):
     pass
+
+
+def built_ipa() -> Path:
+    """The one file this script may read and upload: where the build lane puts it."""
+    path = Path(os.environ.get("RUNNER_TEMP", "")) / IPA_NAME
+    if not os.environ.get("RUNNER_TEMP") or not path.is_file():
+        raise DistributionError(f"{IPA_NAME} was not found in RUNNER_TEMP")
+    return path
 
 
 def _read_profile(raw: bytes) -> dict[str, Any]:
@@ -213,11 +222,8 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("preflight")
     commands.add_parser("check-access")
-    for name in ("inspect", "upload"):
-        command = commands.add_parser(name)
-        command.add_argument("--ipa", type=Path, required=True)
-        if name == "upload":
-            command.add_argument("--notes", default="iPhone test build")
+    commands.add_parser("inspect")
+    commands.add_parser("upload").add_argument("--notes", default="iPhone test build")
     args = parser.parse_args()
     try:
         if args.command == "preflight":
@@ -225,9 +231,9 @@ def main() -> int:
         elif args.command == "check-access":
             check_access()
         elif args.command == "inspect":
-            print(json.dumps(inspect_ipa(args.ipa)))
+            print(json.dumps(inspect_ipa(built_ipa())))
         else:
-            upload(args.ipa, args.notes)
+            upload(built_ipa(), args.notes)
     except Exception as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
