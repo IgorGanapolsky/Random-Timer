@@ -10,15 +10,16 @@ struct WatchTimerScreen: View {
         if session.phase == .finished {
             finished
         } else {
-            VStack(spacing: 8) {
+            NavigationStack {
                 ring
-                controls
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .toolbar { ToolbarItemGroup(placement: .bottomBar) { controls } }
+                    .containerBackground(isSignalling ? color.opacity(0.35) : .clear, for: .navigation)
             }
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(session.phase == .signal && !session.isPaused ? color.opacity(0.35) : .clear)
         }
     }
+
+    private var isSignalling: Bool { session.phase == .signal && !session.isPaused }
 
     private var color: Color {
         if session.isPaused { return .textSecondary }
@@ -77,8 +78,10 @@ struct WatchTimerScreen: View {
             }
             .minimumScaleFactor(0.6)
             .lineLimit(1)
-            .padding(14)
+            .padding(16)
         }
+        // Square, so the text shrinks to the ring and not to the whole screen.
+        .aspectRatio(1, contentMode: .fit)
         .padding(4)
     }
 
@@ -90,25 +93,26 @@ struct WatchTimerScreen: View {
 
     /// End stays in its place. On a signal the other button turns from Pause to Silence, so a tap that comes
     /// just too late never ends the drill. A double tap of the fingers presses it too.
+    @ViewBuilder
     private var controls: some View {
-        HStack {
-            Button(role: .destructive) { model.end() } label: { Image(systemName: "xmark") }
-                .accessibilityLabel("End")
-                .accessibilityIdentifier("end")
-            if session.phase == .signal, !session.isPaused {
-                Button { model.silence() } label: { Image(systemName: "bell.slash.fill") }
-                    .disabled(session.isSilenced)
-                    .handGestureShortcut(.primaryAction)
-                    .accessibilityLabel("Silence")
-                    .accessibilityIdentifier("silence")
-            } else {
-                Button { model.togglePause() } label: {
-                    Image(systemName: session.isPaused ? "play.fill" : "pause.fill")
-                }
+        Button(role: .destructive) { model.end() } label: { Image(systemName: "xmark") }
+            .accessibilityLabel("End")
+            .accessibilityIdentifier("end")
+            .tint(Color.timerDanger)
+        Spacer()
+        if isSignalling {
+            Button { model.silence() } label: { Image(systemName: "bell.slash.fill") }
+                .disabled(session.isSilenced)
                 .handGestureShortcut(.primaryAction)
-                .accessibilityLabel(session.isPaused ? "Resume" : "Pause")
-                .accessibilityIdentifier("pause")
+                .accessibilityLabel("Silence")
+                .accessibilityIdentifier("silence")
+        } else {
+            Button { model.togglePause() } label: {
+                Image(systemName: session.isPaused ? "play.fill" : "pause.fill")
             }
+            .handGestureShortcut(.primaryAction)
+            .accessibilityLabel(session.isPaused ? "Resume" : "Pause")
+            .accessibilityIdentifier("pause")
         }
     }
 
