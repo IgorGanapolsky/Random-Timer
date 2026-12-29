@@ -126,7 +126,9 @@ def test_fact_without_source_or_with_unknown_replacement_is_refused(tmp_path: Pa
 
 
 def test_same_fact_twice_is_stored_once(tmp_path: Path) -> None:
-    assert _add(tmp_path, "Once only")["id"] == _add(tmp_path, "Once only")["id"]
+    first = _add(tmp_path, "Once only")
+    second = _add(tmp_path, "Once only", learned="2026-12-28")
+    assert first["id"] == second["id"]
     assert len(mem.load(tmp_path)) == 1
 
 
