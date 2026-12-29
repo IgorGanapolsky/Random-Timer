@@ -27,7 +27,6 @@ for folder in (SCRIPTS, SCRIPTS / "asc"):
 
 BUNDLE_ID = "com.igorganapolsky.randomtimer"
 FIREBASE_API = "https://firebaseappdistribution.googleapis.com"
-MANAGEMENT_API = "https://firebase.googleapis.com/v1beta1"
 _BUNDLE_INFO = re.compile(r"^Payload/[^/]+\.app/(?:.+\.(?:app|appex)/)?Info\.plist$")
 
 
@@ -115,40 +114,16 @@ def _app_path(app_id: str) -> str:
     return f"projects/{app_id.split(':')[1]}/apps/{quote(app_id, safe=':')}"
 
 
-def tester_project() -> str:
-    """Project number of the Firebase project that already serves the Android testers.
-
-    The iPhone app's analytics live in another project, which CI can't distribute from.
-    """
-    android = os.environ.get("FIREBASE_ANDROID_APP_ID", "").split(":")
-    if len(android) < 4 or not android[1].isdigit():
-        raise DistributionError("FIREBASE_ANDROID_APP_ID is missing or malformed")
-    return android[1]
-
-
-def find_app(project: str, *, token: str, http: Any) -> str | None:
-    apps = _call(http, "GET", f"{MANAGEMENT_API}/projects/{project}/iosApps", token, params={"pageSize": 100})
-    return next((a["appId"] for a in apps.get("apps", []) if a.get("bundleId") == BUNDLE_ID), None)
-
-
-def register_app(project: str, *, token: str, http: Any, sleep: Callable[[float], None] = time.sleep) -> str:
-    """Add the iPhone app to the project, once. Does nothing when it is already there."""
-    app_id = find_app(project, token=token, http=http)
-    if app_id:
-        return app_id
-    _call(
-        http,
-        "POST",
-        f"{MANAGEMENT_API}/projects/{project}/iosApps",
-        token,
-        json={"bundleId": BUNDLE_ID, "displayName": "Random Tactical Timer (iPhone tests)"},
-    )
-    for _ in range(24):
-        app_id = find_app(project, token=token, http=http)
-        if app_id:
-            return app_id
-        sleep(5)
-    raise DistributionError("Firebase did not register the iPhone app in 2 minutes")
+def iphone_app_id() -> str:
+    """Firebase app ID of the iPhone app, from the same file the app is built with."""
+    try:
+        plist = plistlib.loads(os.environ.get("GOOGLE_SERVICE_INFO_PLIST", "").strip().encode())
+        bundle_id, app_id = plist["BUNDLE_ID"], str(plist["GOOGLE_APP_ID"])
+    except Exception:
+        raise DistributionError("GOOGLE_SERVICE_INFO_PLIST is missing or malformed") from None
+    if bundle_id != BUNDLE_ID or not re.fullmatch(r"1:\d+:ios:[0-9a-f]+", app_id):
+        raise DistributionError(f"GOOGLE_SERVICE_INFO_PLIST does not belong to {BUNDLE_ID}")
+    return app_id
 
 
 def upload_ipa(
@@ -183,30 +158,23 @@ def _firebase(app_id: str) -> Any:
     return FirebaseInternalDistributor(app_id=app_id)
 
 
-def _iphone_app() -> tuple[str, str]:
-    import requests
-
-    token = _firebase(os.environ["FIREBASE_ANDROID_APP_ID"])._get_token()
-    app_id = find_app(tester_project(), token=token, http=requests)
-    if not app_id:
-        raise DistributionError("The iPhone app is not registered in the testers' Firebase project")
-    return app_id, token
-
-
 def _csv(name: str) -> list[str]:
     return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
 
 
-def preflight(register: bool) -> None:
+def preflight() -> None:
     from asc_client import ASCClient
 
     print(json.dumps(apple_summary(ASCClient.from_env()), indent=2))
+    check_access()
+
+
+def check_access() -> None:
+    """Fail before a long build when Firebase would refuse the upload."""
     import requests
 
-    project = tester_project()
-    if register:
-        register_app(project, token=_firebase(os.environ["FIREBASE_ANDROID_APP_ID"])._get_token(), http=requests)
-    app_id, token = _iphone_app()
+    app_id = iphone_app_id()
+    token = _firebase(app_id)._get_token()
     releases = _call(requests, "GET", f"{FIREBASE_API}/v1/{_app_path(app_id)}/releases", token, params={"pageSize": 1})
     print(f"Firebase iPhone app is ready; has earlier releases: {bool(releases.get('releases'))}")
 
@@ -214,13 +182,13 @@ def preflight(register: bool) -> None:
 def upload(ipa: Path, notes: str) -> None:
     import requests
 
-    testers = sorted({email.lower() for name in ("FIREBASE_INTERNAL_TESTERS", "FIREBASE_REQUIRED_TESTER_EMAIL") for email in _csv(name)})
-    groups = _csv("FIREBASE_INTERNAL_GROUPS")
-    if not testers and not groups:
-        raise DistributionError("No Firebase testers or groups are configured")
+    testers = sorted({email.lower() for email in _csv("FIREBASE_REQUIRED_TESTER_EMAIL")})
+    if not testers:
+        raise DistributionError("FIREBASE_REQUIRED_TESTER_EMAIL is empty")
     details = inspect_ipa(ipa)
-    app_id, token = _iphone_app()
+    app_id = iphone_app_id()
     firebase = _firebase(app_id)
+    token = firebase._get_token()
     release = upload_ipa(app_id, ipa, token=token, http=requests)
     _call(
         requests,
@@ -233,7 +201,7 @@ def upload(ipa: Path, notes: str) -> None:
     result = firebase.ensure(
         build_version=details["build"],
         display_version=details["version"],
-        group_aliases=groups,
+        group_aliases=[],
         tester_emails=testers,
         required_testers=testers,
     )
@@ -245,8 +213,8 @@ def upload(ipa: Path, notes: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    check = commands.add_parser("preflight")
-    check.add_argument("--register-app", action="store_true", help="add the iPhone app to Firebase if it is missing")
+    commands.add_parser("preflight")
+    commands.add_parser("check-access")
     for name in ("inspect", "upload"):
         command = commands.add_parser(name)
         command.add_argument("--ipa", type=Path, required=True)
@@ -255,7 +223,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "preflight":
-            preflight(args.register_app)
+            preflight()
+        elif args.command == "check-access":
+            check_access()
         elif args.command == "inspect":
             print(json.dumps(inspect_ipa(args.ipa)))
         else:

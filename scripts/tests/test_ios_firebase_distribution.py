@@ -64,31 +64,24 @@ def test_profiles_must_cover_the_same_devices(tmp_path):
     assert UDID not in str(error.value)
 
 
-class FakeFirebase:
-    def __init__(self, apps):
-        self.apps, self.created = apps, []
-
-    def request(self, method, url, **kwargs):
-        if method == "POST":
-            self.created.append(kwargs["json"]["bundleId"])
-            self.apps.append({"bundleId": kwargs["json"]["bundleId"], "appId": "1:12:ios:new"})
-        body = {"apps": self.apps}
-        return type("Response", (), {"status_code": 200, "json": lambda _: body})()
-
-
-def test_iphone_app_is_registered_only_when_missing():
-    firebase = FakeFirebase([{"bundleId": "other.app", "appId": "1:12:ios:other"}])
-    for _ in range(2):
-        assert dist.register_app("12", token="t", http=firebase, sleep=lambda _: None) == "1:12:ios:new"
-    assert firebase.created == [APP]
+@pytest.mark.parametrize(
+    "bundle_id, app_id, ok",
+    [(APP, "1:12:ios:abc", True), ("com.iganapolsky.randomtimer", "1:12:ios:abc", False), (APP, "1:12:android:abc", False)],
+)
+def test_builds_only_go_to_the_iphone_app(monkeypatch, bundle_id, app_id, ok):
+    plist = plistlib.dumps({"BUNDLE_ID": bundle_id, "GOOGLE_APP_ID": app_id}).decode()
+    monkeypatch.setenv("GOOGLE_SERVICE_INFO_PLIST", plist)
+    if ok:
+        assert dist.iphone_app_id() == app_id
+    else:
+        with pytest.raises(dist.DistributionError):
+            dist.iphone_app_id()
 
 
-def test_tester_project_comes_from_the_android_app(monkeypatch):
-    monkeypatch.setenv("FIREBASE_ANDROID_APP_ID", "1:12:android:abc")
-    assert dist.tester_project() == "12"
-    monkeypatch.setenv("FIREBASE_ANDROID_APP_ID", "")
-    with pytest.raises(dist.DistributionError):
-        dist.tester_project()
+def test_missing_firebase_file_is_a_clear_error(monkeypatch):
+    monkeypatch.delenv("GOOGLE_SERVICE_INFO_PLIST", raising=False)
+    with pytest.raises(dist.DistributionError, match="missing or malformed"):
+        dist.iphone_app_id()
 
 
 def test_apple_summary_never_contains_device_details():
@@ -139,6 +132,8 @@ def test_workflow_never_publishes_the_ipa_and_never_uploads_to_testflight():
     workflow = (ROOT / ".github/workflows/ios-firebase-distribution.yml").read_text(encoding="utf-8")
     # The repository is public and an ad hoc IPA lists the testers' device IDs.
     assert "upload-artifact" not in workflow
+    # Repository variables are printed in public logs, so the tester's address must be a secret.
+    assert "vars." not in workflow
     assert "runs-on: macos-26" in workflow
     lane = (ROOT / "distribution/ios-firebase/fastlane/Fastfile").read_text(encoding="utf-8")
     assert "upload_to_testflight" not in lane

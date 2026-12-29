@@ -43,7 +43,7 @@ jobs:
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: python scripts/ios_firebase_distribution.py preflight
 
@@ -64,12 +64,11 @@ jobs:
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
-          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           FIREBASE_REQUIRED_TESTER_EMAIL: ${{ secrets.FIREBASE_REQUIRED_TESTER_EMAIL }}
         run: |
           set -euo pipefail
-          for name in MATCH_GIT_URL MATCH_PASSWORD APPSTORE_PRIVATE_KEY ADMIN_TOKEN GOOGLE_SERVICE_INFO_PLIST FIREBASE_ANDROID_APP_ID FIREBASE_SERVICE_ACCOUNT_JSON FIREBASE_REQUIRED_TESTER_EMAIL; do
+          for name in MATCH_GIT_URL MATCH_PASSWORD APPSTORE_PRIVATE_KEY ADMIN_TOKEN GOOGLE_SERVICE_INFO_PLIST FIREBASE_SERVICE_ACCOUNT_JSON FIREBASE_REQUIRED_TESTER_EMAIL; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required secret: $name"
               exit 1
@@ -80,6 +79,12 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5 google-auth==2.48.0
+
+      - name: Stop early if Firebase would refuse the upload
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/ios_firebase_distribution.py check-access
 
       - name: Write app configuration and App Store Connect key
         env:
@@ -128,10 +133,8 @@ jobs:
 
       - name: Send to the Firebase testers
         env:
-          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          FIREBASE_INTERNAL_GROUPS: ${{ vars.FIREBASE_INTERNAL_GROUPS }}
-          FIREBASE_INTERNAL_TESTERS: ${{ vars.FIREBASE_INTERNAL_TESTERS }}
           FIREBASE_REQUIRED_TESTER_EMAIL: ${{ secrets.FIREBASE_REQUIRED_TESTER_EMAIL }}
         run: |
           set -euo pipefail
