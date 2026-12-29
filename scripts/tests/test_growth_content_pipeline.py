@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -173,6 +174,12 @@ class GrowthContentPipelineTests(unittest.TestCase):
     def test_build_site_fills_only_the_analytics_slot_of_the_product_home(self):
         repo_home = Path(__file__).resolve().parents[2] / "marketing" / "site" / "index.html"
         original = repo_home.read_text(encoding="utf-8")
+        expected_empty = re.sub(
+            r"<!-- analytics:start -->.*?<!-- analytics:end -->",
+            "<!-- analytics:start --><!-- analytics:end -->",
+            original,
+            flags=re.DOTALL,
+        )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             home = root / "site" / "index.html"
@@ -184,7 +191,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             self.assertEqual(home.read_text(encoding="utf-8").count('data-domain="example.test"'), 1)
             with patch.dict("os.environ", {"PLAUSIBLE_DOMAIN": "", "GA4_MEASUREMENT_ID": ""}):
                 pipeline.build_site(root)
-            self.assertEqual(home.read_text(encoding="utf-8"), original)
+            self.assertEqual(home.read_text(encoding="utf-8"), expected_empty)
 
     def test_build_site_writes_social_meta_structured_data_and_robots(self):
         with tempfile.TemporaryDirectory() as td:
