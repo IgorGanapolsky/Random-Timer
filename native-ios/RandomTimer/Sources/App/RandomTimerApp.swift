@@ -71,16 +71,22 @@ struct RandomTimerApp: App {
                     Text("A new version (\(storeUpdateVersion ?? "")) is available on the App Store with new features and fixes.")
                 }
                 .task {
+                    WatchSyncService.shared.activate()
                     await refreshAppActiveServices()
+                }
+                .onReceive(timerManager.$config.combineLatest(ProManager.shared.$entitlementLevel)) { config, level in
+                    WatchSyncService.shared.send(config: config, isPro: level.isPro)
                 }
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
+                WatchSyncService.shared.activate()
                 Task {
                     await refreshAppActiveServices()
                 }
             case .background:
+                WatchSyncService.shared.flush()
                 timerManager.handleBackground()
             default:
                 break

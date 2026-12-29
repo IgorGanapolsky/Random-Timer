@@ -83,7 +83,7 @@ def test_home_offers_the_same_drills() -> None:
     )
     ios = re.findall(
         r'name: "(\w+)", minSeconds: (\d+), maxSeconds: (\d+), kind: \.(\w+)\)',
-        (IOS_UI / "Screens/TimerSetupScreen.swift").read_text(encoding="utf-8"),
+        (IOS_UI.parents[2] / "SharedModels/DrillPresets.swift").read_text(encoding="utf-8"),
     )
     ios = [(*drill, kind.upper()) for *drill, kind in ios]
 

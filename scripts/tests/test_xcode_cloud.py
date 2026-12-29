@@ -436,6 +436,14 @@ class XcodeCloudTests(unittest.TestCase):
 
 
 class CiScriptsTests(unittest.TestCase):
+    def test_watch_app_declares_background_modes_under_the_keys_apple_accepts(self) -> None:
+        # Apple rejects "audio" in WKBackgroundModes (error 90362), and wrist taps
+        # during a workout need it, so it belongs in UIBackgroundModes.
+        path = REPO_ROOT / "native-ios/RandomTimerWatch/Info.plist"
+        info = plistlib.loads(path.read_bytes())
+        self.assertEqual(info["WKBackgroundModes"], ["workout-processing"])
+        self.assertEqual(info["UIBackgroundModes"], ["audio"])
+
     def test_ci_scripts_exist_are_executable_and_valid_bash(self) -> None:
         ci_dir = REPO_ROOT / "native-ios" / "ci_scripts"
         for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
@@ -455,6 +463,7 @@ class CiScriptsTests(unittest.TestCase):
                 (ios / "RandomTimer.xcodeproj").mkdir(parents=True)
                 (ios / "RandomTimer").mkdir(parents=True)
                 (ios / "RandomTimerWidget").mkdir(parents=True)
+                (ios / "RandomTimerWatch").mkdir(parents=True)
 
                 for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
                     shutil.copy2(REPO_ROOT / "native-ios" / "ci_scripts" / name, ios / "ci_scripts" / name)
@@ -473,6 +482,10 @@ class CiScriptsTests(unittest.TestCase):
                 shutil.copy2(
                     REPO_ROOT / "native-ios" / "RandomTimerWidget" / "Info.plist",
                     ios / "RandomTimerWidget" / "Info.plist",
+                )
+                shutil.copy2(
+                    REPO_ROOT / "native-ios" / "RandomTimerWatch" / "Info.plist",
+                    ios / "RandomTimerWatch" / "Info.plist",
                 )
 
                 env = {

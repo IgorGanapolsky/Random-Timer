@@ -1,6 +1,7 @@
 import io
 import json
 import plistlib
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -170,3 +171,11 @@ def test_workflow_never_publishes_the_ipa_and_never_uploads_to_testflight():
     assert "upload_to_testflight" not in lane
     assert "readonly: true" in lane
     assert "ignore_profiles_with_different_name: true" in lane
+
+
+def test_every_app_and_extension_gets_an_ad_hoc_profile():
+    # A signed target missing from the lane's map makes the whole export fail.
+    project = (ROOT / "native-ios/RandomTimer.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+    shipped = {b for b in re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([\w.]+);", project) if not b.endswith("tests")}
+    lane = (ROOT / "distribution/ios-firebase/fastlane/Fastfile").read_text(encoding="utf-8")
+    assert shipped == set(re.findall(r'=> "(com\.[\w.]+)"', lane))

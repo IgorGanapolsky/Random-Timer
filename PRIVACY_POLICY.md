@@ -1,10 +1,10 @@
 # Privacy Policy for Random Tactical Timer
 
-**Last updated: December 23, 2026**
+**Last updated: December 29, 2026**
 
 ## Overview
 
-Random Tactical Timer ("the App") is developed by Igor Ganapolsky. This policy explains what data the App sends, why, and who receives it. It covers the iPhone and Android versions.
+Random Tactical Timer ("the App") is developed by Igor Ganapolsky. This policy explains what data the App sends, why, and who receives it. It covers the iPhone, Apple Watch and Android versions.
 
 ## In Short
 
@@ -56,6 +56,10 @@ Purchases are processed by Apple or Google. We never receive your card or paymen
 - Google (Firebase), for crash and performance reports
 
 They process this data for us. We do not give it to advertisers or data brokers.
+
+## Apple Watch and Apple Health
+
+If you allow it, the Apple Watch app saves drills of a minute or longer to Apple Health as workouts. It does not read your health data. Nothing from Apple Health is sent to us or to anyone else, and the Apple Watch app sends no usage data. You can take the permission back in the Health app at any time. The iPhone app sends your timer settings, and whether you have Pro, to your own watch only.
 
 ## Data Kept on Your Device
 

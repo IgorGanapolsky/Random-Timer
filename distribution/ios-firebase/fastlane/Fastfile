@@ -11,7 +11,8 @@ platform :ios do
     # Every signed target needs its own profile. Add new embedded targets here.
     targets = {
       "RandomTimer" => "com.igorganapolsky.randomtimer",
-      "RandomTimerWidgetExtension" => "com.igorganapolsky.randomtimer.widget"
+      "RandomTimerWidgetExtension" => "com.igorganapolsky.randomtimer.widget",
+      "RandomTimerWatch" => "com.igorganapolsky.randomtimer.watchkitapp"
     }
     api_key = app_store_connect_api_key(
       key_id: ENV.fetch("APPSTORE_KEY_ID"),
