@@ -606,9 +606,9 @@ private final class FakeNotifications: TimerNotificationHandling {
 /// The App Store, which answers when the test says so.
 @MainActor
 private final class SlowStore {
-    var level: EntitlementLevel?
+    var level: RandomTimer.EntitlementLevel?
 
-    func answer() async -> EntitlementLevel {
+    func answer() async -> RandomTimer.EntitlementLevel {
         while level == nil { try? await Task.sleep(for: .milliseconds(20)) }
         return level ?? .none
     }
