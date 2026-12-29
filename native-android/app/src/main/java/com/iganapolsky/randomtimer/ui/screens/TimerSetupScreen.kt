@@ -166,17 +166,6 @@ internal fun primaryStartButtonText(hasFirstCompleted: Boolean): String =
         "Start First Drill"
     }
 
-/** Describes the default range, so it is left out once a drill with its own times is picked. */
-internal fun primaryStartButtonCaption(
-    hasFirstCompleted: Boolean,
-    isDrillSelected: Boolean,
-): String? =
-    if (hasFirstCompleted || isDrillSelected) {
-        null
-    } else {
-        "Quick start: the default drill fires in 5-30 seconds."
-    }
-
 internal fun readHasFirstCompleted(context: Context): Boolean =
     context
         .getSharedPreferences(AnalyticsService.PREFS_NAME, Context.MODE_PRIVATE)
@@ -950,18 +939,6 @@ fun TimerSetupScreen(
                             .padding(bottom = 16.dp, top = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    primaryStartButtonCaption(
-                        hasFirstCompleted = hasFirstCompleted,
-                        isDrillSelected = DrillPreset.entries.any { it.isSelected(config) },
-                    )?.let { caption ->
-                        Text(
-                            text = caption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.TextMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                    }
                     PrimaryButton(
                         text = primaryStartButtonText(hasFirstCompleted),
                         onClick = onStartTimer,
