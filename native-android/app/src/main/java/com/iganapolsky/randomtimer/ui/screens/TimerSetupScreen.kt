@@ -93,7 +93,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iganapolsky.randomtimer.analytics.AnalyticsService
-import com.iganapolsky.randomtimer.domain.model.DrillPreset
 import com.iganapolsky.randomtimer.domain.model.RangeToggleProfiles
 import com.iganapolsky.randomtimer.domain.model.SoundType
 import com.iganapolsky.randomtimer.domain.model.TimeRangeAdjuster
@@ -164,17 +163,6 @@ internal fun primaryStartButtonText(hasFirstCompleted: Boolean): String =
         "Start Timer"
     } else {
         "Start First Drill"
-    }
-
-/** Describes the default range, so it is left out once a drill with its own times is picked. */
-internal fun primaryStartButtonCaption(
-    hasFirstCompleted: Boolean,
-    isDrillSelected: Boolean,
-): String? =
-    if (hasFirstCompleted || isDrillSelected) {
-        null
-    } else {
-        "Quick start: the default drill fires in 5-30 seconds."
     }
 
 internal fun readHasFirstCompleted(context: Context): Boolean =
@@ -950,18 +938,6 @@ fun TimerSetupScreen(
                             .padding(bottom = 16.dp, top = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    primaryStartButtonCaption(
-                        hasFirstCompleted = hasFirstCompleted,
-                        isDrillSelected = DrillPreset.entries.any { it.isSelected(config) },
-                    )?.let { caption ->
-                        Text(
-                            text = caption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.TextMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                    }
                     PrimaryButton(
                         text = primaryStartButtonText(hasFirstCompleted),
                         onClick = onStartTimer,

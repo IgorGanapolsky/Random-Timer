@@ -4,11 +4,6 @@ func primaryStartButtonTitle(hasFirstCompleted: Bool) -> String {
     hasFirstCompleted ? "Start Timer" : "Start First Drill"
 }
 
-/// Describes the default range, so it is left out once a drill with its own times is picked.
-func primaryStartButtonCaption(hasFirstCompleted: Bool, isDrillSelected: Bool) -> String? {
-    hasFirstCompleted || isDrillSelected ? nil : "Quick start: the default drill fires in 5-30 seconds."
-}
-
 /// Initial screen: preset-first home with one huge Start control.
 /// Advanced configuration (range sliders, alarm sound, loop, sound arsenal)
 /// lives in the Settings sheet so the home screen stays glanceable.
@@ -59,19 +54,9 @@ struct TimerSetupScreen: View {
             .padding(.horizontal, 24)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if let caption = primaryStartButtonCaption(
-                    hasFirstCompleted: hasFirstCompleted,
-                    isDrillSelected: TimerPreset.defaults.contains(where: isPresetSelected)
-                ) {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundColor(.textMuted)
-                }
-                PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
-                    Task {
-                        await timerManager.startTimer()
-                    }
+            PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
+                Task {
+                    await timerManager.startTimer()
                 }
             }
             .scaleEffect(1.02)
