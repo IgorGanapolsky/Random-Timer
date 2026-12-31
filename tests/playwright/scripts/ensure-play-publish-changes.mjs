@@ -68,7 +68,6 @@ async function ensurePublishingPage(page, publishingUrl) {
         break;
       }
     }
-    body = await page.locator("body").innerText().catch(() => "");
   }
 
   if (!page.url().includes("/publishing")) {
