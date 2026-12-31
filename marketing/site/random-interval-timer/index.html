@@ -283,7 +283,7 @@ function setDisabled(d){
 function startWait(){
   clearLoops();
   s.r++;s.ph="wait";s.sched=false;
-  if(s.min===s.max){s.wait=s.min*1e3}else{
+  if(s.min===s.max){s.wait=s.min*1e3;}else{
     // 53 random bits, so every wait in the range is equally likely.
     const b=new Uint32Array(2);crypto.getRandomValues(b);
     s.wait=Math.round((s.min+((b[0]>>>5)*67108864+(b[1]>>>6))/9007199254740992*(s.max-s.min))*1e3);
@@ -300,7 +300,7 @@ function stopSession(done){
   clearLoops();
   if(!done){
     stopNodes(aNodes);stopNodes(tNodes);
-    try{navigator.vibrate&&navigator.vibrate(0)}catch{}
+    try{navigator.vibrate&&navigator.vibrate(0);}catch{}
   }
   s.run=false;s.ph=done?"done":"idle";s.sched=false;
   unlock();setDisabled(false);
@@ -330,12 +330,12 @@ function tick(){
   if(!s.run)return;
   const rem=s.dl-performance.now();
   if(s.ph==="wait"){
-    if(!s.sched&&rem<=140){s.sched=true;alarm(Math.max(.01,rem/1e3),false)}
+    if(!s.sched&&rem<=140){s.sched=true;alarm(Math.max(.01,rem/1e3),false);}
     if(rem<=0){
       s.ph="sig";s.log.push({r:s.r,w:s.wait-rem});
       clearTimeout(flId);fl.classList.remove("on");
-      if(!rmq.matches){void fl.offsetWidth;fl.classList.add("on");flId=setTimeout(()=>fl.classList.remove("on"),720)}
-      try{navigator.vibrate&&navigator.vibrate([140,80,140,80,260])}catch{}
+      if(!rmq.matches){void fl.offsetWidth;fl.classList.add("on");flId=setTimeout(()=>fl.classList.remove("on"),720);}
+      try{navigator.vibrate&&navigator.vibrate([140,80,140,80,260]);}catch{}
       stg.classList.add("sig");trk.hidden=true;pri.classList.remove("cd");sub.classList.remove("em");
       rnd.textContent=rLabel(s.r);pri.textContent="GO";sub.textContent="React now";
       say(`Go. Round ${s.r}.`);
@@ -359,7 +359,7 @@ function tick(){
     tId=setTimeout(tick,Math.min(60,Math.max(10,rem)));return;
   }
   if(s.ph==="rest"){
-    if(rem<=0){startWait();return}
+    if(rem<=0){startWait();return;}
     pri.textContent=`${(rem/1e3).toFixed(1)} s`;
     fill.style.transform=`scaleX(${Math.max(0,Math.min(1,rem/s.dur)).toFixed(4)})`;
     rId=requestAnimationFrame(tick);tId=setTimeout(tick,250);
