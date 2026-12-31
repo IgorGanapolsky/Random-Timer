@@ -221,6 +221,7 @@ def test_internal_distribution_runs_automatically_on_develop_and_main_push_for_i
     assert "branches: [develop, main]" in source
     assert "github.event_name == 'workflow_dispatch' || github.event_name == 'push'" in source
     assert 'Automatic internal distribution is only allowed on pushes to develop or main.' in source
+    assert 'TARGET="all_safe"' in source
     assert 'TARGET="all"' in source
     assert 'REASON="auto_push_develop"' in source
     assert 'REASON="auto_push_main"' in source

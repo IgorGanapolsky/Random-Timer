@@ -135,10 +135,17 @@ object DeviceTestSupport {
         label: String,
         timeoutMs: Long = NOTIFICATION_UI_TIMEOUT_MS,
     ) {
-        val visible = device.wait(Until.findObject(By.text(label)), timeoutMs)
-        requireNotNull(visible) { "'$label' should be visible in notification shade" }
-        val fresh = device.wait(Until.findObject(By.text(label)), timeoutMs)
-        requireNotNull(fresh) { "'$label' disappeared before click" }
-        fresh.click()
+        var lastStale: androidx.test.uiautomator.StaleObjectException? = null
+        repeat(5) {
+            val fresh = device.wait(Until.findObject(By.text(label)), timeoutMs)
+            requireNotNull(fresh) { "'$label' should be visible in notification shade" }
+            try {
+                fresh.click()
+                return
+            } catch (stale: androidx.test.uiautomator.StaleObjectException) {
+                lastStale = stale
+            }
+        }
+        throw checkNotNull(lastStale)
     }
 }
