@@ -95,11 +95,12 @@ jobs:
 
             REF="${GITHUB_SHA_VALUE}"
             SHA="${GITHUB_SHA_VALUE}"
-            TARGET="all"
             SHOULD_RUN="true"
             if [[ "$GITHUB_REF_NAME_VALUE" == "develop" ]]; then
+              TARGET="all_safe"
               REASON="auto_push_develop"
             else
+              TARGET="all"
               REASON="auto_push_main"
             fi
           elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
