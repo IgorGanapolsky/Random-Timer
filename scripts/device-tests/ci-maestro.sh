@@ -29,7 +29,7 @@ fi
 adb install -r -d "${APK}" || adb install -r "${APK}"
 
 if ! command -v maestro >/dev/null 2>&1; then
-  curl -Ls "https://get.maestro.mobile.dev" | bash
+  bash "${REPO_ROOT}/scripts/device-tests/install-maestro.sh"
 fi
 export PATH="${HOME}/.maestro/bin:${PATH}"
 export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-180000}"
