@@ -461,6 +461,70 @@ final class AlarmReliabilityTests: XCTestCase {
         XCTAssertFalse(makeState(target: 60, startedSecondsAgo: 0, remaining: 60).keepsScreenOn)
     }
 
+    func testAppActiveRefreshReconcilesForegroundBeforeSlowNetworkCalls() async {
+        let (manager, _) = makeManager()
+        manager._setTimerStateForTesting(makeState(target: 60, startedSecondsAgo: 40, remaining: 55))
+        manager.handleBackground()
+
+        var releaseNetworkGate = false
+        var updateLookupStarted = false
+        let refreshTask = Task {
+            await RandomTimerApp.runAppActiveRefresh(
+                handleForeground: { await manager.handleForeground() },
+                checkForUpdates: {
+                    updateLookupStarted = true
+                    while !releaseNetworkGate {
+                        try? await Task.sleep(for: .milliseconds(20))
+                    }
+                    return nil
+                },
+                onUpdateAvailable: { _ in },
+                refreshProAudioPack: {},
+                configureMonthlyReminder: {}
+            )
+        }
+
+        await waitUntil { updateLookupStarted }
+        XCTAssertEqual(manager.timerState?.remainingDuration ?? -1, 20, accuracy: tolerance)
+
+        releaseNetworkGate = true
+        await refreshTask.value
+        await manager.cancelTimer()
+    }
+
+    func testTogglingVoiceOffAndBackOnMidTimerResyncsLockScreenCallouts() async {
+        let pro = ProManager(readStoreLevel: { .elite })
+        await waitUntil { pro.isPro }
+        let (manager, notifications) = makeManager(proManager: pro)
+        let voiceOn = RandomTimer.TimerConfig(
+            minSeconds: 60,
+            maxSeconds: 120,
+            alarmDuration: 10,
+            voiceEnabled: true,
+            voiceGender: .male
+        )
+        manager.updateConfig(voiceOn)
+        manager._setTimerStateForTesting(
+            makeState(config: voiceOn, target: 120, startedSecondsAgo: 20, remaining: 100)
+        )
+
+        let voiceOff = RandomTimer.TimerConfig(
+            minSeconds: 60,
+            maxSeconds: 120,
+            alarmDuration: 10,
+            voiceEnabled: false,
+            voiceGender: .male
+        )
+        manager.updateConfig(voiceOff)
+        XCTAssertGreaterThanOrEqual(notifications.cancelVoiceCalloutCount, 1)
+        XCTAssertEqual(notifications.scheduledVoiceCalloutCount, 0)
+
+        manager.updateConfig(voiceOn)
+        await waitUntil { notifications.scheduledVoiceCalloutCount >= 1 }
+        XCTAssertGreaterThanOrEqual(notifications.scheduledVoiceCalloutCount, 1)
+        await manager.cancelTimer()
+    }
+
     // MARK: - Helpers
 
     private func pickOldDefaultRange(in manager: TimerManager) {
@@ -569,6 +633,8 @@ private final class FakeNotifications: TimerNotificationHandling {
     private(set) var restOverDates: [Date] = []
     private(set) var cancelPendingCount = 0
     private(set) var playAlarmCount = 0
+    private(set) var scheduledVoiceCalloutCount = 0
+    private(set) var cancelVoiceCalloutCount = 0
     let didTapAlarmNotification = false
 
     func scheduleAlarmNotification(at date: Date, soundType: RandomTimer.SoundType) async {
@@ -586,8 +652,12 @@ private final class FakeNotifications: TimerNotificationHandling {
         totalDurationSeconds: Int,
         elapsedSeconds: Int,
         gender: RandomTimer.VoiceGender
-    ) async {}
-    func cancelVoiceCalloutNotifications() {}
+    ) async {
+        scheduledVoiceCalloutCount += 1
+    }
+    func cancelVoiceCalloutNotifications() {
+        cancelVoiceCalloutCount += 1
+    }
     func stopAlarmSound() {}
     func silenceAlarm() {}
     func startVibration() {}
