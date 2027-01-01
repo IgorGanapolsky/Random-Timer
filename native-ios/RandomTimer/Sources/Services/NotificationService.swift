@@ -270,6 +270,10 @@ final class NotificationService: NSObject, TimerNotificationHandling {
     }
 
     func playAlarmSound(type: SoundType = .intense, volume: Float = 1.0) {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        currentlyPreviewingSound = nil
+
         // Activate audio session with ducking for alarm
         activateAudioSession(forAlarm: true)
 
@@ -373,9 +377,14 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         schedulePreviewStop(after: previewVolumeStopDelay)
     }
 
+    var hasActiveAlarmAudio: Bool {
+        audioPlayer != nil && currentlyPreviewingSound == nil
+    }
+
     func stopPreview() {
         previewTimer?.invalidate()
         previewTimer = nil
+        guard currentlyPreviewingSound != nil else { return }
         audioPlayer?.stop()
         audioPlayer = nil
         currentlyPreviewingSound = nil
@@ -470,14 +479,18 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         installHiddenVolumeViewIfNeeded()
 
         let session = AVAudioSession.sharedInstance()
-        observedOutputVolume = session.outputVolume
-        volumeSilenceObserverArmed = false
+        armVolumeButtonSilenceObserver(initialVolume: session.outputVolume)
 
         volumeObservation = session.observe(\.outputVolume, options: [.new]) { [weak self] observedSession, _ in
             Task { @MainActor in
                 self?.handleOutputVolumeChange(observedSession.outputVolume)
             }
         }
+    }
+
+    func armVolumeButtonSilenceObserver(initialVolume: Float) {
+        observedOutputVolume = initialVolume
+        volumeSilenceObserverArmed = true
     }
 
     func stopVolumeButtonSilenceObserver() {

@@ -20,6 +20,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     private let notificationService: TimerNotificationHandling
     private let liveActivityService: TimerLiveActivityHandling
     private let backgroundVoiceKeepAliveService: BackgroundVoiceKeepAliveHandling
+    private let proManager: ProManager
     private var isAppBackgrounded = false
     /// Saved Pro settings that wait for the App Store to confirm Pro, which takes a moment after every launch.
     private var heldBackConfig: TimerConfig?
@@ -59,6 +60,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         self.notificationService = notificationService
         self.liveActivityService = liveActivityService
         self.backgroundVoiceKeepAliveService = backgroundVoiceKeepAliveService
+        self.proManager = proManager
 
         // Load config synchronously from storage to avoid UI flicker.
         // Clamp to current Pro entitlement so expired Pro users don't retain Pro-only values.
@@ -151,6 +153,17 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
         if var state = timerState {
             state.config = newConfig
             timerState = state
+            let voiceSettingsChanged = newConfig.voiceEnabled != previousConfig.voiceEnabled
+                || newConfig.voiceGender != previousConfig.voiceGender
+            if voiceSettingsChanged, !state.isResting, [.running, .warning, .danger].contains(state.status) {
+                if !newConfig.voiceEnabled {
+                    notificationService.cancelVoiceCalloutNotifications()
+                }
+                let updatedState = state
+                Task {
+                    await scheduleBackgroundVoiceNotificationsIfNeeded(for: updatedState)
+                }
+            }
         }
 
         trackSettingsChanges(from: previousConfig, to: newConfig)
@@ -450,6 +463,12 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
             ])
         }
         updateBackgroundVoiceKeepAliveIfNeeded()
+        if let state = timerState,
+           !state.isResting,
+           [.running, .warning, .danger].contains(state.status),
+           !state.config.voiceEnabled {
+            notificationService.cancelVoiceCalloutNotifications()
+        }
 
         guard let state = timerState, state.status == .alarm else { return }
         // Silence alarm — stops sound/vibration AND marks as silenced so
@@ -947,7 +966,7 @@ final class TimerManager: ObservableObject { // swiftlint:disable:this no_observ
     }
 
     private func scheduleBackgroundVoiceNotificationsIfNeeded(for state: TimerState) async {
-        guard ProManager.shared.isPro, state.config.voiceEnabled, !state.isResting else {
+        guard proManager.isPro, state.config.voiceEnabled, !state.isResting else {
             notificationService.cancelVoiceCalloutNotifications()
             return
         }
