@@ -122,6 +122,67 @@ final class AlarmReliabilityTests: XCTestCase {
         XCTAssertEqual(notifications.playAlarmCount, 0)
     }
 
+    func testRoundsThatEndInTheBackgroundAreCounted() async {
+        let loop = makeConfig(repeatEnabled: true, repeatRounds: 2)
+        // Round 1 of 2 with its alarm ended, round 2 of 2 the same, and round 2 left while its alarm sounded.
+        var leftDuringAlarm = makeState(
+            config: loop, target: 10, startedSecondsAgo: 120, remaining: 0, status: .alarm, roundCount: 2
+        )
+        leftDuringAlarm.alarmStartedAt = Date().addingTimeInterval(-110)
+        let rounds = [
+            makeState(config: loop, target: 10, startedSecondsAgo: 120, remaining: 8, roundCount: 1),
+            makeState(config: loop, target: 10, startedSecondsAgo: 120, remaining: 8, roundCount: 2),
+            leftDuringAlarm,
+        ]
+        for round in rounds {
+            let (manager, _) = makeManager()
+            manager._setTimerStateForTesting(round)
+            let before = TrainingStatsService.shared.totalSessions
+
+            await manager.handleForeground()
+
+            XCTAssertEqual(TrainingStatsService.shared.totalSessions, before + 1)
+            await manager.cancelTimer()
+        }
+    }
+
+    // MARK: - Pro settings after a restart
+
+    func testProSettingsComeBackOnceTheStoreConfirmsPro() async {
+        let storage = makeRealStorage()
+        let saved = RandomTimer.TimerConfig(
+            minSeconds: 60, maxSeconds: 900, useExtendedRange: true, repeatRounds: 7
+        )
+        await storage.saveConfig(saved)
+        let store = SlowStore()
+        let pro = ProManager(readStoreLevel: { await store.answer() })
+        let (manager, _) = makeManager(storage: storage, proManager: pro)
+        XCTAssertEqual(manager.config.maxSeconds, 300)
+
+        store.level = .elite
+        await waitUntil { manager.config == saved }
+
+        XCTAssertEqual(manager.config, saved)
+    }
+
+    func testAChoiceMadeBeforeTheStoreAnswersIsKept() async {
+        let storage = makeRealStorage()
+        await storage.saveConfig(
+            RandomTimer.TimerConfig(minSeconds: 60, maxSeconds: 900, useExtendedRange: true)
+        )
+        let store = SlowStore()
+        let pro = ProManager(readStoreLevel: { await store.answer() })
+        let (manager, _) = makeManager(storage: storage, proManager: pro)
+        let picked = makeConfig(minSeconds: 10, maxSeconds: 20)
+        manager.updateConfig(picked)
+
+        store.level = .elite
+        await waitUntil { pro.isPro }
+
+        XCTAssertTrue(pro.isPro)
+        XCTAssertEqual(manager.config, picked)
+    }
+
     // MARK: - Pause
 
     func testPausedTimeDoesNotMakeTheAlarmFireEarly() async {
@@ -400,6 +461,70 @@ final class AlarmReliabilityTests: XCTestCase {
         XCTAssertFalse(makeState(target: 60, startedSecondsAgo: 0, remaining: 60).keepsScreenOn)
     }
 
+    func testAppActiveRefreshReconcilesForegroundBeforeSlowNetworkCalls() async {
+        let (manager, _) = makeManager()
+        manager._setTimerStateForTesting(makeState(target: 60, startedSecondsAgo: 40, remaining: 55))
+        manager.handleBackground()
+
+        var releaseNetworkGate = false
+        var updateLookupStarted = false
+        let refreshTask = Task {
+            await RandomTimerApp.runAppActiveRefresh(
+                handleForeground: { await manager.handleForeground() },
+                checkForUpdates: {
+                    updateLookupStarted = true
+                    while !releaseNetworkGate {
+                        try? await Task.sleep(for: .milliseconds(20))
+                    }
+                    return nil
+                },
+                onUpdateAvailable: { _ in },
+                refreshProAudioPack: {},
+                configureMonthlyReminder: {}
+            )
+        }
+
+        await waitUntil { updateLookupStarted }
+        XCTAssertEqual(manager.timerState?.remainingDuration ?? -1, 20, accuracy: tolerance)
+
+        releaseNetworkGate = true
+        await refreshTask.value
+        await manager.cancelTimer()
+    }
+
+    func testTogglingVoiceOffAndBackOnMidTimerResyncsLockScreenCallouts() async {
+        let pro = ProManager(readStoreLevel: { .elite })
+        await waitUntil { pro.isPro }
+        let (manager, notifications) = makeManager(proManager: pro)
+        let voiceOn = RandomTimer.TimerConfig(
+            minSeconds: 60,
+            maxSeconds: 120,
+            alarmDuration: 10,
+            voiceEnabled: true,
+            voiceGender: .male
+        )
+        manager.updateConfig(voiceOn)
+        manager._setTimerStateForTesting(
+            makeState(config: voiceOn, target: 120, startedSecondsAgo: 20, remaining: 100)
+        )
+
+        let voiceOff = RandomTimer.TimerConfig(
+            minSeconds: 60,
+            maxSeconds: 120,
+            alarmDuration: 10,
+            voiceEnabled: false,
+            voiceGender: .male
+        )
+        manager.updateConfig(voiceOff)
+        XCTAssertGreaterThanOrEqual(notifications.cancelVoiceCalloutCount, 1)
+        XCTAssertEqual(notifications.scheduledVoiceCalloutCount, 0)
+
+        manager.updateConfig(voiceOn)
+        await waitUntil { notifications.scheduledVoiceCalloutCount >= 1 }
+        XCTAssertGreaterThanOrEqual(notifications.scheduledVoiceCalloutCount, 1)
+        await manager.cancelTimer()
+    }
+
     // MARK: - Helpers
 
     private func pickOldDefaultRange(in manager: TimerManager) {
@@ -447,14 +572,16 @@ final class AlarmReliabilityTests: XCTestCase {
 
     private func makeManager(
         storage: TimerStorage = EmptyStorage(),
-        liveActivity: TimerLiveActivityHandling = NoLiveActivity()
+        liveActivity: TimerLiveActivityHandling = NoLiveActivity(),
+        proManager: ProManager = .shared
     ) -> (TimerManager, FakeNotifications) {
         let notifications = FakeNotifications()
         let manager = TimerManager(
             storageService: storage,
             notificationService: notifications,
             liveActivityService: liveActivity,
-            backgroundVoiceKeepAliveService: NoKeepAlive()
+            backgroundVoiceKeepAliveService: NoKeepAlive(),
+            proManager: proManager
         )
         return (manager, notifications)
     }
@@ -506,6 +633,8 @@ private final class FakeNotifications: TimerNotificationHandling {
     private(set) var restOverDates: [Date] = []
     private(set) var cancelPendingCount = 0
     private(set) var playAlarmCount = 0
+    private(set) var scheduledVoiceCalloutCount = 0
+    private(set) var cancelVoiceCalloutCount = 0
     let didTapAlarmNotification = false
 
     func scheduleAlarmNotification(at date: Date, soundType: RandomTimer.SoundType) async {
@@ -523,8 +652,12 @@ private final class FakeNotifications: TimerNotificationHandling {
         totalDurationSeconds: Int,
         elapsedSeconds: Int,
         gender: RandomTimer.VoiceGender
-    ) async {}
-    func cancelVoiceCalloutNotifications() {}
+    ) async {
+        scheduledVoiceCalloutCount += 1
+    }
+    func cancelVoiceCalloutNotifications() {
+        cancelVoiceCalloutCount += 1
+    }
     func stopAlarmSound() {}
     func silenceAlarm() {}
     func startVibration() {}
@@ -538,6 +671,17 @@ private final class FakeNotifications: TimerNotificationHandling {
     func cancelReengagementReminders() {}
     func scheduleMonthlyContentReminder(releaseMonth: String, now: Date) {}
     func cancelMonthlyContentReminder() {}
+}
+
+/// The App Store, which answers when the test says so.
+@MainActor
+private final class SlowStore {
+    var level: RandomTimer.EntitlementLevel?
+
+    func answer() async -> RandomTimer.EntitlementLevel {
+        while level == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        return level ?? .none
+    }
 }
 
 private struct EmptyStorage: TimerStorage {

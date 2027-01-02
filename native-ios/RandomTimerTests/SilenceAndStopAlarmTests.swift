@@ -103,4 +103,31 @@ final class SilenceAndStopAlarmTests: XCTestCase {
         XCTAssertEqual(resetState.lastElapsedMilestone, 0)
         XCTAssertEqual(resetState.nextCommandCueAt, 0)
     }
+
+    @MainActor
+    func testFirstVolumeButtonPressSilencesImmediatelyOnceObserverArmed() {
+        let service = NotificationService()
+        var silenceCount = 0
+
+        service.alarmVolumePolicyState = { (.alarm, false) }
+        service.onMediaButtonSilence = { silenceCount += 1 }
+
+        service.armVolumeButtonSilenceObserver(initialVolume: 0.5)
+        service.handleOutputVolumeChange(0.4)
+
+        XCTAssertEqual(silenceCount, 1)
+    }
+
+    @MainActor
+    func testStopPreviewDoesNotCutOffActiveAlarmOrRoundStartSignal() {
+        let service = NotificationService()
+        defer { service.stopAlarmSound() }
+
+        service.playAlarmSound(type: .intense, volume: 0.5)
+        XCTAssertTrue(service.hasActiveAlarmAudio)
+
+        service.stopPreview()
+
+        XCTAssertTrue(service.hasActiveAlarmAudio)
+    }
 }

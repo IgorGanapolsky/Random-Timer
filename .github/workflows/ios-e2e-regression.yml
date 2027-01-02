@@ -123,7 +123,7 @@ jobs:
 
       - name: Install Maestro
         run: |
-          curl -Ls https://get.maestro.mobile.dev | bash
+          bash scripts/device-tests/install-maestro.sh
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Launch smoke + paywall regression flows

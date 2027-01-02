@@ -79,7 +79,7 @@ All `timer_completed` events include the [common context](#properties-current) a
 
 ### iOS (`TimerManager.swift`)
 
-There are **six** `AnalyticsService.shared.track(AnalyticsEvents.timerCompleted, …)` call sites:
+There are **five** `AnalyticsService.shared.track(AnalyticsEvents.timerCompleted, …)` call sites covering **six** runtime paths (PR `#2099` consolidated paths 2 and 3 into `recordBackgroundCompletion(of:source:)`):
 
 | # | Trigger (plain language) | Properties (in addition to common context) |
 |---|---------------------------|--------------------------------------------|
@@ -101,7 +101,7 @@ There are **two** production `analyticsService.track(AnalyticsEvents.TIMER_COMPL
 
 **Parity note:** iOS encodes more distinct `source` values for edge cases (foreground restore, persisted alarm/complete, background completion). Android does not emit `timer_completed` from those separate code paths today; product analytics comparing `source` across platforms should treat Android as sparse or filter to shared keys only.
 
-**Maintenance:** `scripts/tests/test_mobile_analytics_parity.py` asserts the **count** of `timer_completed` emission sites in `TimerManager.swift` (6) and in the two Android files (2). If you add or remove a path, bump the test and this section together.
+**Maintenance:** `scripts/tests/test_mobile_analytics_parity.py` asserts the **count** of `timer_completed` emission sites in `TimerManager.swift` (5) and in the two Android files (2). If you add or remove a path, bump the test and this section together.
 
 ## Monetization surface parity (Android vs iOS)
 

@@ -86,7 +86,7 @@ Standing rule: CEO never babysits. Prefer `.cursor/rules/anti-babysitting.mdc` +
 
 **Cursor:** `.cursor/rules/operational-reliability.mdc` (always applied).
 
-**pstack lite:** `docs/PSTACK.md` — 23 principles + poteto-mode; gate `python3 scripts/pstack_gate.py --json`. Optional host: `/add-plugin pstack`.
+**pstack:** `docs/PSTACK.md` — 24 principles + poteto-mode; for Claude Code also 27 skills and 20 playbooks. Gate `python3 scripts/pstack_gate.py --json`. Cursor host: `/add-plugin pstack`.
 
 **Agent coding stack (SSOT):** `docs/AGENT_CODING_STACK.md` — layered OpenGSD + Spec Kit + Superpowers + BMAD-lite + Compound lite; never install archived `gsd-build/get-shit-done`. Gate: `python3 scripts/agent_coding_stack_gate.py --json`.
 

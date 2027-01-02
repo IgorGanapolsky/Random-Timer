@@ -43,4 +43,33 @@ class ProSoundAccessTest {
             ),
         ).isFalse()
     }
+
+    @Test
+    fun `consumes trial when free user starts timer with pro sound`() {
+        assertThat(
+            ProSoundAccess.shouldConsumeTrialOnStart(
+                isPro = false,
+                hasTrialUnlock = true,
+                sound = SoundType.KLAXON,
+            ),
+        ).isTrue()
+    }
+
+    @Test
+    fun `does not consume trial when starting timer with free sound or as pro`() {
+        assertThat(
+            ProSoundAccess.shouldConsumeTrialOnStart(
+                isPro = false,
+                hasTrialUnlock = true,
+                sound = SoundType.GENTLE,
+            ),
+        ).isFalse()
+        assertThat(
+            ProSoundAccess.shouldConsumeTrialOnStart(
+                isPro = true,
+                hasTrialUnlock = true,
+                sound = SoundType.KLAXON,
+            ),
+        ).isFalse()
+    }
 }

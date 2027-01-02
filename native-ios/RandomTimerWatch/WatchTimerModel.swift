@@ -21,6 +21,8 @@ final class WatchTimerModel {
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var launched = false
+    /// A Health or notification question is on the screen.
+    @ObservationIgnored private var isAsking = false
 
     private enum Key {
         static let config = "watch.config"
@@ -133,7 +135,18 @@ final class WatchTimerModel {
 
     private func start(config: TimerConfig, drillID: String?) {
         // A duplicate tap or Shortcut must not discard a live or paused run.
+        if isAsking { return }
         if let session, session.phase != .finished { return }
+        isAsking = true
+        Task {
+            // The clock starts after the user has answered, so no signal goes off behind a question.
+            if !(await workout.askPermission()) { _ = await alerts.askPermission() }
+            isAsking = false
+            begin(config: config, drillID: drillID)
+        }
+    }
+
+    private func begin(config: TimerConfig, drillID: String?) {
         alerts.cancel()
         savedToHealth = nil
         let new = WatchTimerSession(config: config, drillID: drillID, startedAt: Date())

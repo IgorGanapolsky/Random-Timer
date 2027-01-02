@@ -50,7 +50,8 @@ jobs:
         run: |
           xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimerWatch \
             -destination "platform=watchOS Simulator,id=$SIM_ID" \
-            -derivedDataPath build/watch -resultBundlePath build/Watch.xcresult -quiet CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath build/watch -resultBundlePath build/Watch.xcresult -quiet \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
 
       - name: Export pictures
         if: ${{ !cancelled() }}

@@ -6,6 +6,9 @@ final class WatchPhoneLink: NSObject {
     var onPayload: ((WatchSyncPayload) -> Void)?
     var onCompanionRemoved: (() -> Void)?
 
+    /// The iPhone app sent something since the watch app was opened, so it is installed.
+    private var delivered = false
+
     func activate() {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
@@ -21,13 +24,16 @@ final class WatchPhoneLink: NSObject {
         let session = WCSession.default
         guard session.activationState == .activated else { return }
         // Missing connectivity is not an uninstall. Use the cached context even offline.
-        guard session.isCompanionAppInstalled else {
-            onCompanionRemoved?()
-            return
-        }
         // Read after the actor hop so a delayed callback cannot overwrite newer settings.
-        guard let payload = WatchSyncPayload(applicationContext: session.receivedApplicationContext) else { return }
-        onPayload?(payload)
+        switch WatchPhoneUpdate(
+            context: session.receivedApplicationContext,
+            delivered: delivered,
+            companionInstalled: session.isCompanionAppInstalled
+        ) {
+        case .apply(let payload): onPayload?(payload)
+        case .forget: onCompanionRemoved?()
+        case .nothing: break
+        }
     }
 }
 
@@ -42,10 +48,17 @@ extension WatchPhoneLink: WCSessionDelegate {
     }
 
     nonisolated func sessionCompanionAppInstalledDidChange(_ session: WCSession) {
-        Task { @MainActor in refresh() }
+        let installed = session.isCompanionAppInstalled
+        Task { @MainActor in
+            if !installed { delivered = false }
+            refresh()
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        Task { @MainActor in refresh() }
+        Task { @MainActor in
+            delivered = true
+            refresh()
+        }
     }
 }

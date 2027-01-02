@@ -54,6 +54,20 @@ final class RandomTimerWatchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["start_own_timer"].waitForExistence(timeout: 5))
     }
 
+    /// The first signal must not go off behind the Health question.
+    func testFirstDrillWaitsForTheHealthQuestion() {
+        app.launchArguments = ["--reset"]
+        app.launch()
+        let start = app.buttons["start_own_timer"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.Carousel")
+        let question = system.descendants(matching: .any)["Review"].firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        picture("7-health-question")
+        XCTAssertFalse(app.staticTexts["phase"].exists)
+    }
+
     func testRangeScreenOpens() {
         app.launch()
         XCTAssertTrue(app.buttons["change_range"].waitForExistence(timeout: 20))

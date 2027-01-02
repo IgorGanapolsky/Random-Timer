@@ -21,9 +21,9 @@ truth = "1.4.4"
 posthog = "3.47.4"
 playReview = "2.0.2"
 playUpdate = "2.1.0"
-playBilling = "8.0.0"
-# 9.x is the last line built on Play Billing 8.0.0, the version this app uses.
-revenuecat = "9.29.1"
+playBilling = "9.2.1"
+# 11.x builds directly against com.android.billingclient:billing:9.2.1.
+revenuecat = "11.12.1"
 firebaseBom = "33.7.0"
 googleServices = "4.4.2"
 crashlyticsPlugin = "3.0.2"

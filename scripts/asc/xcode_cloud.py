@@ -1073,10 +1073,8 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 
 def _emit(payload: dict[str, Any], as_json: bool) -> None:
-    if as_json:
-        print(json.dumps(payload, indent=2, sort_keys=True))
-    else:
-        print(json.dumps(payload, indent=2, sort_keys=True))
+    del as_json
+    print(json.dumps(payload, indent=2, sort_keys=True))
 
 
 def main(argv: Optional[list[str]] = None) -> int:

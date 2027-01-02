@@ -26,6 +26,23 @@ struct WatchSyncPayload: Equatable, Sendable {
     }
 }
 
+/// What the watch does with what it knows about the iPhone app.
+enum WatchPhoneUpdate: Equatable {
+    case apply(WatchSyncPayload)
+    /// The iPhone app is gone.
+    case forget
+    case nothing
+
+    /// `delivered`: this context came from the iPhone while the watch app was running.
+    init(context: [String: Any], delivered: Bool, companionInstalled: Bool) {
+        guard companionInstalled || delivered else {
+            self = .forget
+            return
+        }
+        self = WatchSyncPayload(applicationContext: context).map(Self.apply) ?? .nothing
+    }
+}
+
 extension TimerConfig {
     /// A copy with another range, kept valid and inside what the user may use.
     func withRange(minSeconds: Int, maxSeconds: Int, repeatEnabled: Bool, isPro: Bool) -> TimerConfig {

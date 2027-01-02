@@ -10,7 +10,7 @@ disable-model-invocation: false
 
 # Poteto mode (Random Timer)
 
-Upstream: [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) v0.15.2 (Lauren Tan / poteto).  
+Upstream: [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) v0.15.51 (Lauren Tan / poteto).
 Repo guide: `docs/PSTACK.md`. Stack SSOT: `docs/AGENT_CODING_STACK.md`.
 
 Goal: **write less, higher-quality code**. Fearless parallelism only after each agent can prove work.
@@ -47,4 +47,4 @@ Agent-facing and CEO-facing prose follows `.cursor/skills/unslop/SKILL.md` (vend
 
 ## Full plugin
 
-Optional host install: `/add-plugin pstack` in Cursor. This repo vendors principles + this mode so agents outside the plugin marketplace still get the rigor layer.
+In Cursor: `/add-plugin pstack`. Claude Code gets the vendored skills and playbooks in `.claude/skills/` (see `docs/PSTACK.md`).

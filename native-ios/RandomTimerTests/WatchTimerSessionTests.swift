@@ -165,6 +165,22 @@ final class WatchSyncPayloadTests: XCTestCase {
         XCTAssertEqual(WatchSyncPayload(config: long, isPro: true).config.maxSeconds, 1800)
     }
 
+    /// Right after installing, watchOS says the iPhone app is missing while it already delivers settings from it.
+    func testDeliveredSettingsCountEvenIfTheIPhoneAppIsReportedMissing() {
+        let payload = WatchSyncPayload(config: TimerConfig(minSeconds: 10, maxSeconds: 20), isPro: true)
+        let update = WatchPhoneUpdate(context: payload.applicationContext, delivered: true, companionInstalled: false)
+        XCTAssertEqual(update, .apply(payload))
+    }
+
+    func testOldSettingsAreForgottenOnceTheIPhoneAppIsGone() {
+        let context = WatchSyncPayload(config: .default, isPro: true).applicationContext
+        XCTAssertEqual(WatchPhoneUpdate(context: context, delivered: false, companionInstalled: false), .forget)
+    }
+
+    func testNothingHappensBeforeTheIPhoneHasSentAnything() {
+        XCTAssertEqual(WatchPhoneUpdate(context: [:], delivered: false, companionInstalled: true), .nothing)
+    }
+
     func testUnknownContentIsIgnored() {
         XCTAssertNil(WatchSyncPayload(applicationContext: [:]))
         XCTAssertNil(WatchSyncPayload(applicationContext: ["config": Data([1]), "isPro": true]))

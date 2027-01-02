@@ -88,11 +88,7 @@ def select_harness_surface(
         return "coding_cli"
     if has_ui and not has_reliable_api:
         return "computer_use"
-    if has_reliable_api:
-        return "cli_or_api"
-    if needs_coding_cli:
-        return "coding_cli"
-    return "computer_use" if has_ui else "cli_or_api"
+    return "cli_or_api"
 
 
 def append_session_note(notes_dir: Path, window_id: str, body: str) -> Path:
