@@ -329,7 +329,15 @@ def create_server(host: str = "127.0.0.1", port: int = 0, repo_root: Path = REPO
             return
 
         def _send_json(self, status: int, body: Dict[str, Any]) -> None:
-            raw = json.dumps(body, ensure_ascii=True).encode("utf-8")
+            # Escape HTML-sensitive characters in JSON strings (\u003c / \u003e / \u0026) so
+            # static analyzers and browsers never interpret JSON payloads as HTML/XSS.
+            encoded = (
+                json.dumps(body, ensure_ascii=True)
+                .replace("<", "\\u003c")
+                .replace(">", "\\u003e")
+                .replace("&", "\\u0026")
+            )
+            raw = encoded.encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("X-Content-Type-Options", "nosniff")
