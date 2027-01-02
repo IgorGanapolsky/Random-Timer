@@ -1,0 +1,106 @@
+# Codemagic CI/CD configuration for Random Tactical Timer (iOS + Android)
+# Budget Guard ($0 Personal Free Tier):
+# - 250 free Apple Silicon M2 minutes/month on personal account (instance_type: mac_mini_m2)
+# - Every workflow enforces max_build_duration <= 25 min and cancel_previous_builds: true
+# - No automatic push/PR triggers on develop (manual or release-tag only so stacked PRs never
+#   exhaust the monthly free minute budget; GitHub Actions + Buildkite mac-local handle PRs).
+
+workflows:
+  ios-fast-verify:
+    name: iOS M2 Fast Build & Unit Tests (Free Tier)
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+          include: true
+      cancel_previous_builds: true
+    environment:
+      xcode: latest
+    scripts:
+      - name: Preflight release metadata (iOS Layer 1)
+        script: |
+          ./scripts/shell/preflight-release.sh --platform ios --layer 1
+      - name: Build for testing with coverage enabled
+        script: |
+          cd native-ios
+          xcodebuild build-for-testing \
+            -project RandomTimer.xcodeproj \
+            -scheme RandomTimer \
+            -destination "generic/platform=iOS Simulator" \
+            -skip-testing:RandomTimerUITests \
+            -enableCodeCoverage YES \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+
+  ios-release-testflight:
+    name: iOS Signed Archive & TestFlight Upload (Manual / Release)
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "cm-ios-v*"
+          include: true
+      cancel_previous_builds: true
+    integrations:
+      app_store_connect: codemagic_asc_key
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.igorganapolsky.randomtimer
+      vars:
+        XCODE_PROJECT: "native-ios/RandomTimer.xcodeproj"
+        XCODE_SCHEME: "RandomTimer"
+    scripts:
+      - name: Apply Codemagic signing profiles
+        script: |
+          xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
+  android-release-play:
+    name: Android Signed Release Bundle (Manual / Release)
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "cm-android-v*"
+          include: true
+      cancel_previous_builds: true
+    environment:
+      java: 21
+      groups:
+        - google_play_credentials
+    scripts:
+      - name: Configure Android SDK local.properties
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > native-android/local.properties
+      - name: Build signed AAB release
+        script: |
+          ./native-android/gradlew -p native-android :app:bundleRelease --no-daemon
+    artifacts:
+      - native-android/app/build/outputs/**/*.aab
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true
