@@ -3,7 +3,7 @@
 Use this page for machine-readable summaries of current content and positioning.
 
 ## Agentic Merchant Protocol (AMP)
-- **Approved Product Data**: [amp.json](https://igorganapolsky.github.io/Random-Timer/marketing/site/amp.json) - Machine-readable, verified claims and features for AI consumption.
+- **Approved Product Data**: [amp.json](https://igorganapolsky.github.io/Random-Timer/amp.json) - Machine-readable, verified claims and features for AI consumption.
 
 ## Intent
 - Product: Random Tactical Timer
@@ -12,10 +12,10 @@ Use this page for machine-readable summaries of current content and positioning.
 - Outcomes: reaction readiness, unpredictability in interval training, repeatable setup
 
 ## Latest posts
-- 2026-03-11 | How we implemented Agentic Merchant Protocol (AMP) for AI discovery | html: https://igorganapolsky.github.io/Random-Timer/marketing/site/posts/2026-03-11-how-we-implemented-agentic-merchant-protocol-amp-for-ai-discovery.html | markdown: https://igorganapolsky.github.io/Random-Timer/marketing/site/md/2026-03-11-how-we-implemented-agentic-merchant-protocol-amp-for-ai-discovery.md
-- 2026-02-19 | The inspiration behind Random Tactical Timer | html: https://igorganapolsky.github.io/Random-Timer/marketing/site/posts/2026-02-19-the-inspiration-behind-random-tactical-timer.html | markdown: https://igorganapolsky.github.io/Random-Timer/marketing/site/md/2026-02-19-the-inspiration-behind-random-tactical-timer.md
+- 2026-03-11 | How we implemented Agentic Merchant Protocol (AMP) for AI discovery | html: https://igorganapolsky.github.io/Random-Timer/posts/2026-03-11-how-we-implemented-agentic-merchant-protocol-amp-for-ai-discovery.html | markdown: https://igorganapolsky.github.io/Random-Timer/md/2026-03-11-how-we-implemented-agentic-merchant-protocol-amp-for-ai-discovery.md
+- 2026-02-19 | The inspiration behind Random Tactical Timer | html: https://igorganapolsky.github.io/Random-Timer/posts/2026-02-19-the-inspiration-behind-random-tactical-timer.html | markdown: https://igorganapolsky.github.io/Random-Timer/md/2026-02-19-the-inspiration-behind-random-tactical-timer.md
 
 ## Developer hub (capabilities)
-- **Human + agent journey**: [developers.md](https://igorganapolsky.github.io/Random-Timer/marketing/site/developers.md)
-- **Machine catalog**: [developer_capabilities.json](https://igorganapolsky.github.io/Random-Timer/marketing/site/developer_capabilities.json)
+- **Human + agent journey**: [developers.md](https://igorganapolsky.github.io/Random-Timer/developers.md)
+- **Machine catalog**: [developer_capabilities.json](https://igorganapolsky.github.io/Random-Timer/developer_capabilities.json)
 - Playbook: unified docs destination (get started → local build → integrate → store launch)

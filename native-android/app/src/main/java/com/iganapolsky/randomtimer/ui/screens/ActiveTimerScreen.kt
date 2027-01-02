@@ -29,10 +29,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,8 +53,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
+import com.iganapolsky.randomtimer.stats.TacticalCoach
 import com.iganapolsky.randomtimer.ui.components.CircularTimer
 import com.iganapolsky.randomtimer.ui.components.DangerButton
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
@@ -82,6 +88,9 @@ fun ActiveTimerScreen(
     onVoiceToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onSilence: () -> Unit = {},
+    totalSessions: Int = 0,
+    currentStreak: Int = 0,
+    onShareDrill: ((String) -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val isComplete = state.status == TimerStatus.COMPLETE || state.status == TimerStatus.ALARM
@@ -272,6 +281,25 @@ fun ActiveTimerScreen(
                         onClick = toggleLoop,
                     )
                 }
+                AnimatedVisibility(
+                    visible = state.status == TimerStatus.COMPLETE && onShareDrill != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    PostDrillDebriefStrip(
+                        totalSessions = totalSessions,
+                        currentStreak = currentStreak,
+                        onShare = {
+                            onShareDrill?.invoke(
+                                TacticalCoach.drillShareMessage(
+                                    rangeText = rangeText,
+                                    totalSessions = totalSessions,
+                                    currentStreak = currentStreak,
+                                ),
+                            )
+                        },
+                    )
+                }
             }
 
             @Composable
@@ -315,7 +343,12 @@ fun ActiveTimerScreen(
                     val showsStatus = !(isShort && isComplete)
                     val statusHeight = if (showsStatus) 36.dp + statusGap else 0.dp
                     val textHeight = with(LocalDensity.current) { (if (showsStatus) 56.sp else 28.sp).toDp() }
-                    val alarmBadgeHeight = if (state.status == TimerStatus.ALARM) 48.dp else 0.dp
+                    val alarmBadgeHeight =
+                        when {
+                            state.status == TimerStatus.ALARM -> 48.dp
+                            state.status == TimerStatus.COMPLETE && onShareDrill != null -> 80.dp
+                            else -> 0.dp
+                        }
                     val reserved = statusHeight + circleGap * 2 + textHeight + 12.dp + alarmBadgeHeight
                     val circleSize =
                         ActiveTimerLayoutPolicy
@@ -397,6 +430,82 @@ private fun ResetBesideStop(
             SecondaryButton(text = "Reset", onClick = onReset, modifier = Modifier.weight(1f))
         }
         DangerButton(text = "Stop", onClick = onStop, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun PostDrillDebriefStrip(
+    totalSessions: Int,
+    currentStreak: Int,
+    onShare: () -> Unit,
+) {
+    val tip = TacticalCoach.tipFor(totalSessions = totalSessions, currentStreak = currentStreak)
+    Column(
+        modifier = Modifier.testTag("post_drill_debrief"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (totalSessions > 0) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = TimerColors.AccentText,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "${currentStreak}d streak · $totalSessions logged",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.AccentText,
+                    )
+                }
+            }
+            Surface(
+                onClick = onShare,
+                modifier = Modifier.testTag("share_drill_button"),
+                shape = CircleShape,
+                color = TimerColors.GlassBackground,
+                border = BorderStroke(1.dp, TimerColors.GlassBorder),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = null,
+                        tint = TimerColors.TextPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "Share Drill",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.TextPrimary,
+                    )
+                }
+            }
+        }
+        if (tip != null) {
+            Text(
+                text = tip,
+                style = MaterialTheme.typography.labelSmall,
+                color = TimerColors.TextSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
     }
 }
 

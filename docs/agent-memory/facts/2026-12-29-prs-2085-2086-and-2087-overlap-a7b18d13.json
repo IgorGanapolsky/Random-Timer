@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-29-prs-2085-2086-and-2087-overlap-a7b18d13",
+  "text": "PRs 2085, 2086 and 2087 overlap on iPhone delivery through Firebase. PR 2086 is merged. Keep one delivery path when the other two are integrated.",
+  "kind": "status",
+  "topics": [
+    "firebase",
+    "ios",
+    "merge"
+  ],
+  "source": "https://github.com/IgorGanapolsky/Random-Timer/pull/2087",
+  "author": "Claude",
+  "learned": "2026-12-29"
+}

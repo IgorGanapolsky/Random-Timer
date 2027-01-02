@@ -1,0 +1,68 @@
+name: Apple Watch App
+
+# Builds the watch app and runs its screen tests on a watch simulator. No secrets, no signing, no upload.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop, main, 'release/**', 'hotfix/**']
+    paths:
+      - 'native-ios/RandomTimerWatch/**'
+      - 'native-ios/RandomTimerWatchUITests/**'
+      - 'native-ios/SharedModels/**'
+      - 'native-ios/RandomTimer.xcodeproj/**'
+      - 'native-ios/RandomTimer/Sources/UI/Theme/**'
+      - '.github/workflows/watch-app.yml'
+
+concurrency:
+  group: watch-app-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Watch app on a simulator
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pick watch simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = [(runtime, d["name"], d["udid"]) for runtime, devices in json.load(sys.stdin)["devices"].items()
+                   if "watchOS-11" in runtime for d in devices]
+          print(max(found, key=lambda f: (f[0], "46mm" in f[1]))[2] if found else "")')
+          test -n "$SIM_ID"
+          echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID" -b
+
+      - name: Build and test
+        working-directory: native-ios
+        env:
+          SIM_ID: ${{ steps.sim.outputs.sim_id }}
+        run: |
+          xcodebuild test -project RandomTimer.xcodeproj -scheme RandomTimerWatch \
+            -destination "platform=watchOS Simulator,id=$SIM_ID" \
+            -derivedDataPath build/watch -resultBundlePath build/Watch.xcresult -quiet \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+
+      - name: Export pictures
+        if: ${{ !cancelled() }}
+        working-directory: native-ios
+        run: xcrun xcresulttool export attachments --path build/Watch.xcresult --output-path build/watch-pictures || true
+
+      - name: Upload evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: watch-evidence
+          path: native-ios/build/watch-pictures
+          if-no-files-found: warn
+          retention-days: 14

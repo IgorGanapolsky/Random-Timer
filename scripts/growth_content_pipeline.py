@@ -51,6 +51,7 @@ DEFAULT_SITE_DESCRIPTION = (
     "testing, and release quality."
 )
 LEGACY_MARKETING_SITE_SEGMENT = "/marketing/site"
+SITEMAP_PAGES = ("", "random-interval-timer/", "ai-visibility/", "support/", "blog/")
 AB_PILOT_WINDOW_DAYS = 14
 CANONICAL_PRIVACY_POLICY_SEGMENT = "/privacy-policy/"
 
@@ -228,10 +229,8 @@ def resolve_blog_base_url(output_root: Path) -> str:
     configured = os.getenv("BLOG_BASE_URL", "").strip()
     if configured:
         return configured.rstrip("/")
-    base = DEFAULT_BLOG_BASE_URL.rstrip("/")
-    if output_root.name == "marketing":
-        return f"{base}{LEGACY_MARKETING_SITE_SEGMENT}"
-    return base
+    # Pages publishes the contents of marketing/site as the site root.
+    return DEFAULT_BLOG_BASE_URL.rstrip("/")
 
 
 def resolve_public_site_base_url(output_root: Path) -> str:
@@ -895,7 +894,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
             </head>
             <body>
               <main class="container">
-                <a class="back" href="../index.html">← Back to all posts</a>
+                <a class="back" href="../blog/">← Back to all posts</a>
                 <article>
                   <h1>{html.escape(title)}</h1>
                   <p class="meta">{html.escape(date)}</p>
@@ -964,7 +963,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
     listing = []
     for post in posts_data:
         listing.append(
-            f"<article class=\"post-card\"><h2><a href=\"{post['url']}\">{html.escape(post['title'])}</a></h2>"
+            f"<article class=\"post-card\"><h2><a href=\"../{post['url']}\">{html.escape(post['title'])}</a></h2>"
             f"<p class=\"meta\">{html.escape(post['date'])}</p>"
             f"<p>{html.escape(post['description'])}</p></article>"
         )
@@ -978,7 +977,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
             "@type": "Blog",
             "name": "Random Tactical Timer Engineering Blog",
             "description": DEFAULT_SITE_DESCRIPTION,
-            "url": f"{base_url}/index.html",
+            "url": f"{base_url}/blog/",
         },
         separators=(",", ":"),
     )
@@ -993,23 +992,24 @@ def build_site(output_root: Path) -> Dict[str, Any]:
           <title>Random Tactical Timer Engineering Blog</title>
           <meta name="description" content="{html.escape(DEFAULT_SITE_DESCRIPTION)}" />
           <meta name="robots" content="index,follow,max-image-preview:large" />
-          <link rel="canonical" href="{html.escape(base_url)}/index.html" />
+          <link rel="canonical" href="{html.escape(base_url)}/blog/" />
           <meta property="og:type" content="website" />
           <meta property="og:site_name" content="Random Tactical Timer Engineering Blog" />
           <meta property="og:title" content="Random Tactical Timer Engineering Blog" />
           <meta property="og:description" content="{html.escape(DEFAULT_SITE_DESCRIPTION)}" />
-          <meta property="og:url" content="{html.escape(base_url)}/index.html" />
+          <meta property="og:url" content="{html.escape(base_url)}/blog/" />
           <meta property="og:image" content="{html.escape(index_og_image)}" />
           <meta name="twitter:card" content="summary_large_image" />
           <meta name="twitter:title" content="Random Tactical Timer Engineering Blog" />
           <meta name="twitter:description" content="{html.escape(DEFAULT_SITE_DESCRIPTION)}" />
           <meta name="twitter:image" content="{html.escape(index_og_image)}" />
-          <link rel="stylesheet" href="styles.css" />
+          <link rel="stylesheet" href="../styles.css" />
           <script type="application/ld+json">{index_structured_json}</script>
           {analytics_block}
         </head>
         <body>
           <main class="container">
+            <a class="back" href="../">Random Tactical Timer</a>
             <h1>Random Tactical Timer Engineering Blog</h1>
             <p>Daily short posts on AI-assisted mobile engineering, release automation, and quality feedback loops.</p>
             {''.join(listing)}
@@ -1018,15 +1018,27 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         </html>
         """
     ).strip()
-    (site_root / "index.html").write_text(index_html + "\n", encoding="utf-8")
+    # site/index.html is the hand-written product page. The blog lives under /blog/.
+    # Only the marked analytics slot in the product page is generated.
+    product_home = site_root / "index.html"
+    if product_home.is_file():
+        start, end = "<!-- analytics:start -->", "<!-- analytics:end -->"
+        before, found_start, rest = product_home.read_text(encoding="utf-8").partition(start)
+        _, found_end, after = rest.partition(end)
+        if found_start and found_end:
+            product_home.write_text(f"{before}{start}{analytics_block.strip()}{end}{after}", encoding="utf-8")
+    blog_root = site_root / "blog"
+    blog_root.mkdir(parents=True, exist_ok=True)
+    (blog_root / "index.html").write_text(index_html + "\n", encoding="utf-8")
 
     sitemap = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"]
-    sitemap.append(f"  <url><loc>{base_url}/index.html</loc></url>")
+    for page in SITEMAP_PAGES:
+        if (site_root / page / "index.html").is_file():
+            sitemap.append(f"  <url><loc>{base_url}/{page}</loc></url>")
     if privacy_policy_url:
         sitemap.append(f"  <url><loc>{privacy_policy_url}</loc></url>")
     for post in posts_data:
         sitemap.append(f"  <url><loc>{base_url}/{post['url']}</loc></url>")
-        sitemap.append(f"  <url><loc>{base_url}/{post['markdown_url']}</loc></url>")
     sitemap.append("</urlset>")
     (site_root / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
 
@@ -1047,7 +1059,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         f"Base URL: {base_url}",
         "",
         "Key resources:",
-        f"- {base_url}/index.html",
+        f"- {base_url}/",
         f"- {base_url}/agents.md",
         f"- {base_url}/sitemap.xml",
         "",
@@ -1057,7 +1069,9 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         llms_lines.insert(-1, f"- {privacy_policy_url}")
     for post in posts_data[:100]:
         llms_lines.append(f"- {post['title']}: {base_url}/{post['markdown_url']}")
-    (site_root / "llms.txt").write_text("\n".join(llms_lines) + "\n", encoding="utf-8")
+    # Keep the hand-written product summary when there is one.
+    if not (site_root / "llms.txt").is_file():
+        (site_root / "llms.txt").write_text("\n".join(llms_lines) + "\n", encoding="utf-8")
 
     audience_line = "athletes, trainers, coaches, and reaction-drill users"
     strategy_path = output_root / "keywords" / "strategy.json"

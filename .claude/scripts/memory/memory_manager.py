@@ -231,11 +231,17 @@ class MemoryManager:
         pruned = []
         for cell in cells:
             try:
-                last = _parse_ts(cell["last_seen"])
+                # Count only the time since the last pass, or every session start
+                # would subtract the same days again.
+                last = max(
+                    _parse_ts(cell["last_seen"]),
+                    _parse_ts(cell.get("decayed_at") or cell["last_seen"]),
+                )
                 age_days = (now - last).total_seconds() / 86400
                 cell["salience"] = round(
                     cell["salience"] * (2 ** (-age_days / half_life_days)), 4
                 )
+                cell["decayed_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
             except (ValueError, KeyError):
                 pass
             if cell["salience"] >= 0.05:

@@ -121,7 +121,7 @@ def evaluate_transparency(
             ok=False,
             reason="require downloadable artifacts (geojson/gpx/html/json)",
         )
-    if narrative_only_explanation and not generated_code_persisted:
+    if narrative_only_explanation:
         return ControlDecision(
             action="block_narrative_without_code",
             ok=False,

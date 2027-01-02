@@ -33,19 +33,11 @@ class TimerSetupScreenTextTest {
     @Test
     fun startButtonUsesFirstSessionCopyBeforeFirstCompletion() {
         assertThat(primaryStartButtonText(hasFirstCompleted = false)).isEqualTo("Start First Drill")
-        assertThat(primaryStartButtonCaption(hasFirstCompleted = false, isDrillSelected = false))
-            .isEqualTo("Quick start: the default drill fires in 5-30 seconds.")
     }
 
     @Test
     fun startButtonUsesGenericCopyAfterFirstCompletion() {
         assertThat(primaryStartButtonText(hasFirstCompleted = true)).isEqualTo("Start Timer")
-        assertThat(primaryStartButtonCaption(hasFirstCompleted = true, isDrillSelected = false)).isNull()
-    }
-
-    @Test
-    fun startButtonDoesNotNameTheDefaultRangeWhenADrillIsSelected() {
-        assertThat(primaryStartButtonCaption(hasFirstCompleted = false, isDrillSelected = true)).isNull()
     }
 
     @Test
@@ -72,5 +64,15 @@ class TimerSetupScreenTextTest {
     fun soundArsenalFooterExplainsTrialEquipWhenActive() {
         assertThat(soundArsenalFreeFooterText(canEquipProSounds = true))
             .contains("Trial active")
+    }
+
+    @Test
+    fun momentumPillShowsReadyPromptBeforeFirstDrillAndStreakAfter() {
+        assertThat(momentumPillText(totalSessions = 0, currentStreak = 0))
+            .isEqualTo("READY · DRILL #1")
+        assertThat(momentumPillText(totalSessions = 1, currentStreak = 1))
+            .isEqualTo("1d streak · 1 drill")
+        assertThat(momentumPillText(totalSessions = 5, currentStreak = 3))
+            .isEqualTo("3d streak · 5 drills")
     }
 }

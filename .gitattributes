@@ -1,0 +1,33 @@
+# Linear Reviews file-type grouping (https://linear.app/docs/reviews)
+# Implementation code stays in default review-implementation; tests, docs,
+# localization, agent guidance, and generated/media assets group cleanly.
+
+native-ios/RandomTimerTests/** review-test
+native-ios/RandomTimerUITests/** review-test
+native-android/app/src/test/** review-test
+native-android/app/src/androidTest/** review-test
+scripts/tests/** review-test
+.maestro/** review-test
+
+docs/** review-documentation
+*.md review-documentation
+
+AGENTS.md review-agent-guidance
+CLAUDE.md review-agent-guidance
+GEMINI.md review-agent-guidance
+REVIEW.md review-agent-guidance
+.agents/** review-agent-guidance
+.claude/** review-agent-guidance
+
+native-ios/fastlane/metadata/** review-localization
+native-android/fastlane/metadata/** review-localization
+native-android/app/src/main/res/values-*/** review-localization
+
+marketing/data/** review-generated
+*.lock linguist-generated=true
+Package.resolved linguist-generated=true
+
+*.png review-assets
+*.jpg review-assets
+*.mp3 review-assets
+*.wav review-assets

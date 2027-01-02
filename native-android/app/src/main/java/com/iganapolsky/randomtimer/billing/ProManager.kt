@@ -776,6 +776,50 @@ class ProManager
         suspend fun getFormattedMonthlyPrice(): String = getFormattedPrice(MONTHLY_PRODUCT_ID)
 
         /**
+         * Returns the live Google Play price micros and currency code when cached from Play Billing,
+         * or null when Play has not returned ProductDetails for [productID].
+         */
+        fun getCachedPlanPriceInfo(productID: String): PaywallPlanPriceInfo? {
+            val details = cachedProductDetails[productID] ?: return null
+            return when (productID) {
+                ELITE_PRODUCT_ID -> {
+                    val preferredToken =
+                        selectSubscriptionOfferByPeriod(
+                            details.toSubscriptionOffers(),
+                            "P1Y",
+                        )?.offerToken
+                    val phase =
+                        details.subscriptionOfferDetails
+                            ?.firstOrNull { it.offerToken == preferredToken }
+                            ?.pricingPhases
+                            ?.pricingPhaseList
+                            ?.lastOrNull()
+                            ?: return null
+                    PaywallPlanPriceInfo(phase.priceAmountMicros, phase.priceCurrencyCode)
+                }
+                MONTHLY_PRODUCT_ID -> {
+                    val preferredToken =
+                        selectSubscriptionOfferByPeriod(
+                            details.toSubscriptionOffers(),
+                            "P1M",
+                        )?.offerToken
+                    val phase =
+                        details.subscriptionOfferDetails
+                            ?.firstOrNull { it.offerToken == preferredToken }
+                            ?.pricingPhases
+                            ?.pricingPhaseList
+                            ?.lastOrNull()
+                            ?: return null
+                    PaywallPlanPriceInfo(phase.priceAmountMicros, phase.priceCurrencyCode)
+                }
+                else -> {
+                    val oneTime = details.oneTimePurchaseOfferDetails ?: return null
+                    PaywallPlanPriceInfo(oneTime.priceAmountMicros, oneTime.priceCurrencyCode)
+                }
+            }
+        }
+
+        /**
          * Returns the numeric price in the user's local currency from the cached ProductDetails.
          * Used to populate the "revenue" property on analytics events.
          * Falls back to known defaults if cache is empty (e.g. billing callback arrives before fetch).
@@ -1149,6 +1193,11 @@ class ProManager
             return true
         }
     }
+
+data class PaywallPlanPriceInfo(
+    val priceAmountMicros: Long,
+    val currencyCode: String,
+)
 
 enum class ProRestoreResult(
     val title: String,

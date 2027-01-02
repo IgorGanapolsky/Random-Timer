@@ -51,7 +51,7 @@ AGENTS.md + CLAUDE.md          ← invariant contract
         ├─ OpenGSD             ← everyday phase loop (.planning/)
         ├─ Spec Kit + BMAD-lite← feature SPEC / plan / tasks (specs/)
         ├─ Superpowers         ← process skills (TDD, worktrees, verify)
-        ├─ pstack lite         ← 23 principles + poteto-mode + unslop
+        ├─ pstack lite         ← 24 principles + poteto-mode + unslop
         └─ Compound lite       ← docs/solutions/ after non-trivial work
 ```
 

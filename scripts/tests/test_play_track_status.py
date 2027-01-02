@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import MagicMock
 
-from scripts.play_track_status import read_tracks
+from scripts.play_track_status import read_lifecycle, read_tracks
 
 
 class PlayTrackStatusTests(unittest.TestCase):
@@ -40,6 +40,32 @@ class PlayTrackStatusTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             read_tracks(service, "pkg")
         edits.delete.assert_called_once_with(packageName="pkg", editId="e1")
+
+    def test_reads_review_state_and_keeps_going_after_an_error(self):
+        session = MagicMock()
+        session.get.side_effect = [
+            MagicMock(
+                status_code=200,
+                json=lambda: {
+                    "releases": [
+                        {
+                            "releaseName": "1.3.62",
+                            "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_IN_REVIEW",
+                            "activeArtifacts": [{"versionCode": 9}],
+                        }
+                    ]
+                },
+            ),
+            MagicMock(status_code=403, text="denied"),
+        ]
+
+        self.assertEqual(
+            read_lifecycle(session, ["production", "internal"], "pkg"),
+            {
+                "production": [{"name": "1.3.62", "state": "IN_REVIEW", "versionCodes": [9]}],
+                "internal": {"error": 403, "detail": "denied"},
+            },
+        )
 
 
 if __name__ == "__main__":

@@ -74,7 +74,7 @@ class MatryoshkaEmbedder:
         for tok in _tokens(text):
             idx = _hash_bucket(tok, dim)
             # signed hashing reduces collisions
-            sign = 1.0 if (hashlib.md5(tok.encode()).digest()[0] % 2 == 0) else -1.0
+            sign = 1.0 if (hashlib.blake2s(tok.encode("utf-8"), digest_size=8).digest()[0] % 2 == 0) else -1.0
             vec[idx] += sign
         return _l2_normalize(vec)
 

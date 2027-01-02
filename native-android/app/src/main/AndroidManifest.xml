@@ -93,15 +93,6 @@
                 android:value="timer" />
         </service>
 
-        <!-- Alarm Receiver -->
-        <receiver
-            android:name=".receiver.AlarmReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.iganapolsky.randomtimer.ALARM_TRIGGER" />
-            </intent-filter>
-        </receiver>
-
         <!-- Boot Receiver to reschedule alarms -->
         <receiver
             android:name=".receiver.BootReceiver"

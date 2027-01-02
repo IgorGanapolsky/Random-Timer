@@ -1,5 +1,8 @@
 import Foundation
+#if os(iOS)
 import ActivityKit
+#endif
+
 // MARK: - Sound Type
 
 public enum SoundType: String, Codable, Sendable, CaseIterable {
@@ -777,6 +780,7 @@ public struct TimerState: Codable, Sendable, Equatable {
     }
 }
 
+#if os(iOS)
 // MARK: - Live Activity Attributes
 
 /// ActivityKit attributes for the timer Live Activity
@@ -816,6 +820,7 @@ public struct TimerActivityAttributes: ActivityAttributes {
         return "\(minFormatted) - \(maxFormatted)"
     }
 }
+#endif
 
 // MARK: - Live Activity Action Signaling
 

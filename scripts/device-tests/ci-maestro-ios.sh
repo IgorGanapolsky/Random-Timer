@@ -102,7 +102,7 @@ retry_agent_device_capture() {
 }
 
 if ! command -v maestro >/dev/null 2>&1; then
-  curl -Ls "https://get.maestro.mobile.dev" | bash
+  bash "$PROJECT_ROOT/scripts/device-tests/install-maestro.sh"
 fi
 export PATH="$HOME/.maestro/bin:$PATH"
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000

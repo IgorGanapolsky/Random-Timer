@@ -133,17 +133,6 @@ class TimerViewModel
         fun updateConfig(newConfig: TimerConfig) {
             val previous = config.value
             trackSettingsChanges(previous, newConfig)
-            if (
-                ProSoundAccess.shouldConsumeTrialOnEquip(
-                    isPro = proManager.isPro.value,
-                    hasTrialUnlock = rewardedAdUnlockStore.hasActiveUnlock(),
-                    previousSound = previous.soundType,
-                    newSound = newConfig.soundType,
-                )
-            ) {
-                rewardedAdUnlockStore.consumeUnlock()
-                _proSoundTrialActive.value = false
-            }
             viewModelScope.launch {
                 repository.saveTimerConfig(newConfig)
             }
@@ -155,6 +144,16 @@ class TimerViewModel
             viewModelScope.launch {
                 val configToUse = overrideConfig ?: config.value
                 val state = startTimerUseCase(configToUse)
+                if (
+                    ProSoundAccess.shouldConsumeTrialOnStart(
+                        isPro = proManager.isPro.value,
+                        hasTrialUnlock = rewardedAdUnlockStore.hasActiveUnlock(),
+                        sound = configToUse.soundType,
+                    )
+                ) {
+                    rewardedAdUnlockStore.consumeUnlock()
+                    _proSoundTrialActive.value = false
+                }
                 _timerState.value = state
                 serviceController.startTimer(state)
                 analyticsService.track(

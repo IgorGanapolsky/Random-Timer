@@ -4,52 +4,6 @@ func primaryStartButtonTitle(hasFirstCompleted: Bool) -> String {
     hasFirstCompleted ? "Start Timer" : "Start First Drill"
 }
 
-/// Describes the default range, so it is left out once a drill with its own times is picked.
-func primaryStartButtonCaption(hasFirstCompleted: Bool, isDrillSelected: Bool) -> String? {
-    hasFirstCompleted || isDrillSelected ? nil : "Quick start: the default drill fires in 5-30 seconds."
-}
-
-/// What the alarm means in a drill, and how the drill repeats.
-enum DrillKind {
-    /// The alarm is a cue to move, so it is short and the next one follows at once.
-    case signals
-    /// The alarm ends a round of unknown length.
-    case rounds
-
-    var alarmDuration: Int { self == .signals ? 2 : 5 }
-    var restSeconds: Int { self == .signals ? 0 : 60 }
-    var summary: String {
-        switch self {
-        case .signals: return "The alarm is your signal to move. It repeats at random."
-        case .rounds: return "The alarm ends each round by surprise."
-        }
-    }
-}
-
-/// A one-tap drill preset for the home screen, the same five as on Android. Ranges stay inside the free
-/// 5-minute cap so presets work for every user; Pro ranges remain in Settings.
-struct TimerPreset: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let minSeconds: Int
-    let maxSeconds: Int
-    let kind: DrillKind
-
-    static let defaults: [TimerPreset] = [
-        TimerPreset(id: "reaction", name: "Reaction", minSeconds: 5, maxSeconds: 10, kind: .signals),
-        TimerPreset(id: "shadowboxing", name: "Shadowboxing", minSeconds: 5, maxSeconds: 15, kind: .signals),
-        TimerPreset(id: "grappling", name: "Grappling", minSeconds: 15, maxSeconds: 40, kind: .signals),
-        TimerPreset(id: "boxing", name: "Boxing", minSeconds: 150, maxSeconds: 210, kind: .rounds),
-        TimerPreset(id: "mma", name: "MMA", minSeconds: 240, maxSeconds: 300, kind: .rounds),
-    ]
-
-    /// One line on how the drill works with the current settings.
-    func summary(config: TimerConfig) -> String {
-        guard config.repeatEnabled, config.restSeconds > 0 else { return kind.summary }
-        return "\(kind.summary) Rest \(TimeInterval(config.restSeconds).formattedDuration), then go again."
-    }
-}
-
 /// Initial screen: preset-first home with one huge Start control.
 /// Advanced configuration (range sliders, alarm sound, loop, sound arsenal)
 /// lives in the Settings sheet so the home screen stays glanceable.
@@ -100,19 +54,9 @@ struct TimerSetupScreen: View {
             .padding(.horizontal, 24)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if let caption = primaryStartButtonCaption(
-                    hasFirstCompleted: hasFirstCompleted,
-                    isDrillSelected: TimerPreset.defaults.contains(where: isPresetSelected)
-                ) {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundColor(.textMuted)
-                }
-                PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
-                    Task {
-                        await timerManager.startTimer()
-                    }
+            PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
+                Task {
+                    await timerManager.startTimer()
                 }
             }
             .scaleEffect(1.02)

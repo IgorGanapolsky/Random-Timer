@@ -9,6 +9,8 @@ beforeSubmitPrompt) and the rose-lite-autowire GitHub workflow call this.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -31,6 +33,7 @@ from agent_rose_lite.intent import (  # noqa: E402
     should_reuse_prior,
     synthesize_query,
 )
+from agent_shared_memory import brief as shared_brief  # noqa: E402
 from memory_manager import MemoryManager  # noqa: E402
 
 _UTC = timezone.utc
@@ -166,6 +169,18 @@ def _cursor_hook_stdout(additional: str) -> dict[str, Any]:
     return {"additional_context": additional}
 
 
+def _with_shared(query: str, context: str) -> str:
+    """Add committed, cited facts, which a fresh checkout has and local cells don't."""
+    try:
+        shared = shared_brief(query)
+    except (OSError, ValueError):
+        shared = ""
+    if not shared:
+        return context
+    kept = [line for line in context.splitlines() if not line.startswith("Memory match not verified")]
+    return "\n".join(kept + [shared])
+
+
 def _hook_for(runtime: str, hook_event: Optional[str], context: str) -> dict[str, Any]:
     if runtime == "claude" and hook_event:
         return _claude_hook_stdout(hook_event, context)
@@ -226,7 +241,7 @@ def run_autowire(
             "query": resolved,
             "artifact_path": str(artifact_path),
             "payload": {**(prior or {}), "reused": True, "query": resolved},
-            "hook_stdout": _hook_for(runtime, hook_event, context),
+            "hook_stdout": _hook_for(runtime, hook_event, _with_shared(resolved, context)),
         }
 
     mgr = MemoryManager(memory_dir=memory_dir)
@@ -237,7 +252,9 @@ def run_autowire(
         try:
             from agent_rose_lite.apply_claude_hooks import apply as apply_hooks
 
-            apply_hooks(check_only=False)
+            # Its report must not reach stdout: a hook may print one JSON object only.
+            with contextlib.redirect_stdout(io.StringIO()):
+                apply_hooks(check_only=False)
         except Exception:
             pass
 
@@ -279,7 +296,7 @@ def run_autowire(
         "query": resolved,
         "artifact_path": str(written),
         "payload": payload,
-        "hook_stdout": _hook_for(runtime, hook_event, context),
+        "hook_stdout": _hook_for(runtime, hook_event, _with_shared(resolved, context)),
     }
 
 

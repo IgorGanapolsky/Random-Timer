@@ -39,7 +39,10 @@ def load_catalog(path: Path) -> dict[str, Any]:
 
 
 def load_asset_json(root: Path, rel: str) -> dict[str, Any] | None:
-    p = root / rel
+    base = root.resolve()
+    p = (base / rel).resolve()
+    if not p.is_relative_to(base):
+        raise ValueError(f"Asset path escapes root: {rel}")
     if not p.is_file():
         return None
     return json.loads(p.read_text(encoding="utf-8"))
