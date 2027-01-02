@@ -1,0 +1,60 @@
+{
+  "name": "Random Tactical Timer Agent",
+  "description": "Official A2A v1.0 interoperable agent for Random Tactical Timer (iOS, Apple Watch, and Android): recommends unpredictable combat/HIIT reaction drills, serves verified funnel and IAP readiness telemetry, produces viral video briefs, and exposes Data Agent Kit BigQuery revenue models. Static GitHub Pages hosts this discovery card; live JSON-RPC executes on the self-hosted daemon (scripts/a2a_agent_server.py).",
+  "version": "1.3.65",
+  "provider": {
+    "organization": "Igor Ganapolsky",
+    "url": "https://igorganapolsky.github.io/Random-Timer/"
+  },
+  "documentationUrl": "https://github.com/IgorGanapolsky/Random-Timer",
+  "supportedInterfaces": [
+    {
+      "url": "http://127.0.0.1:8765/a2a/v1",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "drill-recommend",
+      "name": "Random Reaction Drill Recommender",
+      "description": "Recommends optimal min/max random interval ranges, loop mode, and Pro voice cues for boxing, MMA, BJJ, Muay Thai, dry-fire start cues, or HIIT.",
+      "tags": ["boxing", "mma", "bjj", "hiit", "reaction-timer", "apple-watch"],
+      "examples": [
+        "Recommend a 5-round boxing shadowboxing reaction drill",
+        "Suggest a BJJ scramble random timer window"
+      ]
+    },
+    {
+      "id": "funnel-telemetry",
+      "name": "Verified Funnel & Revenue Telemetry",
+      "description": "Returns verified store payout vs $300/day North Star, PostHog funnel metrics, and Play/App Store IAP catalog parity from repo ground truth.",
+      "tags": ["revenue", "funnel", "iap", "telemetry"]
+    },
+    {
+      "id": "store-release-status",
+      "name": "Store & CI Release Readiness",
+      "description": "Reports current iOS/Android version, IAP product approval status, and release gate posture.",
+      "tags": ["ios", "android", "watchos", "release"]
+    },
+    {
+      "id": "viral-video-brief",
+      "name": "Viral Explainer & Shorts Campaign Brief",
+      "description": "Returns structured hook scripts, safe-zone caption specs, and platform metadata for YouTube Shorts, TikTok, Instagram Reels, and Google Vids.",
+      "tags": ["video", "youtube-shorts", "tiktok", "reels", "google-vids"]
+    },
+    {
+      "id": "dak-analytics-query",
+      "name": "Data Agent Kit BigQuery Analytics Spec",
+      "description": "Provides governed BigQuery SQL & Graph queries for random-timer-ios-2026.random_timer_analytics.",
+      "tags": ["bigquery", "data-agent-kit", "ml", "graphrag"]
+    }
+  ]
+}
