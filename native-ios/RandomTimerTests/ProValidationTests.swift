@@ -8,6 +8,28 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertEqual(PaywallSheet.hiddenUnlockHoldDuration, 8.0, accuracy: 0.001)
     }
 
+    func testPlanSelectionFollowsStoreAvailability() {
+        let annual = ProManager.annualProductID
+        let lifetime = ProManager.paywallProductID
+        let monthly = ProManager.monthlyProductID
+        XCTAssertEqual(resolvedPaywallPlan(.lifetime, availableProductIDs: [annual]), .annual)
+        XCTAssertEqual(resolvedPaywallPlan(.annual, availableProductIDs: [monthly]), .monthly)
+        XCTAssertEqual(resolvedPaywallPlan(.monthly, availableProductIDs: [annual, lifetime]), .lifetime)
+        XCTAssertEqual(resolvedPaywallPlan(.annual, availableProductIDs: [annual, lifetime]), .annual)
+        XCTAssertEqual(resolvedPaywallPlan(.annual, availableProductIDs: []), .annual)
+        XCTAssertFalse(hasAnyPurchasablePaywallPlan(availableProductIDs: ["other"]))
+    }
+
+    func testPriceComparisonUsesStoreLocaleAndOmitsRoundedZero() {
+        let euro = Decimal.FormatStyle.Currency(code: "EUR", locale: Locale(identifier: "fr_FR"))
+        let yen = Decimal.FormatStyle.Currency(code: "JPY", locale: Locale(identifier: "ja_JP"))
+        let detail = paywallAnnualMonthlyEquivalent(annualPrice: 30, style: euro)
+        XCTAssertTrue(detail?.contains("2,50") == true)
+        XCTAssertTrue(detail?.contains("€") == true)
+        XCTAssertNil(paywallAnnualMonthlyEquivalent(annualPrice: 1, style: yen))
+        XCTAssertNil(paywallAnnualMonthlyEquivalent(annualPrice: 0, style: euro))
+    }
+
     func testTesterUnlockWorksInTestFlightAndNeverInTheAppStore() {
         XCTAssertTrue(ProManager.allowsTesterUnlock(environment: .sandbox, receiptName: "receipt"))
         XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .production, receiptName: "receipt"))
