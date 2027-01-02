@@ -19,6 +19,7 @@ import com.iganapolsky.randomtimer.BuildConfig
 import com.iganapolsky.randomtimer.analytics.AnalyticsService
 import com.iganapolsky.randomtimer.domain.model.EntitlementLevel
 import com.iganapolsky.randomtimer.service.ProAudioPackStore
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -49,6 +50,7 @@ class ProManagerPurchaseFlowTest {
     private var ownedSubs = listOf<Purchase>()
     private var queryCode = BillingResponseCode.OK
     private val acknowledged = mutableListOf<String>()
+    private val reporter = mockk<PurchaseReporter>(relaxed = true)
     private lateinit var updates: PurchasesUpdatedListener
 
     @Before
@@ -220,6 +222,22 @@ class ProManagerPurchaseFlowTest {
         assertEquals(EntitlementLevel.NONE, launchApp().entitlementLevel.value)
     }
 
+    @Test
+    fun `purchases are reported, and the 8 second hold is not`() {
+        val manager = launchApp()
+        manager.unlockProForDebug("test")
+        coVerify(exactly = 0) { reporter.report(match { it.isNotEmpty() }) }
+        updates.onPurchasesUpdated(result(BillingResponseCode.OK), mutableListOf(purchase(ProManager.BASE_PRODUCT_ID)))
+        coVerify(exactly = 1) { reporter.report(listOf("token-${ProManager.BASE_PRODUCT_ID}")) }
+    }
+
+    @Test
+    fun `a past buyer is reported on launch`() {
+        ownedInApp = listOf(purchase(ProManager.BASE_PRODUCT_ID, acknowledged = true))
+        launchApp()
+        coVerify(exactly = 1) { reporter.report(listOf("token-${ProManager.BASE_PRODUCT_ID}")) }
+    }
+
     private fun buyAndRestart(
         productId: String,
         level: EntitlementLevel,
@@ -242,6 +260,7 @@ class ProManagerPurchaseFlowTest {
             mockk<AnalyticsService>(relaxed = true),
             mockk<ProAudioPackStore>(relaxed = true),
             CoroutineScope(Dispatchers.Unconfined),
+            reporter,
         )
 
     private fun result(code: Int): BillingResult = BillingResult.newBuilder().setResponseCode(code).setDebugMessage("").build()

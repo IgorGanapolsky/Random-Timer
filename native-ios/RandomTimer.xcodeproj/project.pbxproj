@@ -73,6 +73,9 @@
 		A1UPGRADE0011223344556679 /* AppUpgradeTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1UPGRADE0011223344556676 /* AppUpgradeTracker.swift */; };
 		A1B2C3D400000003DEADBEEF /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000004DEADBEEF /* AnalyticsService.swift */; };
 		PHCFG00112233445566778802 /* PostHogAnalyticsConfigFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = PHCFG00112233445566778801 /* PostHogAnalyticsConfigFactory.swift */; };
+		RC0011223344556677889901 /* PurchaseReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = RC0011223344556677889903 /* PurchaseReporter.swift */; };
+		RC0011223344556677889902 /* PurchaseReporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RC0011223344556677889904 /* PurchaseReporterTests.swift */; };
+		RC0011223344556677889905 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = RC0011223344556677889906 /* RevenueCat */; };
 		PHCFG00112233445566778804 /* PostHogAnalyticsConfigFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = PHCFG00112233445566778803 /* PostHogAnalyticsConfigFactoryTests.swift */; };
 		A1B2C3D400000004SHARE01 /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000004SHARE02 /* ShareSheet.swift */; };
 		DISTCH00112233445566778802 /* DistributionChannelResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DISTCH00112233445566778801 /* DistributionChannelResolverTests.swift */; };
@@ -247,6 +250,8 @@
 		A1B2C3D400000002DEADBEEF /* Logger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logger.swift; sourceTree = "<group>"; };
 		A1B2C3D400000004DEADBEEF /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		PHCFG00112233445566778801 /* PostHogAnalyticsConfigFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostHogAnalyticsConfigFactory.swift; sourceTree = "<group>"; };
+		RC0011223344556677889903 /* PurchaseReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseReporter.swift; sourceTree = "<group>"; };
+		RC0011223344556677889904 /* PurchaseReporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseReporterTests.swift; sourceTree = "<group>"; };
 		PHCFG00112233445566778803 /* PostHogAnalyticsConfigFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostHogAnalyticsConfigFactoryTests.swift; sourceTree = "<group>"; };
 		A1B2C3D400000004SHARE02 /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
 		A1UPGRADE0011223344556676 /* AppUpgradeTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpgradeTracker.swift; sourceTree = "<group>"; };
@@ -324,6 +329,7 @@
 			files = (
 				FCBFIR001122334455667788AA /* FirebaseCrashlytics in Frameworks */,
 				PH00112233445566778899AA /* PostHog in Frameworks */,
+				RC0011223344556677889905 /* RevenueCat in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -359,6 +365,7 @@
 				ACTD00112233445566778801 /* ActivationDefaultsTests.swift */,
 				DISTCH00112233445566778801 /* DistributionChannelResolverTests.swift */,
 				PHCFG00112233445566778803 /* PostHogAnalyticsConfigFactoryTests.swift */,
+				RC0011223344556677889904 /* PurchaseReporterTests.swift */,
 				A1C1001122334455667788CC /* AIVoiceCalloutServiceTests.swift */,
 				AIPCC001122334455667788A4 /* AppleIntelligenceCoachTests.swift */,
 				A1B2C3D4E5F60718A1B2C3D5 /* CircularTimerViewTests.swift */,
@@ -413,6 +420,7 @@
 				A1UPGRADE0011223344556676 /* AppUpgradeTracker.swift */,
 				A1B2C3D400000004DEADBEEF /* AnalyticsService.swift */,
 				PHCFG00112233445566778801 /* PostHogAnalyticsConfigFactory.swift */,
+				RC0011223344556677889903 /* PurchaseReporter.swift */,
 				CRSVC00112233445566778801 /* CrashReportingService.swift */,
 				A1B2C3D400000002DEADBEEF /* Logger.swift */,
 				VOLKEY00112233445566778801 /* AlarmVolumeKeyPolicy.swift */,
@@ -628,6 +636,7 @@
 			packageProductDependencies = (
 				FPDFIR00112233445566778801 /* FirebaseCrashlytics */,
 				PH00112233445566778899BB /* PostHog */,
+				RC0011223344556677889906 /* RevenueCat */,
 			);
 			productName = RandomTimer;
 			productReference = 5897E50AB48E9FBF061E29B4 /* RandomTimer.app */;
@@ -744,6 +753,7 @@
 			packageReferences = (
 				FPRFIR00112233445566778801 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				PH00112233445566778899DD /* XCRemoteSwiftPackageReference "posthog-ios" */,
+				RC0011223344556677889907 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1F45D7F5254FAD17E047D6A3 /* Products */;
@@ -861,6 +871,7 @@
 				A1UPGRADE0011223344556679 /* AppUpgradeTracker.swift in Sources */,
 				A1B2C3D400000003DEADBEEF /* AnalyticsService.swift in Sources */,
 				PHCFG00112233445566778802 /* PostHogAnalyticsConfigFactory.swift in Sources */,
+				RC0011223344556677889901 /* PurchaseReporter.swift in Sources */,
 				CRSVC00112233445566778802 /* CrashReportingService.swift in Sources */,
 				0D85510DFBFA57EC653BEFAC /* ActiveTimerScreen.swift in Sources */,
 				0B6A472176A53D70127E8133 /* CircularTimerView.swift in Sources */,
@@ -918,6 +929,7 @@
 				ACTD00112233445566778802 /* ActivationDefaultsTests.swift in Sources */,
 				DISTCH00112233445566778802 /* DistributionChannelResolverTests.swift in Sources */,
 				PHCFG00112233445566778804 /* PostHogAnalyticsConfigFactoryTests.swift in Sources */,
+				RC0011223344556677889902 /* PurchaseReporterTests.swift in Sources */,
 				A1C1001122334455667788AA /* AIVoiceCalloutServiceTests.swift in Sources */,
 				AIPCC001122334455667788A5 /* AppleIntelligenceCoachTests.swift in Sources */,
 				A1B2C3D4E5F60718A1B2C3D4 /* CircularTimerViewTests.swift in Sources */,
@@ -1436,6 +1448,14 @@
 				minimumVersion = 3.46.0;
 			};
 		};
+		RC0011223344556677889907 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.115.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1448,6 +1468,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = PH00112233445566778899DD /* XCRemoteSwiftPackageReference "posthog-ios" */;
 			productName = PostHog;
+		};
+		RC0011223344556677889906 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = RC0011223344556677889907 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -50,10 +50,13 @@ The App checks GitHub for new audio for Pro, and the iPhone App checks the App S
 
 Purchases are processed by Apple or Google. We never receive your card or payment details.
 
+If you buy Pro, or already own it, the App sends the purchase record from Apple or Google to RevenueCat, so that we can count sales. RevenueCat receives which plan you bought and when, the store's transaction details, a random ID, your device type, system version, App version, when you last used the App, and your country, worked out from your IP address. If you never bought Pro, the App sends nothing to RevenueCat.
+
 ## Who Receives the Data
 
 - PostHog, in the United States, for usage data, screen recordings and error reports
 - Google (Firebase), for crash and performance reports
+- RevenueCat, in the United States, for purchase records
 
 They process this data for us. We do not give it to advertisers or data brokers.
 
