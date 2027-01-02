@@ -27,16 +27,23 @@ def build_warehouse_statements(
     fq = f"`{project_id}.{dataset}`"
     play_path = repo_root / "marketing/data/play_iap_catalog.json"
     aeo_path = repo_root / "marketing/data/aeo_visibility_scored.json"
+    baseline_path = repo_root / "marketing/data/aeo_visibility_baseline.json"
     play = json.loads(play_path.read_text(encoding="utf-8")) if play_path.is_file() else {}
     aeo = json.loads(aeo_path.read_text(encoding="utf-8")) if aeo_path.is_file() else {}
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.is_file() else {}
+
+    raw_measured = str(aeo.get("measured_at") or baseline.get("measured_at") or "").strip()
+    audit_date_sql = f"DATE '{raw_measured[:10]}'" if len(raw_measured) >= 10 else "CAST(NULL AS DATE)"
 
     per_engine = aeo.get("per_engine") or {}
     aeo_structs = []
     for engine_name, metrics in sorted(per_engine.items()):
+        safe_engine = str(engine_name).replace("'", "")
         aeo_structs.append(
             "STRUCT("
-            f"CURRENT_DATE() AS audit_date, "
-            f"'{engine_name}' AS engine, "
+            f"{audit_date_sql} AS audit_date, "
+            f"CURRENT_TIMESTAMP() AS ingested_at_utc, "
+            f"'{safe_engine}' AS engine, "
             f"{int(metrics.get('prompts_tested', 0))} AS prompts_tested, "
             f"{int(metrics.get('mentions', 0))} AS mentions, "
             f"{int(metrics.get('top_three', 0))} AS top_three, "
@@ -45,8 +52,8 @@ def build_warehouse_statements(
             f"{float(metrics.get('share_of_voice', 0.0))} AS share_of_voice)"
         )
     aeo_sql_body = ",\n  ".join(aeo_structs) or (
-        "STRUCT(CURRENT_DATE() AS audit_date, 'none' AS engine, 0 AS prompts_tested, "
-        "0 AS mentions, 0 AS top_three, 0.0 AS mention_rate, 0.0 AS recommendation_rate, 0.0 AS share_of_voice)"
+        f"STRUCT({audit_date_sql} AS audit_date, CURRENT_TIMESTAMP() AS ingested_at_utc, 'none' AS engine, "
+        "0 AS prompts_tested, 0 AS mentions, 0 AS top_three, 0.0 AS mention_rate, 0.0 AS recommendation_rate, 0.0 AS share_of_voice)"
     )
 
     play_status = str(play.get("status", "unknown")).replace("'", "")

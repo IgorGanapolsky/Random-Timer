@@ -42,8 +42,19 @@ def test_explainer_media_assets_exist_and_stay_within_web_budgets() -> None:
     assert vtt.read_text(encoding="utf-8").startswith("WEBVTT")
 
 
-def test_video_builder_check_only_succeeds() -> None:
-    assert build_viral_videos.main(["--repo-root", str(ROOT), "--check-only"]) == 0
+def test_video_builder_check_only_validates_narration_wavs(tmp_path: Path, capsys) -> None:
+    # Fails honestly when required narration WAVs are missing
+    assert build_viral_videos.main(["--repo-root", str(ROOT), "--audio-dir", str(tmp_path), "--mode", "explainer", "--check-only"]) == 1
+    err_payload = json.loads(capsys.readouterr().out)
+    assert err_payload["ok"] is False
+    assert len(err_payload["missing_narration_wavs"]) == 5
+
+    # Succeeds once the mode's required WAV files are present
+    for fname in build_viral_videos.required_audio_files("explainer"):
+        (tmp_path / fname).write_bytes(b"RIFF")
+    assert build_viral_videos.main(["--repo-root", str(ROOT), "--audio-dir", str(tmp_path), "--mode", "explainer", "--check-only"]) == 0
+    ok_payload = json.loads(capsys.readouterr().out)
+    assert ok_payload["ok"] is True
 
 
 def test_apify_presets_and_budget_guardrails() -> None:

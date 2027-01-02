@@ -211,6 +211,21 @@ def execute_apify_run(req_spec: Dict[str, Any], token: str) -> List[Dict[str, An
         return data
 
 
+ALLOWED_OUT_DIR = (Path(__file__).resolve().parents[1] / "marketing" / "data").resolve()
+
+
+def resolve_safe_output_path(out_path: Path) -> Path:
+    """Restrict writes strictly under marketing/data to prevent path traversal."""
+    resolved = out_path.resolve()
+    try:
+        resolved.relative_to(ALLOWED_OUT_DIR)
+    except ValueError as exc:
+        raise ValueError(f"Output path must stay inside {ALLOWED_OUT_DIR}: {out_path}") from exc
+    if resolved.suffix.lower() != ".json":
+        raise ValueError("Output file must have a .json extension")
+    return resolved
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Budget-guarded Apify viral hook & gym intel runner ($0 free tier).")
     parser.add_argument("preset", choices=sorted(ACTOR_PRESETS.keys()))
@@ -221,9 +236,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Print validated request spec without calling Apify.")
     args = parser.parse_args(argv)
 
+    safe_out = resolve_safe_output_path(args.out)
     spec = build_run_request(args.preset, args.max_items, args.max_usd, location=args.location)
     if args.dry_run:
-        print(json.dumps({"dry_run": True, **spec}, indent=2))
+        print(json.dumps({"dry_run": True, "out": str(safe_out), **spec}, indent=2))
         return 0
 
     token = os.environ.get("APIFY_TOKEN", "").strip()
@@ -256,9 +272,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "count": len(records),
         "records": records,
     }
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"ok": True, "out": str(args.out), "count": len(records), "top": records[:3]}, indent=2))
+    safe_out.parent.mkdir(parents=True, exist_ok=True)
+    safe_out.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"ok": True, "out": str(safe_out), "count": len(records), "top": records[:3]}, indent=2))
     return 0
 
 

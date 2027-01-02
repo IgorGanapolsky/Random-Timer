@@ -12,16 +12,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
-import sys
-from typing import Any, Dict, Optional, Sequence
-import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any, Dict, Optional, Sequence
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 DEFAULT_LOCAL_GEMMA = "gemma4:e4b"
-GEMINI_API_BIN = "/Users/iganapolsky/.local/bin/gemini-api"
 
 ROUTE_TABLE: Dict[str, Dict[str, str]] = {
     "local_triage": {"backend": "ollama", "model": DEFAULT_LOCAL_GEMMA, "cost_usd": "0.00"},
@@ -32,6 +32,11 @@ ROUTE_TABLE: Dict[str, Dict[str, str]] = {
     "cloud_gemma": {"backend": "gemini-api-generate", "model": "gemma-4-26b-a4b-it", "cost_usd": "0.00"},
 }
 
+ALLOWED_GEMINI_BACKENDS = frozenset({"gemini-api-decide", "gemini-api-generate"})
+ALLOWED_GEMINI_MODELS = frozenset(
+    route["model"] for route in ROUTE_TABLE.values() if route["backend"] in ALLOWED_GEMINI_BACKENDS
+)
+
 
 def resolve_route(task_kind: str) -> Dict[str, str]:
     if task_kind not in ROUTE_TABLE:
@@ -39,8 +44,28 @@ def resolve_route(task_kind: str) -> Dict[str, str]:
     return dict(ROUTE_TABLE[task_kind])
 
 
+def _sanitize_prompt_arg(prompt: str) -> str:
+    cleaned = prompt.replace("\x00", "").strip()
+    if not cleaned:
+        raise ValueError("Prompt must be non-empty")
+    return f" {cleaned}" if cleaned.startswith("-") else cleaned
+
+
+def _resolve_safe_input_file(input_file: str) -> str:
+    candidate = Path(input_file).resolve()
+    try:
+        candidate.relative_to(REPO_ROOT.resolve())
+    except ValueError as exc:
+        raise ValueError(f"input_file must live inside repository root: {input_file}") from exc
+    if not candidate.is_file():
+        raise FileNotFoundError(f"input_file not found: {candidate}")
+    return str(candidate)
+
+
 def run_local_gemma(prompt: str, model: str = DEFAULT_LOCAL_GEMMA, timeout: int = 45) -> Dict[str, Any]:
-    body = json.dumps({"model": model, "prompt": prompt, "stream": False}).encode("utf-8")
+    if model != DEFAULT_LOCAL_GEMMA:
+        raise ValueError(f"Unsupported local Ollama model: {model}")
+    body = json.dumps({"model": model, "prompt": _sanitize_prompt_arg(prompt), "stream": False}).encode("utf-8")
     req = urllib.request.Request(OLLAMA_URL, data=body, method="POST", headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -52,20 +77,36 @@ def run_local_gemma(prompt: str, model: str = DEFAULT_LOCAL_GEMMA, timeout: int 
     }
 
 
-def run_gemini_cli(backend: str, model: str, prompt: str, grounding: bool = False, input_file: Optional[str] = None) -> Dict[str, Any]:
-    cli = GEMINI_API_BIN if shutil.which(GEMINI_API_BIN) or subprocess.os.path.exists(GEMINI_API_BIN) else "gemini-api"
+def run_gemini_cli(
+    backend: str,
+    model: str,
+    prompt: str,
+    grounding: bool = False,
+    input_file: Optional[str] = None,
+) -> Dict[str, Any]:
+    if backend not in ALLOWED_GEMINI_BACKENDS:
+        raise ValueError(f"Unsupported backend: {backend}")
+    if model not in ALLOWED_GEMINI_MODELS:
+        raise ValueError(f"Unsupported Gemini model: {model}")
+    safe_prompt = _sanitize_prompt_arg(prompt)
+    cli = shutil.which("gemini-api") or str(Path.home() / ".local/bin/gemini-api")
+    if not os.path.isfile(cli):
+        raise FileNotFoundError("gemini-api CLI not found on PATH or ~/.local/bin/gemini-api")
+
     stdin_data: Optional[str] = None
     if backend == "gemini-api-decide":
-        cmd = [cli, "decide", prompt, "-m", model, "-o", "json"]
+        cmd = [cli, "decide", "-m", model, "-o", "json"]
         if input_file:
-            cmd.extend(["-i", input_file])
+            cmd.extend(["-i", _resolve_safe_input_file(input_file)])
         else:
             cmd.append("--stdin")
-            stdin_data = prompt
+            stdin_data = safe_prompt
+        cmd.extend(["--", safe_prompt])
     else:
-        cmd = [cli, "generate", prompt, "-m", model, "--stream=false", "-o", "json"]
+        cmd = [cli, "generate", "-m", model, "--stream=false", "-o", "json"]
         if grounding:
             cmd.extend(["--body", '{"tools":[{"google_search":{}}],"store":false}'])
+        cmd.extend(["--", safe_prompt])
     proc = subprocess.run(cmd, input=stdin_data, capture_output=True, text=True, check=False, timeout=90)
     if proc.returncode != 0:
         raise RuntimeError(f"gemini-api failed ({proc.returncode}): {proc.stderr.strip()[:400]}")

@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import threading
 import urllib.request
+from pathlib import Path
 
 import pytest
 
 from scripts import (
     a2a_agent_server,
     a2a_client,
+    apify_viral_intel,
     coralogix_telemetry,
     dak_bigquery_sync,
     gemma_aistudio_router,
@@ -28,6 +29,7 @@ def test_static_agent_card_conforms_to_a2a_v1() -> None:
     iface = card["supportedInterfaces"][0]
     assert iface["protocolBinding"] == "JSONRPC"
     assert iface["protocolVersion"] == "1.0"
+    assert "github.io" not in iface["url"], "Static GitHub Pages cannot serve JSON-RPC POSTs"
     skill_ids = {s["id"] for s in card["skills"]}
     assert {"drill-recommend", "funnel-telemetry", "store-release-status", "viral-video-brief", "dak-analytics-query"} <= skill_ids
 
@@ -43,33 +45,72 @@ def test_a2a_v1_live_http_roundtrip_and_errors() -> None:
         rpc_url = card["supportedInterfaces"][0]["url"]
         assert rpc_url == f"{base}/a2a/v1"
 
-        sent = a2a_client.send_message(rpc_url, "Give me a boxing reaction drill", skill="drill-recommend")
-        task = sent["result"]
+        # Canonical A2A v1.0 SendMessage + explicit skill hint dispatch (no substring collision on "exercises" -> "ci")
+        sent = a2a_client.send_message(rpc_url, "Recommend HIIT exercises", skill="drill-recommend")
+        task = sent["result"]["task"]
         assert task["status"]["state"] == "completed"
         task_id = task["id"]
         assert task["artifacts"][0]["name"] == "drill-recommend"
 
+        # Explicit skill hint for dak-analytics-query even when prompt mentions revenue
+        dak_sent = a2a_client.send_message(rpc_url, "Query the BigQuery revenue model", skill="dak-analytics-query")
+        assert dak_sent["result"]["task"]["artifacts"][0]["name"] == "dak-analytics-query"
+
+        # Funnel telemetry must preserve snapshot provenance instead of fabricating live $0.00
+        funnel_sent = a2a_client.send_message(rpc_url, "Give me funnel revenue telemetry", skill="funnel-telemetry")
+        funnel_data = funnel_sent["result"]["task"]["artifacts"][0]["parts"][1]["data"]
+        assert "source_measured_at" in funnel_data
+        assert "revenue_verification_status" in funnel_data
+
+        # Canonical GetTask
         fetched = a2a_client.get_task(rpc_url, task_id)
         assert fetched["result"]["id"] == task_id
 
-        # Negative path: unknown method returns JSON-RPC -32601
+        # Canonical CancelTask on terminal completed task must return TaskNotCancelableError (-32002) without mutating state
+        cancel_resp = a2a_client.cancel_task(rpc_url, task_id)
+        assert cancel_resp["error"]["code"] == -32002
+        after_cancel = a2a_client.get_task(rpc_url, task_id)
+        assert after_cancel["result"]["status"]["state"] == "completed"
+
+        # Negative path: unknown method returns JSON-RPC -32601 without reflecting input
         bad_req = urllib.request.Request(
             rpc_url,
-            data=json.dumps({"jsonrpc": "2.0", "id": 99, "method": "does/not/exist", "params": {}}).encode("utf-8"),
+            data=json.dumps({"jsonrpc": "2.0", "id": 99, "method": "<script>alert(1)</script>", "params": {}}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
         with urllib.request.urlopen(bad_req, timeout=5) as resp:
-            err = json.loads(resp.read().decode("utf-8"))
+            assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+            raw = resp.read().decode("utf-8")
+            err = json.loads(raw)
         assert err["error"]["code"] == -32601
+        assert "<script>" not in raw
     finally:
         srv.shutdown()
         srv.server_close()
 
 
-def test_dak_bigquery_statements_are_single_statement_and_valid() -> None:
+def test_security_guardrails_block_ssrf_traversal_and_arg_injection() -> None:
+    with pytest.raises(ValueError, match="Blocked untrusted"):
+        a2a_client.validate_endpoint_url("http://169.254.169.254/latest/meta-data")
+    with pytest.raises(ValueError, match="Blocked untrusted"):
+        a2a_client.validate_endpoint_url("file:///etc/passwd")
+    assert a2a_client.validate_endpoint_url("https://igorganapolsky.github.io/Random-Timer")
+
+    with pytest.raises(ValueError, match="must stay inside"):
+        apify_viral_intel.resolve_safe_output_path(Path("/tmp/escape.json"))
+
+    with pytest.raises(ValueError, match="Unsupported Gemini model"):
+        gemma_aistudio_router.run_gemini_cli("gemini-api-generate", "--malicious-flag", "hello")
+    assert gemma_aistudio_router._sanitize_prompt_arg("--flag-like") == " --flag-like"
+
+
+def test_dak_bigquery_statements_preserve_measurement_date_and_single_statement() -> None:
     stmts = dak_bigquery_sync.build_warehouse_statements(repo_root=ROOT)
     assert len(stmts) == 4
+    aeo_stmt = next(s["sql"] for s in stmts if s["name"] == "sync_aeo_visibility")
+    assert "DATE '2026-09-06' AS audit_date" in aeo_stmt
+    assert "CURRENT_DATE() AS audit_date" not in aeo_stmt
     for st in stmts:
         body = st["sql"].strip().rstrip(";")
         assert ";" not in body, f"Multi-statement SQL forbidden in DAK MCP: {st['name']}"

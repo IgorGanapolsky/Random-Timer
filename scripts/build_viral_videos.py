@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,9 +29,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FFMPEG_BIN = (
-    "/Users/iganapolsky/.local/bin/ffmpeg"
-    if Path("/Users/iganapolsky/.local/bin/ffmpeg").exists()
-    else "ffmpeg"
+    shutil.which("ffmpeg")
+    or (str(Path.home() / ".local/bin/ffmpeg") if (Path.home() / ".local/bin/ffmpeg").exists() else "ffmpeg")
 )
 
 # Brand palette (matches marketing/site/home.css & native OLED dark theme)
@@ -1061,13 +1061,82 @@ def render_vertical_short(
     return {"variant": variant, "duration_sec": round(total_dur, 2), "bytes": out_mp4.stat().st_size}
 
 
+NARRATION_SCRIPTS: Dict[str, str] = {
+    "exp_s1.wav": "Fixed round timers train rhythm. Real fights do not.",
+    "exp_s2.wav": "Set a random window. The countdown stays hidden so you never anticipate the alarm.",
+    "exp_s3.wav": "Wait for the buzzer or tactical voice cue, then explode instantly.",
+    "exp_s4.wav": "Loop mode repeats drills hands-free on iPhone, Apple Watch, and Android.",
+    "exp_s5.wav": "Free to start with zero ads. Download Random Tactical Timer today.",
+    "s1_hook.wav": "Do not blink. When the buzzer fires, throw a one-two combo.",
+    "s1_body.wav": "Hidden countdowns kill anticipation and build real fight-speed reflexes.",
+    "s1_cta.wav": "Free on App Store and Google Play. Zero ads.",
+    "s2_hook.wav": "Why does a boxing timer want ten dollars a month and still show ads?",
+    "s2_body.wav": "Random Tactical Timer runs free with zero ads, hidden countdowns, and Apple Watch haptics.",
+    "s2_cta.wav": "Upgrade once if you want sixty-minute Pro windows. Download free today.",
+    "s3_hook.wav": "Stop training on predictable three-minute bells.",
+    "s3_body.wav": "Set random sparring windows so every reset and scramble hits by surprise.",
+    "s3_cta.wav": "Save this drill. Random Tactical Timer on iOS, Apple Watch, and Android.",
+}
+
+
+def required_audio_files(mode: str) -> List[str]:
+    files: List[str] = []
+    if mode in ("all", "explainer"):
+        files.extend(f"exp_s{i}.wav" for i in range(1, 6))
+    if mode in ("all", "shorts"):
+        files.extend(
+            [
+                "s1_hook.wav", "s1_body.wav", "s1_cta.wav",
+                "s2_hook.wav", "s2_body.wav", "s2_cta.wav",
+                "s3_hook.wav", "s3_body.wav", "s3_cta.wav",
+            ]
+        )
+    return files
+
+
+def generate_missing_narration(audio_dir: Path, filenames: List[str]) -> List[str]:
+    """Generate deterministic local fallback narration WAVs via macOS `say` or silent ffmpeg tone bed."""
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    generated: List[str] = []
+    say_bin = shutil.which("say")
+    for fname in filenames:
+        target = audio_dir / fname
+        if target.is_file():
+            continue
+        text = NARRATION_SCRIPTS.get(fname, "Random Tactical Timer.")
+        if say_bin:
+            aiff = target.with_suffix(".aiff")
+            subprocess.run([say_bin, "-r", "185", "-o", str(aiff), text], check=True)
+            subprocess.run(
+                [FFMPEG_BIN, "-y", "-i", str(aiff), "-ar", "48000", "-ac", "1", str(target)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            aiff.unlink(missing_ok=True)
+        else:
+            dur = max(2.0, min(6.0, len(text.split()) * 0.35))
+            subprocess.run(
+                [
+                    FFMPEG_BIN, "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+                    "-t", f"{dur:.2f}", str(target),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        generated.append(fname)
+    return generated
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Build Random Tactical Timer explainer & viral Shorts videos ($0 local render).")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
-    parser.add_argument("--audio-dir", type=Path, default=Path("/Users/iganapolsky/Downloads/RandomTimer-Viral-Videos/audio"))
-    parser.add_argument("--out-dir", type=Path, default=Path("/Users/iganapolsky/Downloads/RandomTimer-Viral-Videos"))
+    parser.add_argument("--audio-dir", type=Path, default=REPO_ROOT / "build" / "viral-audio")
+    parser.add_argument("--out-dir", type=Path, default=REPO_ROOT / "build" / "viral-videos")
     parser.add_argument("--mode", choices=("all", "explainer", "shorts"), default="all")
-    parser.add_argument("--check-only", action="store_true", help="Validate source assets & audio availability without encoding.")
+    parser.add_argument("--generate-narration", action="store_true", help="Synthesize missing narration WAVs locally before rendering.")
+    parser.add_argument("--check-only", action="store_true", help="Validate source assets & mode narration availability without encoding.")
     args = parser.parse_args(argv)
 
     required_repo_files = [
@@ -1085,9 +1154,40 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if missing:
         print(json.dumps({"ok": False, "missing_repo_assets": missing}, indent=2))
         return 1
+
+    needed_wavs = required_audio_files(args.mode)
+    if args.generate_narration:
+        generate_missing_narration(args.audio_dir, needed_wavs)
+    missing_wavs = [str(args.audio_dir / w) for w in needed_wavs if not (args.audio_dir / w).is_file()]
+
     if args.check_only:
-        print(json.dumps({"ok": True, "repo_assets_verified": len(required_repo_files)}, indent=2))
-        return 0
+        ok = len(missing_wavs) == 0
+        print(
+            json.dumps(
+                {
+                    "ok": ok,
+                    "repo_assets_verified": len(required_repo_files),
+                    "narration_wavs_required": len(needed_wavs),
+                    "missing_narration_wavs": missing_wavs,
+                    "hint": "Pass --generate-narration or provide Gemini TTS WAVs in --audio-dir." if missing_wavs else None,
+                },
+                indent=2,
+            )
+        )
+        return 0 if ok else 1
+
+    if missing_wavs:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "missing_narration_wavs": missing_wavs,
+                    "hint": "Re-run with --generate-narration or pass --audio-dir containing the narration WAVs.",
+                },
+                indent=2,
+            )
+        )
+        return 1
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     assets = load_ui_assets(args.repo_root)
