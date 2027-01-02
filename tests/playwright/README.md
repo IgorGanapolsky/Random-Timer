@@ -51,9 +51,9 @@ Optional:
 
 - `ASC_VERSION_URL`
 - `ASC_EXPECTED_STATE_TEXT` (optional; when set, the agent-browser check requires this state text)
-- `ASC_EXPECTED_APP_NAME` (default: `Random Tactical Timer`)
+- `ASC_EXPECTED_APP_NAME` (default: `Random Timer: Reaction Drills`)
 - `PLAY_CONSOLE_URL`
-- `PLAY_EXPECTED_APP_NAME` (default: `Random Tactical Timer`)
+- `PLAY_EXPECTED_APP_NAME` (default: `Random Timer: Reaction Drills`)
 - `PLAY_EXPECTED_BANNER_TEXT`
 
 ## Strict Release-Readiness Gate

@@ -70,7 +70,7 @@ When in Ralph Mode, Claude MUST:
 
 1. **Read ATTEMPTS.md** before each action
 2. **Update checkboxes** as tasks complete
-3. **Run quality checks** after each code change (Random Tactical Timer):
+3. **Run quality checks** after each code change (Random Timer):
    ```bash
    .claude/scripts/ralph-loop.sh check
    ```

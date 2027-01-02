@@ -119,9 +119,9 @@ def test_store_console_verification_targets_current_app_and_release_state() -> N
 
     assert 'ASC_EXPECTED_STATE_TEXT || ""' in agent
     assert "Primary Playwright ASC verification remains blocking" in agent
-    assert 'PLAY_EXPECTED_APP_NAME || "Random Tactical Timer"' in agent
+    assert 'PLAY_EXPECTED_APP_NAME || "Random Timer: Reaction Drills"' in agent
     assert "`ASC_EXPECTED_STATE_TEXT` (optional; when set, the agent-browser check requires this state text)" in readme
-    assert "`PLAY_EXPECTED_APP_NAME` (default: `Random Tactical Timer`)" in readme
+    assert "`PLAY_EXPECTED_APP_NAME` (default: `Random Timer: Reaction Drills`)" in readme
     sync = _read("tests/playwright/scripts/sync-console-auth-secrets.mjs")
     assert "function filterAscStorageState" in sync
     assert "appstoreconnect\\.apple\\.com" in sync

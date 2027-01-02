@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest a feature for Random Tactical Timer
+about: Suggest a feature for Random Timer
 title: "[Feature] "
 labels: type: enhancement, triage
 assignees: ''

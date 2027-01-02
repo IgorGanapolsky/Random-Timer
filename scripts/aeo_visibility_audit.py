@@ -99,7 +99,7 @@ def score_audit(payload: dict[str, Any]) -> dict[str, Any]:
     rates_m = [e["mention_rate"] for e in per_engine.values() if e["prompts_tested"]]
     rates_r = [e["recommendation_rate"] for e in per_engine.values() if e["prompts_tested"]]
     return {
-        "brand": payload.get("brand") or "Random Tactical Timer",
+        "brand": payload.get("brand") or "Random Timer",
         "source_article": payload.get("source_article"),
         "budget_note": payload.get("budget_note"),
         "per_engine": per_engine,

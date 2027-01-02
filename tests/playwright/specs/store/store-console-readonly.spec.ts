@@ -107,7 +107,7 @@ test.describe("Store Console Read-Only Verification", () => {
 
     const ascUrl = process.env.ASC_VERSION_URL ?? defaultAscUrl;
     const expectedState = process.env.ASC_EXPECTED_STATE_TEXT?.trim() ?? "";
-    const expectedAppName = process.env.ASC_EXPECTED_APP_NAME ?? "Random Tactical Timer";
+    const expectedAppName = process.env.ASC_EXPECTED_APP_NAME ?? "Random Timer: Reaction Drills";
 
     const context = await browser.newContext({ storageState: storageStatePath });
     const page = await context.newPage();
@@ -163,7 +163,7 @@ test.describe("Store Console Read-Only Verification", () => {
     }
 
     const playUrl = process.env.PLAY_CONSOLE_URL ?? defaultPlayUrl;
-    const expectedAppName = process.env.PLAY_EXPECTED_APP_NAME ?? "Random Tactical Timer";
+    const expectedAppName = process.env.PLAY_EXPECTED_APP_NAME ?? "Random Timer: Reaction Drills";
     const expectedAccountName = process.env.PLAY_EXPECTED_ACCOUNT_NAME ?? "IgorGanapolsky";
     const expectedBannerText = process.env.PLAY_EXPECTED_BANNER_TEXT ?? "";
 

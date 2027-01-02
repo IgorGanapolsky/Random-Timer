@@ -56,7 +56,7 @@ DOMAIN_METRICS = frozenset(
         "category_prompt_hit",
     }
 )
-CANONICAL_BRAND = "random tactical timer"
+CANONICAL_BRAND = "random timer"
 IAP_WEIGHT = 10
 MENTION_WEIGHT = 4
 CITATION_WEIGHT = 6
@@ -129,7 +129,7 @@ def evaluate_brand_consistency(
     return ControlDecision(
         action="allow_consistent_brand",
         ok=True,
-        reason="canonical Random Tactical Timer entity appears subject-first",
+        reason="canonical Random Timer entity appears subject-first",
     )
 
 

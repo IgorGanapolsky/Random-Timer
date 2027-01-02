@@ -1,4 +1,6 @@
-# Random Tactical Timer
+# Random Timer: Reaction Drills
+
+Formerly Random Tactical Timer.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI](https://github.com/IgorGanapolsky/Random-Timer/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/IgorGanapolsky/Random-Timer/actions/workflows/ci.yml)
@@ -16,8 +18,8 @@
 
 | Store | One-liner (en-US) |
 |--------|-------------------|
-| **App Store** subtitle | [Random HIIT & combat training](native-ios/fastlane/metadata/en-US/subtitle.txt) |
-| **Play** short description | [Random tactical timer: MMA, BJJ, boxing, muay thai & HIIT. AI coach voices.](native-android/fastlane/metadata/android/en-US/short_description.txt) |
+| **App Store** subtitle | [Boxing, MMA, HIIT intervals](native-ios/fastlane/metadata/en-US/subtitle.txt) |
+| **Play** short description | [Random interval timer for boxing, MMA, BJJ and HIIT. React to the cue you hear.](native-android/fastlane/metadata/android/en-US/short_description.txt) |
 
 ---
 

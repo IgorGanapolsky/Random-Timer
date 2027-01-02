@@ -29,7 +29,7 @@ TESTER_UNLOCK_REVIEW_NOTE = (
     "for testing. It does nothing in the App Store version."
 )
 BACKGROUND_AUDIO_REVIEW_NOTE = (
-    "Background audio testing: This build declares UIBackgroundModes=audio because Random Tactical Timer plays "
+    "Background audio testing: This build declares UIBackgroundModes=audio because Random Timer plays "
     "user-enabled training audio while an active timer continues in the background or with the screen locked. "
     "To test it, open the app, unlock Pro through StoreKit sandbox if needed, enable Voice Callouts on the setup "
     "screen, start a timer, then background the app or lock the device. Voice callouts/time checks and the final "

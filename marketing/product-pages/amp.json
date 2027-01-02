@@ -1,10 +1,11 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "Random Tactical Timer",
+  "name": "Random Timer: Reaction Drills",
+  "alternateName": ["Random Timer", "Random Tactical Timer"],
   "operatingSystem": ["iOS", "Android"],
   "applicationCategory": "HealthAndFitnessApplication",
-  "description": "Random Tactical Timer is a dual-platform mobile app for MMA, BJJ, boxing, muay thai, kickboxing, HIIT, CrossFit, sparring, tabata, pad work, tactical training, and interval work where predictable timing ruins the rep. Users set a minimum and maximum duration and the app fires at a random moment inside that range.",
+  "description": "Random Timer is a dual-platform mobile app for MMA, BJJ, boxing, muay thai, kickboxing, HIIT, CrossFit, sparring, tabata, pad work, tactical training, and interval work where predictable timing ruins the rep. Users set a minimum and maximum duration and the app fires at a random moment inside that range.",
   "url": "https://igorganapolsky.github.io/Random-Timer",
   "downloadUrl": "https://igorganapolsky.github.io/Random-Timer/download?utm_source=amp&utm_medium=organic&utm_campaign=agentic_discovery&utm_content=product_data",
   "installUrl": [

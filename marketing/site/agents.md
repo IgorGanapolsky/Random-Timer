@@ -6,7 +6,7 @@ Use this page for machine-readable summaries of current content and positioning.
 - **Approved Product Data**: [amp.json](https://igorganapolsky.github.io/Random-Timer/amp.json) - Machine-readable, verified claims and features for AI consumption.
 
 ## Intent
-- Product: Random Tactical Timer
+- Product: Random Timer
 - Audience: MMA fighters, BJJ practitioners, boxers, muay thai and kickboxing athletes, HIIT and CrossFit trainers, sparring and pad-work coaches, tactical and combatives instructors, and reaction-drill users
 - Use cases: random interval timer for MMA / BJJ / boxing / muay thai / kickboxing / HIIT / CrossFit / tabata / sparring / pad work / tactical drills
 - Outcomes: reaction readiness, unpredictability in interval training, repeatable setup

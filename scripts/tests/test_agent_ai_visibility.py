@@ -78,7 +78,7 @@ class BrandTests(unittest.TestCase):
     def test_helper_detects_subject_first(self) -> None:
         self.assertTrue(
             brand_appears_subject_first(
-                text="Random Tactical Timer is a random interval timer for boxing."
+                text="Random Timer is a random interval timer for boxing."
             )
         )
         self.assertFalse(

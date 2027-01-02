@@ -6,13 +6,13 @@ from scripts.aeo_visibility_audit import brand_in_top_three, brand_mentioned, sc
 
 
 def test_brand_mentioned_detects_aliases() -> None:
-    assert brand_mentioned("Try Random Tactical Timer on iOS")
+    assert brand_mentioned("Try Random Timer on iOS")
     assert brand_mentioned("open iganapolsky random timer")
     assert not brand_mentioned("PB Intervals and SmartFight Timer")
 
 
 def test_top_three_recommendation() -> None:
-    assert brand_in_top_three(["SmartFight Timer", "Random Tactical Timer", "PB Intervals"])
+    assert brand_in_top_three(["SmartFight Timer", "Random Timer", "PB Intervals"])
     assert not brand_in_top_three(["SmartFight Timer", "PB Intervals", "Tabata Timer"])
 
 
@@ -25,8 +25,8 @@ def test_score_engine_rows_computes_rates_and_gaps() -> None:
         },
         {
             "prompt": "best reaction timer app for BJJ",
-            "answer_text": "Random Tactical Timer fires unpredictable cues.",
-            "ordered_brands": ["Random Tactical Timer", "SmartFight Timer"],
+            "answer_text": "Random Timer fires unpredictable cues.",
+            "ordered_brands": ["Random Timer", "SmartFight Timer"],
         },
     ]
     scored = score_engine_rows(rows)
@@ -40,13 +40,13 @@ def test_score_engine_rows_computes_rates_and_gaps() -> None:
 
 def test_score_audit_composites_engines() -> None:
     payload = {
-        "brand": "Random Tactical Timer",
+        "brand": "Random Timer",
         "engines": {
             "chatgpt": [
                 {
                     "prompt": "p1",
-                    "answer_text": "Random Tactical Timer",
-                    "ordered_brands": ["Random Tactical Timer"],
+                    "answer_text": "Random Timer",
+                    "ordered_brands": ["Random Timer"],
                 }
             ],
             "perplexity": [

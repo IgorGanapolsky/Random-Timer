@@ -1,4 +1,4 @@
-# Contributing to Random Tactical Timer
+# Contributing to Random Timer
 
 Thanks for your interest in contributing! Here's how to get started.
 

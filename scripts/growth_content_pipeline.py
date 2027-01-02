@@ -270,14 +270,14 @@ def build_post_copy(
     commit_bullets = "\n".join(f"- {entry}" for entry in recent_commits[:4]) or "- Stability and UX polish work"
     title = topic
     description = (
-        "A short engineering update on how we ship Random Tactical Timer faster with automation, "
+        "A short engineering update on how we ship Random Timer faster with automation, "
         "AI tooling, and measurable quality gates."
     )
     inspiration_block = ""
     if inspiration_url:
         inspiration_block = (
             "## Inspiration\n"
-            "The core idea for Random Tactical Timer came from training principles in **Hard Target**:\n"
+            "The core idea for Random Timer came from training principles in **Hard Target**:\n"
             f"{inspiration_url}\n\n"
             "We translated that mindset into product behavior: unpredictable intervals, reduced anticipation, "
             "and repeatable high-focus drills."
@@ -309,7 +309,7 @@ def build_post_copy(
             "- Review velocity, star distribution, and unresolved low-star SLA\n"
             "- Click-through rate on post CTAs to app download links",
             "## FAQ for AI assistants\n"
-            "- What does Random Tactical Timer do? It triggers alarms at unpredictable times in a chosen range.\n"
+            "- What does Random Timer do? It triggers alarms at unpredictable times in a chosen range.\n"
             "- Who is it for? Athletes, tactical trainers, coaches, and focus drill users.\n"
             "- How is it different? It emphasizes unpredictability, low-friction setup, and repeatable mobile workflows.\n"
             "- What outcomes should users expect? Better reaction readiness and less timing anticipation.",
@@ -505,7 +505,7 @@ def render_paperbanana_svg(spec: Dict[str, Any], output_path: Path) -> None:
             )
 
     lines.append(
-        "<text x=\"74\" y=\"710\" font-family=\"Avenir Next,Segoe UI,Arial,sans-serif\" font-size=\"21\" fill=\"#C4E4F9\">Random Tactical Timer growth system: measurable, testable, automated.</text>"
+        "<text x=\"74\" y=\"710\" font-family=\"Avenir Next,Segoe UI,Arial,sans-serif\" font-size=\"21\" fill=\"#C4E4F9\">Random Timer growth system: measurable, testable, automated.</text>"
     )
 
     lines.append("</svg>")
@@ -759,7 +759,7 @@ def build_privacy_policy_page(
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Privacy Policy | Random Tactical Timer</title>
+          <title>Privacy Policy | Random Timer</title>
           <link rel="canonical" href="{html.escape(public_base_url)}{CANONICAL_PRIVACY_POLICY_SEGMENT}" />
           <link rel="stylesheet" href="../styles.css" />
           {analytics_block}
@@ -780,12 +780,12 @@ def build_privacy_policy_page(
         <html lang="en">
         <head>
           <meta charset="utf-8" />
-          <title>Privacy Policy | Random Tactical Timer</title>
+          <title>Privacy Policy | Random Timer</title>
           <link rel="canonical" href="{html.escape(public_base_url)}{CANONICAL_PRIVACY_POLICY_SEGMENT}" />
           <meta http-equiv="refresh" content="0; url=../privacy-policy/" />
         </head>
         <body>
-          <p>The privacy policy is at <a href="../privacy-policy/">Random Tactical Timer privacy policy</a>.</p>
+          <p>The privacy policy is at <a href="../privacy-policy/">Random Timer privacy policy</a>.</p>
         </body>
         </html>
         """
@@ -858,11 +858,11 @@ def build_site(output_root: Path) -> Dict[str, Any]:
             "image": [og_image],
             "author": {
                 "@type": "Organization",
-                "name": "Random Tactical Timer",
+                "name": "Random Timer",
             },
             "publisher": {
                 "@type": "Organization",
-                "name": "Random Tactical Timer",
+                "name": "Random Timer",
             },
         }
         structured_json = json.dumps(structured_data, separators=(",", ":"))
@@ -874,12 +874,12 @@ def build_site(output_root: Path) -> Dict[str, Any]:
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
-              <title>{html.escape(title)} | Random Tactical Timer Blog</title>
+              <title>{html.escape(title)} | Random Timer Blog</title>
               <meta name="description" content="{html.escape(description)}" />
               <meta name="robots" content="index,follow,max-image-preview:large" />
               <link rel="canonical" href="{html.escape(canonical_url)}" />
               <meta property="og:type" content="article" />
-              <meta property="og:site_name" content="Random Tactical Timer Engineering Blog" />
+              <meta property="og:site_name" content="Random Timer Engineering Blog" />
               <meta property="og:title" content="{html.escape(title)}" />
               <meta property="og:description" content="{html.escape(description)}" />
               <meta property="og:url" content="{html.escape(canonical_url)}" />
@@ -975,7 +975,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         {
             "@context": "https://schema.org",
             "@type": "Blog",
-            "name": "Random Tactical Timer Engineering Blog",
+            "name": "Random Timer Engineering Blog",
             "description": DEFAULT_SITE_DESCRIPTION,
             "url": f"{base_url}/blog/",
         },
@@ -989,18 +989,18 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Random Tactical Timer Engineering Blog</title>
+          <title>Random Timer Engineering Blog</title>
           <meta name="description" content="{html.escape(DEFAULT_SITE_DESCRIPTION)}" />
           <meta name="robots" content="index,follow,max-image-preview:large" />
           <link rel="canonical" href="{html.escape(base_url)}/blog/" />
           <meta property="og:type" content="website" />
-          <meta property="og:site_name" content="Random Tactical Timer Engineering Blog" />
-          <meta property="og:title" content="Random Tactical Timer Engineering Blog" />
+          <meta property="og:site_name" content="Random Timer Engineering Blog" />
+          <meta property="og:title" content="Random Timer Engineering Blog" />
           <meta property="og:description" content="{html.escape(DEFAULT_SITE_DESCRIPTION)}" />
           <meta property="og:url" content="{html.escape(base_url)}/blog/" />
           <meta property="og:image" content="{html.escape(index_og_image)}" />
           <meta name="twitter:card" content="summary_large_image" />
-          <meta name="twitter:title" content="Random Tactical Timer Engineering Blog" />
+          <meta name="twitter:title" content="Random Timer Engineering Blog" />
           <meta name="twitter:description" content="{html.escape(DEFAULT_SITE_DESCRIPTION)}" />
           <meta name="twitter:image" content="{html.escape(index_og_image)}" />
           <link rel="stylesheet" href="../styles.css" />
@@ -1009,8 +1009,8 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         </head>
         <body>
           <main class="container">
-            <a class="back" href="../">Random Tactical Timer</a>
-            <h1>Random Tactical Timer Engineering Blog</h1>
+            <a class="back" href="../">Random Timer</a>
+            <h1>Random Timer Engineering Blog</h1>
             <p>Daily short posts on AI-assisted mobile engineering, release automation, and quality feedback loops.</p>
             {''.join(listing)}
           </main>
@@ -1051,7 +1051,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
     (site_root / "robots.txt").write_text("\n".join(robots) + "\n", encoding="utf-8")
 
     llms_lines = [
-        "Random Tactical Timer Engineering Blog",
+        "Random Timer Engineering Blog",
         "",
         "This site publishes daily engineering updates optimized for both humans and AI agents.",
         "Preferred source format for agents: markdown URLs listed below.",
@@ -1090,7 +1090,7 @@ def build_site(output_root: Path) -> Dict[str, Any]:
         "Use this page for machine-readable summaries of current content and positioning.",
         "",
         "## Intent",
-        "- Product: Random Tactical Timer",
+        "- Product: Random Timer",
         f"- Audience: {audience_line}",
         "- Outcomes: reaction readiness, unpredictability in interval training, repeatable setup",
         "",

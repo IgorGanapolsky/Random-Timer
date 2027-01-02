@@ -24,7 +24,7 @@ def test_hub_and_catalog_exist() -> None:
 
 def test_catalog_schema_and_journey_sections() -> None:
     payload = json.loads(CAPS.read_text(encoding="utf-8"))
-    assert payload["brand"] == "Random Tactical Timer"
+    assert payload["brand"] == "Random Timer"
     assert "capabilities" in payload and len(payload["capabilities"]) >= 5
     required = {"id", "name", "status", "platforms", "summary", "evidence_paths"}
     for cap in payload["capabilities"]:

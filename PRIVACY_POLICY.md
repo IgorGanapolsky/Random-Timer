@@ -1,10 +1,10 @@
-# Privacy Policy for Random Tactical Timer
+# Privacy Policy for Random Timer
 
 **Last updated: December 29, 2026**
 
 ## Overview
 
-Random Tactical Timer ("the App") is developed by Igor Ganapolsky. This policy explains what data the App sends, why, and who receives it. It covers the iPhone, Apple Watch and Android versions.
+Random Timer ("the App") is developed by Igor Ganapolsky. This policy explains what data the App sends, why, and who receives it. It covers the iPhone, Apple Watch and Android versions.
 
 ## In Short
 
