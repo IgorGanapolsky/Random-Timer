@@ -158,11 +158,11 @@ struct TimerSetupScreen: View {
         let totalSessions = trainingStats.totalSessions
         let currentStreak = trainingStats.currentStreak
         return HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: totalSessions > 0 ? "flame.fill" : "timer")
-                    .font(.caption2.weight(.bold))
-                    .foregroundColor(totalSessions > 0 ? .accentText : .timerActive)
-                if totalSessions > 0 {
+            if totalSessions > 0 {
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.accentText)
                     Text(
                         currentStreak > 0
                             ? "\(currentStreak)d streak · \(totalSessions) \(totalSessions == 1 ? "drill" : "drills")"
@@ -170,17 +170,13 @@ struct TimerSetupScreen: View {
                     )
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.textPrimary)
-                } else {
-                    Text("READY · DRILL #1")
-                        .font(.caption2.weight(.bold))
-                        .foregroundColor(.textSecondary)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(Color.glassBackground))
+                .overlay(Capsule().stroke(Color.glassBorder, lineWidth: 1))
+                .accessibilityIdentifier("training_momentum_pill")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(Color.glassBackground))
-            .overlay(Capsule().stroke(Color.glassBorder, lineWidth: 1))
-            .accessibilityIdentifier("training_momentum_pill")
 
             Spacer()
 
@@ -291,32 +287,6 @@ struct TimerSetupScreen: View {
                             onTap: { applyPreset(preset) }
                         )
                     }
-
-                    Button {
-                        showCustomRange = true
-                    } label: {
-                        VStack(spacing: 2) {
-                            Text("Custom")
-                                .font(.headline)
-                                .foregroundColor(.textPrimary)
-                            Text("Fine-tune")
-                                .font(.caption2)
-                                .foregroundColor(.textSecondary)
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 12)
-                        .frame(minWidth: 96, minHeight: 64)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14)
-                                .fill(Color.glassBackground)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(Color.glassBorder, lineWidth: 1)
-                        )
-                    }
-                    .accessibilityLabel("Custom range, fine-tune")
-                    .accessibilityIdentifier("open_custom_range")
                 }
                 .padding(.vertical, 4)
             }
@@ -411,6 +381,7 @@ struct TimerSetupScreen: View {
                         .foregroundColor(.accentText)
                 }
                 .accessibilityLabel("Adjust timer range")
+                .accessibilityIdentifier("adjust_range")
             }
         }
     }

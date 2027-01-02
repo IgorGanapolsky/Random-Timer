@@ -51,8 +51,8 @@ class DrillPresetTest {
         assertThat(result)
             .isEqualTo(
                 config.copy(
-                    minSeconds = 150,
-                    maxSeconds = 210,
+                    minSeconds = 120,
+                    maxSeconds = 180,
                     useExtendedRange = false,
                     hiddenMode = false,
                     alarmDuration = 5,

@@ -1008,7 +1008,6 @@ fun TimerSetupScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             applyUserConfig(preset.applyTo(config))
                         },
-                        onCustomTap = { showCustomRange = true },
                     )
                 }
 
@@ -1073,12 +1072,16 @@ fun TimerSetupScreen(
 internal fun momentumPillText(
     totalSessions: Int,
     currentStreak: Int,
-): String =
+): String? =
     if (totalSessions > 0) {
         val drillWord = if (totalSessions == 1) "drill" else "drills"
-        "${currentStreak}d streak · $totalSessions $drillWord"
+        if (currentStreak > 0) {
+            "${currentStreak}d streak · $totalSessions $drillWord"
+        } else {
+            "$totalSessions $drillWord"
+        }
     } else {
-        "READY · DRILL #1"
+        null
     }
 
 @Composable
@@ -1088,36 +1091,40 @@ private fun MomentumHeaderBar(
     isPro: Boolean,
     onExplorePro: () -> Unit,
 ) {
+    val pillText = momentumPillText(totalSessions = totalSessions, currentStreak = currentStreak)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            modifier = Modifier.testTag("training_momentum_pill"),
-            shape = CircleShape,
-            color = TimerColors.GlassBackground,
-            border = BorderStroke(1.dp, TimerColors.GlassBorder),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (pillText != null) {
+            Surface(
+                modifier = Modifier.testTag("training_momentum_pill"),
+                shape = CircleShape,
+                color = TimerColors.GlassBackground,
+                border = BorderStroke(1.dp, TimerColors.GlassBorder),
             ) {
-                Icon(
-                    imageVector = if (totalSessions > 0) Icons.Filled.LocalFireDepartment else Icons.Outlined.Timer,
-                    contentDescription = null,
-                    tint = if (totalSessions > 0) TimerColors.AccentText else TimerColors.TimerActive,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = momentumPillText(totalSessions = totalSessions, currentStreak = currentStreak),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (totalSessions > 0) FontWeight.SemiBold else FontWeight.Bold,
-                    color = if (totalSessions > 0) TimerColors.TextPrimary else TimerColors.TextSecondary,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = TimerColors.AccentText,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = pillText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TimerColors.TextPrimary,
+                    )
+                }
             }
         }
+
+        Spacer(modifier = Modifier.weight(1f))
 
         if (isPro) {
             Surface(
