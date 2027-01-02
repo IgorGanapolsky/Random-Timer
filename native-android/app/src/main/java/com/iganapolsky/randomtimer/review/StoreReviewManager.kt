@@ -12,8 +12,8 @@ import javax.inject.Singleton
 
 internal fun reviewPromptMilestoneForCompletionCount(count: Int): Int? =
     when {
-        count < 3 -> null
-        count < 10 -> 3
+        count < 2 -> null
+        count < 10 -> 2
         count < 25 -> 10
         else -> 25 + ((count - 25) / 25) * 25
     }
