@@ -464,17 +464,18 @@ jobs:
             -scheme RandomTimer \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -skip-testing:RandomTimerUITests \
+            -enableCodeCoverage YES \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI"
 
       - name: Run unit tests
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           SIM_ID: ${{ steps.sim.outputs.sim_id }}
         run: |
           rm -rf build/TestResults.xcresult
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project RandomTimer.xcodeproj \
             -scheme RandomTimer \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
