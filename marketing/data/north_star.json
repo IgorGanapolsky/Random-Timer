@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-11T07:59:10+00:00",
+  "generated_at": "2026-10-07T18:28:15+00:00",
   "source": "posthog",
   "status": "ok",
   "status_reason": "",
@@ -9,15 +9,15 @@
     "name": "Weekly Qualified Training Users",
     "key": "WQTU",
     "definition": "distinct users with >=3 timer_completed events in trailing 7 days",
-    "wqtu_7d": 10,
-    "timer_completed_7d": 118,
-    "completed_users_7d": 23,
-    "sessions_per_completed_user_7d": 5.13,
+    "wqtu_7d": 2,
+    "timer_completed_7d": 82,
+    "completed_users_7d": 4,
+    "sessions_per_completed_user_7d": 20.5,
     "targets": {
       "checkpoint_2026_03_31": 8,
       "quarter_2026_06_30": 25
     },
-    "on_track_checkpoint": true,
+    "on_track_checkpoint": false,
     "on_track_quarter": false
   },
   "paid": {
@@ -48,7 +48,7 @@
   "data_quality": {
     "is_stale": false,
     "preserved_previous_metrics": false,
-    "last_attempt_generated_at": "2026-06-11T07:59:10+00:00",
+    "last_attempt_generated_at": "2026-10-07T18:28:15+00:00",
     "last_good_generated_at": "",
     "reason": ""
   },
@@ -57,890 +57,431 @@
   },
   "snapshots": [
     {
-      "timestamp": "2026-05-26T09:27:35+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 134,
+      "timestamp": "2026-09-14T19:33:53+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 98,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-14T19:48:14+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 98,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-14T19:52:51+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 98,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-14T21:01:28+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 97,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T00:55:37+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 96,
       "completed_users_7d": 26,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-05-26T13:21:15+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 134,
-      "completed_users_7d": 26,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T14:21:20+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 134,
-      "completed_users_7d": 26,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T15:45:23+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 134,
-      "completed_users_7d": 26,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T17:05:25+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 134,
-      "completed_users_7d": 26,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T18:08:20+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 132,
+      "timestamp": "2026-09-15T06:35:52+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 94,
       "completed_users_7d": 25,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-05-26T19:04:05+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 131,
+      "timestamp": "2026-09-15T12:30:18+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 75,
+      "completed_users_7d": 25,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T15:44:18+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 76,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T16:04:26+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 77,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T16:17:27+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 77,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T16:53:08+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 77,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T17:36:31+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 78,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T17:53:26+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T18:23:08+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 87,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T18:38:10+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 87,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T19:10:36+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 87,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T19:40:55+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 87,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T19:48:59+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 87,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T20:41:18+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 87,
+      "completed_users_7d": 28,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T21:57:31+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 84,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T22:14:52+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 84,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T22:28:14+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 84,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T22:43:08+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 84,
+      "completed_users_7d": 27,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T22:57:18+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T23:10:03+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-15T23:27:02+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T00:54:17+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T02:23:55+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T02:30:29+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T02:48:35+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T04:53:48+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T05:07:28+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T05:16:33+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 26,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T06:35:23+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 80,
+      "completed_users_7d": 25,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-16T12:31:18+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 81,
       "completed_users_7d": 24,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-05-26T19:54:38+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 128,
-      "completed_users_7d": 22,
+      "timestamp": "2026-09-16T12:53:48+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 81,
+      "completed_users_7d": 24,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-05-26T20:40:06+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 128,
-      "completed_users_7d": 22,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T21:17:25+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 128,
-      "completed_users_7d": 22,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T22:01:16+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 128,
-      "completed_users_7d": 22,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T22:42:08+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 125,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T23:10:29+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 125,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-26T23:38:57+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 125,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T00:07:20+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 125,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T01:19:10+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 123,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T02:19:15+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 123,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T03:45:26+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 123,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T05:28:34+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T06:52:14+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T08:17:54+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T09:45:42+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T11:10:20+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T12:22:11+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T13:41:58+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T14:44:29+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 107,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T18:50:32+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 108,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-27T19:14:08+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 108,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-28T00:44:58+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 110,
-      "completed_users_7d": 23,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-28T07:25:14+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 110,
-      "completed_users_7d": 23,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-28T13:18:51+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 110,
-      "completed_users_7d": 23,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-28T18:56:16+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 89,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-29T00:51:40+00:00",
-      "wqtu_7d": 5,
+      "timestamp": "2026-09-16T18:24:04+00:00",
+      "wqtu_7d": 4,
       "timer_completed_7d": 85,
-      "completed_users_7d": 18,
+      "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-05-29T07:24:49+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 100,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-29T13:10:09+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 94,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-29T18:55:14+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 94,
-      "completed_users_7d": 18,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-29T20:43:23+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 94,
-      "completed_users_7d": 18,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-30T00:47:44+00:00",
+      "timestamp": "2026-09-17T00:54:28+00:00",
       "wqtu_7d": 5,
-      "timer_completed_7d": 91,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-30T07:04:36+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 91,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-30T12:28:57+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 70,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-30T18:26:33+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 66,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-31T00:51:31+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 66,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-31T07:22:33+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 79,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-31T12:32:55+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 86,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-31T13:33:18+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 86,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-31T13:38:16+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 86,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-05-31T18:36:11+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 86,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T01:24:09+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 99,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T08:10:22+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 100,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T14:11:23+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 88,
-      "completed_users_7d": 16,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T14:21:42+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 88,
-      "completed_users_7d": 16,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T14:24:58+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 88,
-      "completed_users_7d": 16,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T17:40:11+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 88,
-      "completed_users_7d": 16,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-01T19:47:52+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 86,
-      "completed_users_7d": 16,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T01:25:30+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 87,
-      "completed_users_7d": 13,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T01:26:40+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 87,
-      "completed_users_7d": 13,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T07:57:03+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 87,
-      "completed_users_7d": 13,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T13:36:49+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 68,
-      "completed_users_7d": 14,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T17:19:54+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 68,
-      "completed_users_7d": 14,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T19:28:50+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 68,
-      "completed_users_7d": 14,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-02T20:49:52+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 69,
-      "completed_users_7d": 15,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T01:28:02+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 71,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T08:00:40+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 111,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T13:58:30+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 111,
-      "completed_users_7d": 17,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T16:59:02+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 114,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T18:24:09+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 113,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T19:34:01+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 113,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-03T19:49:10+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 113,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-04T01:28:05+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 114,
-      "completed_users_7d": 18,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-04T07:54:01+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 146,
-      "completed_users_7d": 18,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-04T13:25:52+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 146,
-      "completed_users_7d": 18,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-04T19:01:07+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 161,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-04T20:11:20+00:00",
-      "wqtu_7d": 6,
-      "timer_completed_7d": 160,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T01:18:38+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 158,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T07:46:11+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T13:20:11+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 145,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T17:30:50+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T18:10:49+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T18:50:56+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T22:37:14+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-05T22:54:31+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-06T01:13:32+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 143,
-      "completed_users_7d": 19,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-06T07:18:33+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 145,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-06T12:42:22+00:00",
-      "wqtu_7d": 4,
-      "timer_completed_7d": 145,
-      "completed_users_7d": 20,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-06T18:38:29+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 148,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-07T01:22:12+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 162,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-07T07:38:42+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 149,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-07T12:46:14+00:00",
-      "wqtu_7d": 5,
-      "timer_completed_7d": 148,
-      "completed_users_7d": 21,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-07T18:39:16+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 178,
+      "timer_completed_7d": 93,
       "completed_users_7d": 24,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T01:22:32+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 166,
+      "timestamp": "2026-09-17T06:36:12+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 92,
       "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T08:04:28+00:00",
-      "wqtu_7d": 7,
-      "timer_completed_7d": 165,
+      "timestamp": "2026-09-17T12:30:52+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 112,
+      "completed_users_7d": 24,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-17T18:25:32+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 111,
       "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T13:46:36+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 169,
+      "timestamp": "2026-09-18T00:53:55+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 109,
       "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T16:15:01+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 169,
+      "timestamp": "2026-09-18T06:34:35+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 109,
       "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T16:24:41+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 169,
+      "timestamp": "2026-09-18T12:29:30+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 111,
       "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T17:32:45+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 169,
-      "completed_users_7d": 23,
+      "timestamp": "2026-09-18T18:24:01+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 110,
+      "completed_users_7d": 21,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T19:02:26+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 168,
+      "timestamp": "2026-09-19T00:52:19+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 140,
       "completed_users_7d": 22,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T20:08:35+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 169,
+      "timestamp": "2026-09-19T06:31:18+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 141,
       "completed_users_7d": 23,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-08T20:57:51+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 170,
-      "completed_users_7d": 23,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-09T01:13:17+00:00",
-      "wqtu_7d": 8,
+      "timestamp": "2026-09-19T12:27:02+00:00",
+      "wqtu_7d": 7,
       "timer_completed_7d": 163,
       "completed_users_7d": 22,
       "paid_distinct_users_30d": 0,
@@ -948,190 +489,649 @@
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-09T07:31:07+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 165,
-      "completed_users_7d": 23,
+      "timestamp": "2026-09-19T18:21:33+00:00",
+      "wqtu_7d": 7,
+      "timer_completed_7d": 161,
+      "completed_users_7d": 21,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-09T13:15:32+00:00",
-      "wqtu_7d": 8,
-      "timer_completed_7d": 164,
-      "completed_users_7d": 22,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-09T14:10:04+00:00",
-      "wqtu_7d": 9,
-      "timer_completed_7d": 171,
-      "completed_users_7d": 26,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-09T18:56:48+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 179,
-      "completed_users_7d": 27,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-09T19:57:49+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 179,
-      "completed_users_7d": 27,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-10T01:19:34+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 177,
-      "completed_users_7d": 25,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-10T07:46:56+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 159,
-      "completed_users_7d": 25,
-      "paid_distinct_users_30d": 0,
-      "active_campaign_count": 0,
-      "guardrail_violated": false
-    },
-    {
-      "timestamp": "2026-06-10T13:28:53+00:00",
-      "wqtu_7d": 10,
+      "timestamp": "2026-09-20T00:59:56+00:00",
+      "wqtu_7d": 6,
       "timer_completed_7d": 151,
-      "completed_users_7d": 25,
+      "completed_users_7d": 20,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T17:11:24+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 149,
-      "completed_users_7d": 23,
+      "timestamp": "2026-09-20T06:31:41+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 151,
+      "completed_users_7d": 20,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T18:09:51+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 149,
-      "completed_users_7d": 23,
+      "timestamp": "2026-09-20T12:27:14+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 159,
+      "completed_users_7d": 20,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T19:07:55+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 149,
-      "completed_users_7d": 23,
+      "timestamp": "2026-09-20T18:22:31+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 18,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T19:53:43+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-21T00:59:14+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 18,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T19:56:25+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-21T06:45:53+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 18,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T20:00:30+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-21T12:29:36+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 18,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T20:01:29+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-21T18:25:03+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 19,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T20:04:15+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-22T00:54:05+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 19,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T20:10:30+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-22T06:35:19+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 156,
+      "completed_users_7d": 19,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T20:11:56+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-22T12:30:22+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 174,
+      "completed_users_7d": 18,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-10T20:19:40+00:00",
-      "wqtu_7d": 11,
-      "timer_completed_7d": 153,
-      "completed_users_7d": 24,
+      "timestamp": "2026-09-22T18:26:47+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 162,
+      "completed_users_7d": 15,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-11T01:21:32+00:00",
-      "wqtu_7d": 10,
-      "timer_completed_7d": 150,
-      "completed_users_7d": 23,
+      "timestamp": "2026-09-23T00:52:22+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 162,
+      "completed_users_7d": 15,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false
     },
     {
-      "timestamp": "2026-06-11T07:59:10+00:00",
-      "wqtu_7d": 10,
+      "timestamp": "2026-09-23T06:35:55+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 162,
+      "completed_users_7d": 15,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-23T12:30:54+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 181,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-23T18:26:01+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 177,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-24T00:53:40+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 169,
+      "completed_users_7d": 15,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-24T06:35:36+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 170,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-24T12:31:27+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 147,
+      "completed_users_7d": 14,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-24T18:25:54+00:00",
+      "wqtu_7d": 8,
+      "timer_completed_7d": 199,
+      "completed_users_7d": 17,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-25T00:54:08+00:00",
+      "wqtu_7d": 7,
+      "timer_completed_7d": 203,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-25T06:36:02+00:00",
+      "wqtu_7d": 7,
+      "timer_completed_7d": 203,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-25T12:31:20+00:00",
+      "wqtu_7d": 7,
+      "timer_completed_7d": 200,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-25T18:24:13+00:00",
+      "wqtu_7d": 7,
+      "timer_completed_7d": 205,
+      "completed_users_7d": 16,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-26T00:53:24+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 175,
+      "completed_users_7d": 15,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-26T06:32:45+00:00",
+      "wqtu_7d": 6,
+      "timer_completed_7d": 174,
+      "completed_users_7d": 14,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-26T12:27:27+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 151,
+      "completed_users_7d": 14,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-26T18:23:42+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 152,
+      "completed_users_7d": 14,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-27T01:02:30+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 148,
+      "completed_users_7d": 14,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-27T06:34:00+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 148,
+      "completed_users_7d": 14,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-27T12:29:16+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 120,
+      "completed_users_7d": 13,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-27T18:24:15+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 119,
+      "completed_users_7d": 12,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-28T01:02:19+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 119,
+      "completed_users_7d": 12,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-28T06:49:41+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 119,
+      "completed_users_7d": 12,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-28T12:35:57+00:00",
+      "wqtu_7d": 5,
       "timer_completed_7d": 118,
-      "completed_users_7d": 23,
+      "completed_users_7d": 11,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-28T18:27:34+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 115,
+      "completed_users_7d": 8,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-29T00:58:56+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 115,
+      "completed_users_7d": 8,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-29T06:37:42+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 133,
+      "completed_users_7d": 8,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-29T12:34:30+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 114,
+      "completed_users_7d": 8,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-29T18:27:54+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 113,
+      "completed_users_7d": 8,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-30T06:37:53+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 113,
+      "completed_users_7d": 8,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-30T12:36:57+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 91,
+      "completed_users_7d": 7,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-09-30T18:26:25+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 91,
+      "completed_users_7d": 7,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-01T01:07:36+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 91,
+      "completed_users_7d": 7,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-01T06:38:58+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 90,
+      "completed_users_7d": 6,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-01T12:33:59+00:00",
+      "wqtu_7d": 5,
+      "timer_completed_7d": 90,
+      "completed_users_7d": 6,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-01T18:28:46+00:00",
+      "wqtu_7d": 4,
+      "timer_completed_7d": 74,
+      "completed_users_7d": 5,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-02T00:57:51+00:00",
+      "wqtu_7d": 3,
+      "timer_completed_7d": 64,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-02T06:37:24+00:00",
+      "wqtu_7d": 3,
+      "timer_completed_7d": 64,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-02T12:33:18+00:00",
+      "wqtu_7d": 3,
+      "timer_completed_7d": 64,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-02T18:27:23+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 59,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-03T00:54:55+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 59,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-03T06:34:59+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 59,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-03T13:51:46+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 59,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-03T18:53:27+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 58,
+      "completed_users_7d": 2,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-04T01:28:37+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 60,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-04T08:12:46+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 60,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-04T14:03:39+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 60,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-04T19:09:13+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 60,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-05T01:03:38+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 60,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-05T06:52:38+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 60,
+      "completed_users_7d": 3,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-05T12:35:27+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 61,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-05T18:28:56+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 61,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-06T00:57:29+00:00",
+      "wqtu_7d": 3,
+      "timer_completed_7d": 64,
+      "completed_users_7d": 5,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-06T06:37:52+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 46,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-06T12:32:59+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 46,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-06T18:26:31+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 46,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-07T01:00:25+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 46,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-07T06:36:55+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 46,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-07T12:34:44+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 46,
+      "completed_users_7d": 4,
+      "paid_distinct_users_30d": 0,
+      "active_campaign_count": 0,
+      "guardrail_violated": false
+    },
+    {
+      "timestamp": "2026-10-07T18:28:15+00:00",
+      "wqtu_7d": 2,
+      "timer_completed_7d": 82,
+      "completed_users_7d": 4,
       "paid_distinct_users_30d": 0,
       "active_campaign_count": 0,
       "guardrail_violated": false

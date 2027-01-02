@@ -1,3 +1,4 @@
+import StoreKit
 import XCTest
 @testable import RandomTimer
 
@@ -7,33 +8,75 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertEqual(PaywallSheet.hiddenUnlockHoldDuration, 8.0, accuracy: 0.001)
     }
 
+    func testPlanSelectionFollowsStoreAvailability() {
+        let annual = ProManager.annualProductID
+        let lifetime = ProManager.paywallProductID
+        let monthly = ProManager.monthlyProductID
+        XCTAssertEqual(resolvedPaywallPlan(.lifetime, availableProductIDs: [annual]), .annual)
+        XCTAssertEqual(resolvedPaywallPlan(.annual, availableProductIDs: [monthly]), .monthly)
+        XCTAssertEqual(resolvedPaywallPlan(.monthly, availableProductIDs: [annual, lifetime]), .lifetime)
+        XCTAssertEqual(resolvedPaywallPlan(.annual, availableProductIDs: [annual, lifetime]), .annual)
+        XCTAssertEqual(resolvedPaywallPlan(.annual, availableProductIDs: []), .annual)
+        XCTAssertFalse(hasAnyPurchasablePaywallPlan(availableProductIDs: ["other"]))
+    }
+
+    func testPriceComparisonUsesStoreLocaleAndOmitsRoundedZero() {
+        let euro = Decimal.FormatStyle.Currency(code: "EUR", locale: Locale(identifier: "fr_FR"))
+        let yen = Decimal.FormatStyle.Currency(code: "JPY", locale: Locale(identifier: "ja_JP"))
+        let detail = paywallAnnualMonthlyEquivalent(annualPrice: 30, style: euro)
+        XCTAssertTrue(detail?.contains("2,50") == true)
+        XCTAssertTrue(detail?.contains("€") == true)
+        XCTAssertNil(paywallAnnualMonthlyEquivalent(annualPrice: 1, style: yen))
+        XCTAssertNil(paywallAnnualMonthlyEquivalent(annualPrice: 0, style: euro))
+    }
+
+    func testTesterUnlockWorksInTestFlightAndNeverInTheAppStore() {
+        XCTAssertTrue(ProManager.allowsTesterUnlock(environment: .sandbox, receiptName: "receipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .production, receiptName: "receipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .production, receiptName: "sandboxReceipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: .xcode, receiptName: "receipt"))
+        XCTAssertTrue(ProManager.allowsTesterUnlock(environment: nil, receiptName: "sandboxReceipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: nil, receiptName: "receipt"))
+        XCTAssertFalse(ProManager.allowsTesterUnlock(environment: nil, receiptName: nil))
+    }
+
+#if DEBUG
+    @MainActor
+    func testTesterUnlockSurvivesALaterStoreCheck() async {
+        let defaults = UserDefaults.standard
+        let saved = ["is_internal_user", "posthog_distinct_id"].map { ($0, defaults.object(forKey: $0)) }
+        defer { saved.forEach { defaults.set($0.1, forKey: $0.0) } }
+        let manager = ProManager(readStoreLevel: { .none })
+        let unlocked = await manager.unlockProForDebug()
+        XCTAssertTrue(unlocked)
+        _ = await manager.restorePurchases()
+        XCTAssertTrue(manager.isPro)
+    }
+#endif
+
     @MainActor
     func testPaywallCopyFocusesOnTrainingOutcomes() {
-        XCTAssertEqual(PaywallSheet.headline, "Unlock Full Fight-Ready Training")
+        XCTAssertEqual(PaywallSheet.headline, "React Faster. Train Harder. Stay Unpredictable.")
         XCTAssertEqual(
             PaywallSheet.subheadline,
-            "Unlock 60-minute random windows, combat voice callouts, round-capped loops, "
-                + "and the full sound arsenal built for pressure drills."
+            "Pro turns every session into live pressure — longer random windows, combat callouts, "
+                + "and member-only sounds."
         )
-        let expectedFooter =
-            "Elite plans from about $4.99–9.99/mo (store price on checkout). Cancel anytime; "
-            + "subscription auto-renews until cancelled."
-        XCTAssertEqual(PaywallSheet.subscriptionFooter, expectedFooter)
+        XCTAssertEqual(PaywallSheet.lifetimeHook, "Pay once. Keep Pro for good.")
         XCTAssertEqual(
             PaywallSheet.featureRows,
             [
-                "Ad-free training — Elite subscription removes rewarded ads",
-                "60-minute random windows for full-length drills",
-                "Combat and MMA voice callouts with live time checks",
-                "Round-capped loops for pad work, sparring, and circuits",
-                "Full sound arsenal — bells, horns, sirens, and more",
-                "Fresh pro audio drops when new packs land",
+                "Full-length 60-minute random windows",
+                "Combat + MMA callouts with live time checks",
+                "Member-only sound arsenal — bells, horns, sirens",
+                "Round-capped loops for pads, sparring, circuits",
+                "Effortless setup — train, don't tinker",
             ]
         )
     }
 
     func testPaywallExperimentVariantLabelsMatchAndroid() {
-        XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: false), "monthly_default")
+        XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: false), "lifetime_default")
         XCTAssertEqual(PaywallExperimentVariants.label(defaultAnnual: true), "annual_default")
         XCTAssertEqual(PostHogExperimentKeys.paywallDefaultPlanAnnual, "paywall_default_plan_annual")
         XCTAssertEqual(PostHogExperimentKeys.paywallValueFraming, "paywall_value_framing")
@@ -41,7 +84,7 @@ final class TimerConfigProClampingTests: XCTestCase {
 
     @MainActor
     func testPaywallOutcomesFirstHeadlineMatchesAndroidExperimentCopy() {
-        XCTAssertEqual(PaywallSheet.headlineOutcomesFirst, "Finish Strong With Full Random Pressure")
+        XCTAssertEqual(PaywallSheet.headlineOutcomesFirst, "Stress Less About Timing. Focus On The Fight.")
     }
 
     func testPaywallFeatureContextExplainsSelectedGateValue() {
@@ -107,27 +150,70 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertFalse(hasAnyPurchasablePaywallPlan(availableProductIDs: []))
     }
 
-    func testSetupUpgradeDefaultsToLifetimePlan() {
+    func testPaywallDefaultsToLifetimeUnlessTheExperimentForcesAnnual() {
+        XCTAssertEqual(initialPaywallPlanSelection(defaultToAnnualExperiment: false), .lifetime)
+        XCTAssertEqual(initialPaywallPlanSelection(defaultToAnnualExperiment: true), .annual)
+    }
+
+    @MainActor
+    func testPricesFallBackToTheUSStorePricesBeforeTheStoreAnswers() {
+        let manager = ProManager()
+        XCTAssertTrue(manager.products.isEmpty)
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.baseProductID), "$59.99")
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.annualProductID), "$29.99")
+        XCTAssertEqual(manager.formattedPrice(for: ProManager.monthlyProductID), "$3.99")
+    }
+
+    func testPaywallTermsDescribeTheSelectedPlanOnly() {
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .setupUpgradeCTA, defaultToAnnualExperiment: false),
-            .lifetime
+            paywallTerms(for: .lifetime, price: "£59.99", hasFreeTrial: false),
+            "One payment of £59.99. No subscription, nothing renews."
         )
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .rangeGate, defaultToAnnualExperiment: false),
-            .annual
+            paywallTerms(for: .annual, price: "£29.99", hasFreeTrial: false),
+            "£29.99 a year. Renews every year until you cancel. Cancel anytime."
         )
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .voiceGate, defaultToAnnualExperiment: false),
-            .annual
+            paywallTerms(for: .annual, price: "£29.99", hasFreeTrial: true),
+            "7 days free, then £29.99 a year. Renews every year until you cancel. Cancel anytime."
         )
         XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .qualifiedTrainingGate, defaultToAnnualExperiment: false),
-            .annual
+            paywallTerms(for: .monthly, price: "£3.99", hasFreeTrial: false),
+            "£3.99 a month. Renews every month until you cancel. Cancel anytime."
         )
-        XCTAssertEqual(
-            initialPaywallPlanSelection(entryPoint: .setupUpgradeCTA, defaultToAnnualExperiment: true),
-            .annual
-        )
+    }
+
+    @MainActor
+    func testConcurrentRestoresShareOneLookupButLaterTapsRefresh() async {
+        let lookup = PurchaseRestoreLookup()
+        let launch = lookup.start { .notFound }
+        let tap = lookup.start { .restored }
+        XCTAssertEqual(launch, tap)
+        let firstResult = await tap.value
+        XCTAssertEqual(firstResult, .notFound)
+
+        let retry = lookup.start { .restored }
+        XCTAssertNotEqual(launch, retry)
+        let freshResult = await retry.value
+        XCTAssertEqual(freshResult, .restored)
+    }
+
+    @MainActor
+    func testRestoreGivesUpOnAStuckLookupAndTheNextTapStartsFresh() async {
+        let lookup = PurchaseRestoreLookup()
+        let slowRead = SlowRead()
+        let launch = lookup.start { await slowRead.run() }
+
+        let first = await lookup.result(within: .milliseconds(100)) { .notFound }
+        XCTAssertEqual(first, .timedOut)
+        XCTAssertFalse(slowRead.finished, "The timeout must not wait for the slow read")
+
+        let second = await lookup.result(within: .seconds(10)) { .restored }
+        XCTAssertEqual(second, .restored)
+
+        // The slow read was not cancelled, so a late StoreKit answer can still unlock Pro.
+        let lateResult = await launch.value
+        XCTAssertEqual(lateResult, .restored)
     }
 
     func testUiTestProLaunchArgumentOverridesEntitlementToBase() {
@@ -150,19 +236,34 @@ final class TimerConfigProClampingTests: XCTestCase {
 
     func testReviewPromptMilestonesAdvancePredictably() {
         XCTAssertNil(reviewPromptMilestone(for: 2))
-        XCTAssertEqual(reviewPromptMilestone(for: 3), 3)
-        XCTAssertEqual(reviewPromptMilestone(for: 9), 3)
+        XCTAssertNil(reviewPromptMilestone(for: 3))
+        XCTAssertEqual(reviewPromptMilestone(for: 4), 4)
+        XCTAssertEqual(reviewPromptMilestone(for: 9), 4)
         XCTAssertEqual(reviewPromptMilestone(for: 10), 10)
         XCTAssertEqual(reviewPromptMilestone(for: 24), 10)
         XCTAssertEqual(reviewPromptMilestone(for: 25), 25)
         XCTAssertEqual(reviewPromptMilestone(for: 74), 50)
     }
 
+    func testReviewMilestoneDoesNotCollideWithQualifiedTrainingPaywall() {
+        let paywallSession = QualifiedTrainingPaywallPolicy.sessionThreshold
+        XCTAssertNil(reviewPromptMilestone(for: paywallSession))
+        XCTAssertFalse(
+            isEligibleForReviewPrompt(
+                completionCount: paywallSession,
+                lastPromptMilestone: 0,
+                lastReviewTimestamp: 0,
+                now: 86_400,
+                minDaysBetweenRequests: 30
+            )
+        )
+    }
+
     func testReviewPromptRequiresNewMilestone() {
         XCTAssertFalse(
             isEligibleForReviewPrompt(
-                completionCount: 4,
-                lastPromptMilestone: 3,
+                completionCount: 5,
+                lastPromptMilestone: 4,
                 lastReviewTimestamp: 0,
                 now: 86_400,
                 minDaysBetweenRequests: 30
@@ -175,7 +276,7 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertFalse(
             isEligibleForReviewPrompt(
                 completionCount: 10,
-                lastPromptMilestone: 3,
+                lastPromptMilestone: 4,
                 lastReviewTimestamp: now - (10 * 86_400),
                 now: now,
                 minDaysBetweenRequests: 30
@@ -188,7 +289,7 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertTrue(
             isEligibleForReviewPrompt(
                 completionCount: 10,
-                lastPromptMilestone: 3,
+                lastPromptMilestone: 4,
                 lastReviewTimestamp: now - (31 * 86_400),
                 now: now,
                 minDaysBetweenRequests: 30
@@ -341,5 +442,33 @@ final class TimerConfigProClampingTests: XCTestCase {
 
         XCTAssertEqual(clamped.minSeconds, RandomTimer.TimerConfig.maxSecondsFree)
         XCTAssertEqual(clamped.maxSeconds, RandomTimer.TimerConfig.maxSecondsFree)
+    }
+
+    func testEffectiveTrainingStreakExpiresAfterMissedDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 12))!
+        let sameDay = calendar.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 8))!
+        let yesterday = calendar.date(from: DateComponents(year: 2027, month: 1, day: 9, hour: 21))!
+        let twoDaysAgo = calendar.date(from: DateComponents(year: 2027, month: 1, day: 8, hour: 21))!
+
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: sameDay, now: now, calendar: calendar), 5)
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: yesterday, now: now, calendar: calendar), 5)
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: twoDaysAgo, now: now, calendar: calendar), 0)
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: nil, now: now, calendar: calendar), 0)
+    }
+}
+
+/// Answers after 3 seconds and ignores cancellation, like a StoreKit read that hangs.
+@MainActor
+private final class SlowRead {
+    private(set) var finished = false
+
+    func run() async -> ProRestoreResult {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { continuation.resume() }
+        }
+        finished = true
+        return Task.isCancelled ? .timedOut : .restored
     }
 }

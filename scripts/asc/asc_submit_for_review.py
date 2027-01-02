@@ -16,12 +16,17 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Optional
 
 from scripts.asc.asc_client import APP_STORE_CONNECT_API, ASCClient, AscClientError
+from scripts.asc.asc_release_type import apply_release_type
 
 FASTLANE_METADATA_DIR = os.path.join("native-ios", "fastlane", "metadata")
 IOS_INFO_PLIST_PATH = os.path.join("native-ios", "RandomTimer", "Info.plist")
 SUBSCRIPTION_REVIEW_DOC_URL = (
     "https://developer.apple.com/documentation/appstoreconnectapi/"
     "submitting-subscriptions-and-subscription-groups-for-app-review"
+)
+TESTER_UNLOCK_REVIEW_NOTE = (
+    "Tester unlock: in TestFlight and App Review installs, holding the Pro screen headline for 8 seconds unlocks Pro "
+    "for testing. It does nothing in the App Store version."
 )
 BACKGROUND_AUDIO_REVIEW_NOTE = (
     "Background audio testing: This build declares UIBackgroundModes=audio because Random Tactical Timer plays "
@@ -378,7 +383,11 @@ def verify_screenshots(counts: dict[str, int]) -> None:
         )
 
 
-def select_valid_build_id(client: ASCClient, app_id: str, marketing_version: str) -> str:
+def select_valid_build_id(
+    client: ASCClient, app_id: str, marketing_version: str, build_number: str
+) -> str:
+    """Return the id of one named build, never a newer upload of the same version."""
+    wanted = f"build {build_number} of version {marketing_version}"
     # /builds can be large; page until we find a VALID build for the desired marketing version.
     # We cap the scan to a reasonable upper bound to avoid runaway API calls.
     max_builds_to_scan = 500
@@ -408,14 +417,14 @@ def select_valid_build_id(client: ASCClient, app_id: str, marketing_version: str
             pv = pre.get(rel.get("id"))
             if pv != marketing_version:
                 continue
-            if attrs.get("processingState") == "VALID":
-                return b["id"]
-
-            if scanned >= max_builds_to_scan:
-                die(f"No VALID TestFlight build found for version {marketing_version} after scanning {scanned} builds.")
+            if attrs.get("version") != build_number:
+                continue
+            if attrs.get("processingState") != "VALID":
+                die(f"TestFlight {wanted} is not VALID: {attrs.get('processingState')}")
+            return b["id"]
 
         if scanned >= max_builds_to_scan:
-            die(f"No VALID TestFlight build found for version {marketing_version} after scanning {scanned} builds.")
+            die(f"TestFlight {wanted} not found after scanning {scanned} builds.")
 
         next_url = (data.get("links") or {}).get("next")
         if not next_url:
@@ -427,8 +436,13 @@ def select_valid_build_id(client: ASCClient, app_id: str, marketing_version: str
         next_path = next_url
         next_params = {}
 
-    die(f"No VALID TestFlight build found for version {marketing_version}.")
+    die(f"TestFlight {wanted} not found.")
     raise AssertionError("unreachable")
+
+
+def attached_build_id(client: ASCClient, version_id: str) -> str:
+    data = client.request("GET", f"/appStoreVersions/{version_id}/relationships/build")
+    return (data.get("data") or {}).get("id", "")
 
 
 def attach_build(client: ASCClient, version_id: str, build_id: str) -> None:
@@ -762,6 +776,24 @@ def ensure_background_audio_review_note(
         attrs={"notes": notes},
     )
     info("Updated App Review notes with background-audio test instructions.")
+
+
+def ensure_tester_unlock_review_note(client: ASCClient, version_id: str) -> None:
+    detail = client.request("GET", f"/appStoreVersions/{version_id}/appStoreReviewDetail").get("data") or {}
+    current_notes = ((detail.get("attributes") or {}).get("notes") or "").strip()
+    if TESTER_UNLOCK_REVIEW_NOTE in current_notes:
+        return
+    detail_id = detail.get("id") or ""
+    if not detail_id:
+        die("App Review detail is missing an id; cannot add the tester unlock review note.")
+    patch_resource_attributes(
+        client,
+        path=f"/appStoreReviewDetails/{detail_id}",
+        type_name="appStoreReviewDetails",
+        resource_id=detail_id,
+        attrs={"notes": f"{current_notes}\n\n{TESTER_UNLOCK_REVIEW_NOTE}".strip()},
+    )
+    info("Added the tester unlock to the App Review notes.")
 
 
 def _list_app_infos(client: ASCClient, app_id: str) -> list[dict[str, Any]]:
@@ -1154,6 +1186,15 @@ def submit_for_review(client: ASCClient, app_id: str, version_id: str, *, attach
     )
 
 
+def hold_for_manual_release(client: ASCClient, version_id: str) -> None:
+    """Make an approved version wait for a person instead of going live by itself."""
+    try:
+        result = apply_release_type(client, version_id=version_id, release_type="MANUAL")
+    except AscClientError as exc:
+        die(f"Could not set manual release, so the version could go live by itself after approval: {exc}")
+    info(f"Release type: {result}")
+
+
 def get_version_state(client: ASCClient, version_id: str) -> str:
     data = client.request(
         "GET",
@@ -1182,6 +1223,8 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Submit an App Store version for review (App Store Connect API).")
     p.add_argument("--bundle-id", default="com.igorganapolsky.randomtimer")
     p.add_argument("--version", required=True, help="CFBundleShortVersionString to submit (e.g. 1.1.0).")
+    p.add_argument("--build-number", default="",
+                   help="CFBundleVersion of the tested build. Required to submit.")
     p.add_argument("--locale", default="en-US")
     p.add_argument("--dry-run", action="store_true", help="Run preflight only; do not attach/submit.")
     p.add_argument("--wait", action="store_true", help="Wait and read back submitted state.")
@@ -1211,6 +1254,8 @@ def main() -> int:
     info(f"App Store version id={version_id} state={state}")
     verify_review_detail(client, version_id)
     ensure_background_audio_review_note(client, version_id)
+    if not args.dry_run:
+        ensure_tester_unlock_review_note(client, version_id)
     verify_age_rating(client, app_id, version_id)
 
     # If already in a submitted/in-review state, do nothing — unless attaching subscriptions.
@@ -1219,7 +1264,12 @@ def main() -> int:
             info(f"Already submitted ({state}) but --attach-subscriptions requested; will cancel and recreate.")
         else:
             info(f"Already submitted: {state}")
+            if state in ("WAITING_FOR_REVIEW", "IN_REVIEW") and not args.dry_run:
+                hold_for_manual_release(client, version_id)
             return 0
+
+    if not args.dry_run and not args.build_number:
+        die("Pass --build-number with the tested build; the newest upload may not be the tested one.")
 
     locale_codes = list_app_store_version_locale_codes(client, version_id)
     if not locale_codes:
@@ -1253,12 +1303,16 @@ def main() -> int:
         info("Dry-run mode: preflight passed; skipping build attach + submission.")
         return 0
 
-    build_id = select_valid_build_id(client, app_id, args.version)
+    build_id = select_valid_build_id(client, app_id, args.version, args.build_number)
     # Skip build attachment if version is already submitted (build already attached)
     if state not in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "READY_FOR_SALE"):
         attach_build(client, version_id, build_id)
+    elif attached_build_id(client, version_id) != build_id:
+        die(f"Version is {state} with another build than {args.build_number}; not resubmitting it.")
     else:
-        info(f"Version is {state}; skipping build attachment (already attached).")
+        info(f"Version is {state}; build {args.build_number} is already attached.")
+    if state not in ("PENDING_DEVELOPER_RELEASE", "READY_FOR_SALE"):
+        hold_for_manual_release(client, version_id)
     submit_for_review(client, app_id, version_id, attach_subscriptions=args.attach_subscriptions)
 
     if args.wait:

@@ -1,1 +1,1 @@
-Random Tactical Timer
+Random Tactical Interval Timer

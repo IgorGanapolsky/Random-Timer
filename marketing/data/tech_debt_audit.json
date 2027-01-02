@@ -1,0 +1,56 @@
+{
+  "audit_id": "tech-debt-2026-09-14",
+  "generated_at": "2026-09-14T18:28:50Z",
+  "scope": "phase1_hygiene_plus_phase2_coverage",
+  "claim_full_line_by_line": false,
+  "reason_not_complete": "Monorepo-scale line-by-line + 100% coverage is multi-sprint; Phases 1-2 close hygiene risk and raise scripts coverage 67%→70%.",
+  "baseline": {
+    "tracked_files": 1614,
+    "python_scripts_coverage_percent_before": 67,
+    "python_scripts_coverage_percent_after": 70,
+    "python_tests_passed_after": 1561,
+    "ci_cov_fail_under_before": 66,
+    "ci_cov_fail_under_after": 68,
+    "hygiene_check": "PASS"
+  },
+  "protected_systems": {
+    "rose_lite_session": "present but cells empty / not verified",
+    "orchestration": "not mutated",
+    "ci_gate": "python --cov-fail-under=68; local 70% with 1561 passed"
+  },
+  "phase1_fixes": [
+    "gitignore .tmp/ and .venv-audit/",
+    "rename .claude/GEMINI.md -> .claude/pr-hygiene-session.md",
+    "hygiene contract test requires .tmp/ ignore"
+  ],
+  "phase2_fixes": [
+    "test_aso_keyword_rotation.py",
+    "test_posthog_dashboard.py",
+    "test_backlinks_referral_generators.py",
+    "test_generate_monthly_audio_pack.py",
+    "raise CI cov-fail-under 66->68"
+  ],
+  "new_tests_added": 24,
+  "files_deleted": [],
+  "files_renamed": [
+    {
+      "from": ".claude/GEMINI.md",
+      "to": ".claude/pr-hygiene-session.md",
+      "justification": "Misnamed; canonical Gemini is docs/GEMINI.md"
+    }
+  ],
+  "rag_entries_cleaned": 0,
+  "gaps_remaining": [
+    "complete_all_declarations.py Playwright automation untested at unit level",
+    "stale dated audit docs not archived yet",
+    "Android/iOS coverage read-back",
+    "dead-code deletes need import-graph evidence",
+    "100% coverage not achieved"
+  ],
+  "follow_up_waves": [
+    "Wave3: archive stale dated audit docs",
+    "Wave4: Android/iOS unit coverage report read-back",
+    "Wave5: dead-code delete with import-graph evidence",
+    "Wave6: continue script coverage toward 75%+"
+  ]
+}

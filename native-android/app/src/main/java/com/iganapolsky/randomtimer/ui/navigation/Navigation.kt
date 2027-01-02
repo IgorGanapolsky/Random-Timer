@@ -1,6 +1,7 @@
 package com.iganapolsky.randomtimer.ui.navigation
 
 import android.app.Activity
+import android.content.Intent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,7 +25,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.iganapolsky.randomtimer.analytics.AnalyticsScreens
 import com.iganapolsky.randomtimer.analytics.PaywallValueFraming
+import com.iganapolsky.randomtimer.billing.PaywallPlanPriceInfo
 import com.iganapolsky.randomtimer.billing.ProManager
+import com.iganapolsky.randomtimer.billing.ProRestoreResult
 import com.iganapolsky.randomtimer.monetization.QualifiedTrainingPaywallPolicy
 import com.iganapolsky.randomtimer.monetization.QualifiedTrainingPaywallStore
 import com.iganapolsky.randomtimer.ui.screens.ActiveTimerScreen
@@ -32,14 +35,15 @@ import com.iganapolsky.randomtimer.ui.screens.PAYWALL_BILLING_REFRESH_DELAY_MS
 import com.iganapolsky.randomtimer.ui.screens.PAYWALL_BILLING_REFRESH_MAX_ATTEMPTS
 import com.iganapolsky.randomtimer.ui.screens.PaywallBillingSnapshot
 import com.iganapolsky.randomtimer.ui.screens.PaywallSheet
-import com.iganapolsky.randomtimer.ui.screens.shouldContinuePaywallBillingRefresh
-import kotlinx.coroutines.delay
-import com.iganapolsky.randomtimer.ui.screens.isPaywallPurchaseAllowed
 import com.iganapolsky.randomtimer.ui.screens.TimerSetupScreen
+import com.iganapolsky.randomtimer.ui.screens.isPaywallPurchaseAllowed
+import com.iganapolsky.randomtimer.ui.screens.shouldContinuePaywallBillingRefresh
 import com.iganapolsky.randomtimer.ui.viewmodel.TimerViewModel
-import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed class Screen(
     val route: String,
@@ -59,6 +63,9 @@ internal fun paywallEntryPointForFeature(feature: String): String =
         QualifiedTrainingPaywallPolicy.FEATURE_GATE -> QualifiedTrainingPaywallPolicy.ENTRY_POINT
         else -> "unknown"
     }
+
+/** Same limit as the iPhone app, so Restore can never spin forever. */
+private const val RESTORE_TIMEOUT_MS = 20_000L
 
 @Composable
 fun RandomTimerNavHost(
@@ -84,7 +91,9 @@ fun RandomTimerNavHost(
     var showPaywall by remember { mutableStateOf(false) }
     var proPrice by remember { mutableStateOf("$29.99") }
     var monthlyPrice by remember { mutableStateOf("$3.99") }
-    var lifetimePrice by remember { mutableStateOf("$4.99") }
+    var lifetimePrice by remember { mutableStateOf(ProManager.FALLBACK_LIFETIME_PRICE) }
+    var annualPriceInfo by remember { mutableStateOf<PaywallPlanPriceInfo?>(null) }
+    var monthlyPriceInfo by remember { mutableStateOf<PaywallPlanPriceInfo?>(null) }
     var paywallEntryPoint by remember { mutableStateOf("unknown") }
     var paywallTrialEligibilityByProductId by remember { mutableStateOf(emptyMap<String, Boolean>()) }
     var paywallAvailableProductIds by remember { mutableStateOf(emptySet<String>()) }
@@ -94,23 +103,29 @@ fun RandomTimerNavHost(
     var paywallValueFramingVariant by remember { mutableStateOf(PaywallValueFraming.CONTROL) }
     val qualifiedTrainingPaywallStore = remember { QualifiedTrainingPaywallStore(context) }
 
+    suspend fun loadPaywallPrices() {
+        proPrice = viewModel.proManager.getFormattedPrice(ProManager.PRO_PRODUCT_ID)
+        monthlyPrice = viewModel.proManager.getFormattedMonthlyPrice()
+        lifetimePrice = viewModel.proManager.getFormattedPrice(ProManager.BASE_PRODUCT_ID)
+        annualPriceInfo = viewModel.proManager.getCachedPlanPriceInfo(ProManager.ELITE_PRODUCT_ID)
+        monthlyPriceInfo = viewModel.proManager.getCachedPlanPriceInfo(ProManager.MONTHLY_PRODUCT_ID)
+        paywallTrialEligibilityByProductId =
+            mapOf(
+                ProManager.MONTHLY_PRODUCT_ID to
+                    viewModel.proManager.hasFreeTrialOffer(ProManager.MONTHLY_PRODUCT_ID),
+                ProManager.ELITE_PRODUCT_ID to
+                    viewModel.proManager.hasFreeTrialOffer(ProManager.ELITE_PRODUCT_ID),
+            )
+    }
+
     fun presentPaywallForFeature(feature: String) {
         viewModel.trackFeatureGateHit(feature)
         scope.launch {
-            proPrice = viewModel.proManager.getFormattedPrice(ProManager.PRO_PRODUCT_ID)
-            monthlyPrice = viewModel.proManager.getFormattedMonthlyPrice()
-            lifetimePrice = viewModel.proManager.getFormattedPrice(ProManager.BASE_PRODUCT_ID)
             paywallAvailableProductIds = viewModel.proManager.availablePaywallProductIds()
+            loadPaywallPrices()
             paywallBillingCatalogProbed = true
             paywallBillingReady = viewModel.proManager.isBillingClientReady()
             paywallEntryPoint = paywallEntryPointForFeature(feature)
-            paywallTrialEligibilityByProductId =
-                mapOf(
-                    ProManager.MONTHLY_PRODUCT_ID to
-                        viewModel.proManager.hasFreeTrialOffer(ProManager.MONTHLY_PRODUCT_ID),
-                    ProManager.ELITE_PRODUCT_ID to
-                        viewModel.proManager.hasFreeTrialOffer(ProManager.ELITE_PRODUCT_ID),
-                )
             paywallDefaultToAnnual =
                 suspendCoroutine { cont ->
                     viewModel.resolvePaywallDefaultAnnualExperiment { enabled ->
@@ -264,6 +279,17 @@ fun RandomTimerNavHost(
                     },
                     onLoopToggle = viewModel::updateLoopSetting,
                     onVoiceToggle = viewModel::updateVoiceSetting,
+                    onSilence = viewModel::silenceAlarm,
+                    totalSessions = viewModel.totalSessions,
+                    currentStreak = viewModel.currentStreak,
+                    onShareDrill = { shareMessage ->
+                        val sendIntent =
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareMessage)
+                            }
+                        context.startActivity(Intent.createChooser(sendIntent, "Share Drill"))
+                    },
                 )
             }
         }
@@ -279,6 +305,7 @@ fun RandomTimerNavHost(
         if (!showPaywall) return@LaunchedEffect
         repeat(PAYWALL_BILLING_REFRESH_MAX_ATTEMPTS) { attempt ->
             paywallAvailableProductIds = viewModel.proManager.availablePaywallProductIds()
+            loadPaywallPrices()
             paywallBillingReady = viewModel.proManager.isBillingClientReady()
             paywallBillingCatalogProbed = true
             val snapshot =
@@ -301,6 +328,8 @@ fun RandomTimerNavHost(
     }
 
     if (showPaywall) {
+        var isRestoring by remember { mutableStateOf(false) }
+        var restoreProblem by remember { mutableStateOf<ProRestoreResult?>(null) }
         PaywallSheet(
             entryPoint = paywallEntryPoint,
             proPrice = proPrice,
@@ -312,6 +341,18 @@ fun RandomTimerNavHost(
             availableProductIds = paywallAvailableProductIds,
             billingCatalogProbed = paywallBillingCatalogProbed,
             billingReady = paywallBillingReady,
+            annualPriceInfo = annualPriceInfo,
+            monthlyPriceInfo = monthlyPriceInfo,
+            onPreviewVoice = { viewModel.previewCommandCue(config.voiceGender) },
+            onRetryLoadPlans = {
+                scope.launch {
+                    paywallBillingCatalogProbed = false
+                    paywallAvailableProductIds = viewModel.proManager.availablePaywallProductIds()
+                    loadPaywallPrices()
+                    paywallBillingReady = viewModel.proManager.isBillingClientReady()
+                    paywallBillingCatalogProbed = true
+                }
+            },
             onPlanSelected = { plan, productId, selectionSource ->
                 viewModel.trackPaywallOfferSelected(
                     entryPoint = paywallEntryPoint,
@@ -365,12 +406,22 @@ fun RandomTimerNavHost(
             },
             onRestore = {
                 scope.launch {
-                    val restored = viewModel.proManager.restorePurchasesFromPaywall(paywallEntryPoint)
-                    if (restored) {
+                    isRestoring = true
+                    val result =
+                        withTimeoutOrNull(RESTORE_TIMEOUT_MS) {
+                            viewModel.proManager.restorePurchasesFromPaywall(paywallEntryPoint)
+                        } ?: ProRestoreResult.FAILED
+                    isRestoring = false
+                    if (result == ProRestoreResult.RESTORED) {
                         showPaywall = false
+                    } else {
+                        restoreProblem = result
                     }
                 }
             },
+            isRestoring = isRestoring,
+            restoreProblem = restoreProblem,
+            onRestoreProblemSeen = { restoreProblem = null },
             onDismiss = {
                 viewModel.trackPaywallDismissed(paywallEntryPoint)
                 showPaywall = false

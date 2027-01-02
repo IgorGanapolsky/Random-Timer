@@ -77,9 +77,9 @@ def test_timer_defaults_match_across_mobile_platforms():
 
     assert "minSeconds = TimeRangeAdjuster.DEFAULT_MIN_SECONDS" in android_config
     assert "maxSeconds = 30" in android_config
-    assert "private fun Preferences.toTimerConfig()" in android_repository
+    assert "private fun Preferences.toStoredConfig()" in android_repository
     assert android_repository.count("maxSeconds = this[KEY_MAX_SECONDS] ?: 30") == 1
-    assert android_repository.count("preferences.toTimerConfig()") == 2
+    assert android_repository.count("preferences.toStoredConfig()") == 2
     assert "public static let minimumFloorSeconds = 5" in ios_models
     assert re.search(r"minSeconds: Int = minimumFloorSeconds,\n\s*maxSeconds: Int = 30,", ios_models)
     assert "maxSecondsFree = 300" in ios_models
@@ -176,15 +176,61 @@ def test_hidden_debug_unlock_holds_for_8_seconds_and_unlocks_pro():
     android_navigation = ANDROID_NAVIGATION.read_text(encoding="utf-8")
     ios_paywall = IOS_PAYWALL.read_text(encoding="utf-8")
 
-    assert "Unlock Full Fight-Ready Training" in android_paywall
+    assert "React Faster. Train Harder. Stay Unpredictable." in android_paywall
     assert "holdForHiddenUnlock" in android_paywall and "8_000" in android_paywall
-    assert "Unlock Full Fight-Ready Training" in ios_paywall
+    assert "React Faster. Train Harder. Stay Unpredictable." in ios_paywall
     assert "highPriorityGesture" in ios_paywall
     assert "LongPressGesture(minimumDuration: Self.hiddenUnlockHoldDuration" in ios_paywall
     assert "triggerDebugUnlock()" in ios_paywall
     assert "unlockProForDebug" in android_navigation
     assert "unlockProForDebug" in ios_paywall
 
+
+def test_hidden_unlock_works_for_testers_but_not_in_store_builds():
+    android = ROOT / "native-android/app"
+    ios_pro_manager = (ROOT / "native-ios/RandomTimer/Sources/Services/ProManager.swift").read_text(encoding="utf-8")
+    android_pro_manager = (
+        android / "src/main/java/com/iganapolsky/randomtimer/billing/ProManager.kt"
+    ).read_text(encoding="utf-8")
+    gradle = (android / "build.gradle.kts").read_text(encoding="utf-8")
+    workflows = {
+        path.name: path.read_text(encoding="utf-8") for path in (ROOT / ".github/workflows").glob("*.yml")
+    }
+
+    assert "sandbox" in ios_pro_manager
+    assert "isDebugBuild || isTesterBuild" in android_pro_manager
+    assert 'it.name == "packageReleaseBundle"' in gradle and "throw GradleException" in gradle
+    tester_lines = [
+        (name, line) for name, text in workflows.items() for line in text.splitlines() if "testerUnlock" in line
+    ]
+    assert [name for name, _ in tester_lines] == ["internal-distribution.yml"]
+    assert "assembleRelease" in tester_lines[0][1] and "bundle" not in tester_lines[0][1]
+
+
+def test_plans_are_listed_in_the_same_order():
+    android = ANDROID_PAYWALL.read_text(encoding="utf-8")
+    ios = IOS_PAYWALL.read_text(encoding="utf-8")
+    order = ["Lifetime", "Annual", "Monthly"]
+
+    assert re.findall(r'title = "(Lifetime|Annual|Monthly)"', android) == order
+    assert re.findall(r'title: "(Lifetime|Annual|Monthly)"', ios) == order
+
+
+def test_screen_reader_labels_match():
+    android = ANDROID_SETUP_SCREEN.read_text(encoding="utf-8")
+    ios = IOS_SETUP_SCREEN.read_text(encoding="utf-8")
+
+    for label in (
+        "Decrease minimum",
+        "Increase minimum",
+        "Decrease maximum",
+        "Increase maximum",
+        "Preview Voice Callouts",
+        "Unlock Voice Callouts",
+        "Unlock Sound Arsenal",
+    ):
+        assert f'"{label}"' in android, label
+        assert f'"{label}"' in ios, label
 
 def test_voice_preview_actions_and_copy_match_across_mobile_platforms():
     android_setup = ANDROID_SETUP_SCREEN.read_text(encoding="utf-8")
@@ -304,3 +350,15 @@ def test_mobile_clients_point_to_the_same_remote_pro_audio_manifest():
     expected_url = "https://raw.githubusercontent.com/IgorGanapolsky/Random-Timer/develop/content/pro_audio/runtime/latest.json"
     assert expected_url in android_build
     assert expected_url in ios_info
+
+
+def test_rest_options_match_across_mobile_platforms():
+    android = re.search(
+        r"REST_OPTIONS = listOf\(([^)]+)\)",
+        (ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/domain/model/TimerConfig.kt").read_text(),
+    )
+    ios = re.search(
+        r"restOptions = \[([^\]]+)\]", (ROOT / "native-ios/SharedModels/TimerModels.swift").read_text()
+    )
+    assert android and ios
+    assert android.group(1) == ios.group(1)

@@ -43,6 +43,49 @@ class GenerateIosStoreCreativesTests(unittest.TestCase):
             self.assertEqual(out.size, (300, 600))
             self.assertNotEqual(original_bytes, (shots_dir / "1_setup.png").read_bytes())
 
+    def test_generate_uses_the_newest_capture_folder(self):
+        with tempfile.TemporaryDirectory() as td:
+            shots_dir = self._seed_screenshots(Path(td))
+            for stamp in ("20260317_085115", "20261222_220000"):
+                folder = shots_dir / "originals" / "_backup" / stamp
+                folder.mkdir(parents=True)
+                Image.new("RGB", (300, 600)).save(folder / "iphone_setup_raw.png")
+
+            source = creatives._resolve_source_path(
+                shots_dir, creatives.CREATIVE_COPY["1_setup.png"].source_candidates
+            )
+
+            self.assertEqual(source.parent.name, "20261222_220000")
+
+    def _render(self, name: str, size: tuple[int, int]) -> tuple[Image.Image, Image.Image]:
+        """Render a screen with a green top strip and a blue bottom strip."""
+        source = Image.new("RGB", size, (128, 128, 128))
+        strip = size[1] // 10
+        source.paste((0, 255, 0), (0, 0, size[0], strip))
+        source.paste((0, 0, 255), (0, size[1] - strip, size[0], size[1]))
+        return source, creatives._render_one(source, creatives.CREATIVE_COPY[name])
+
+    def test_whole_app_screen_is_visible(self):
+        for name in creatives.CREATIVE_COPY:
+            size = (2064, 2752) if "ipad" in name else (1320, 2868)
+            with self.subTest(name=name):
+                _, out = self._render(name, size)
+                column = [out.getpixel((size[0] // 2, y)) for y in range(size[1])]
+                green = sum(p == (0, 255, 0) for p in column)
+                blue = sum(p == (0, 0, 255) for p in column)
+                self.assertGreater(green, 50)
+                self.assertAlmostEqual(green, blue, delta=3)
+
+    def test_badge_is_not_covered_by_the_app_screen(self):
+        for name in creatives.CREATIVE_COPY:
+            size = (2064, 2752) if "ipad" in name else (1320, 2868)
+            with self.subTest(name=name):
+                _, out = self._render(name, size)
+                x = int(size[0] * 0.08) + 18
+                rows = [y for y in range(size[1]) if out.getpixel((x, y)) == (220, 38, 38)]
+                self.assertTrue(rows)
+                self.assertLess(max(rows), int(size[1] * 0.34) - 4)
+
     def test_generate_fails_when_required_source_is_missing(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)

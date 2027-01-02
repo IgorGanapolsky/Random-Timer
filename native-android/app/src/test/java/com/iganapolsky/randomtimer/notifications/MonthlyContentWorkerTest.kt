@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
+import androidx.work.testing.TestListenableWorkerBuilder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -18,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import java.util.Calendar
+import java.util.GregorianCalendar
 
 @RunWith(RobolectricTestRunner::class)
 class MonthlyContentWorkerTest {
@@ -35,29 +37,32 @@ class MonthlyContentWorkerTest {
     }
 
     @Test
-    fun `doWork shows dynamic notification on 1st when Pro`() = runBlocking {
-        mockkStatic(Calendar::class)
-        val calendar = mockk<Calendar>()
-        every { Calendar.getInstance() } returns calendar
-        every { calendar.get(Calendar.DAY_OF_MONTH) } returns 1
+    fun `Android can create the worker by itself`() = runBlocking {
+        // WorkManager only looks for a (Context, WorkerParameters) constructor.
+        val worker = TestListenableWorkerBuilder.from(context, MonthlyContentWorker::class.java).build()
 
-        val worker =
-            MonthlyContentWorker(
-                context,
-                mockk(relaxed = true),
-                calendarProvider = { calendar },
-                isProProvider = { true },
-                releaseMonthProvider = { "2026-05" },
-            )
-        val result = worker.doWork()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+    }
 
-        assertEquals(ListenableWorker.Result.success(), result)
+    @Test
+    fun `a pack from this month is announced on the 1st`() = runBlocking {
+        runWorkerOn(GregorianCalendar(2026, Calendar.MAY, 1), releaseMonth = "2026-05")
 
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val shadowNotificationManager = Shadows.shadowOf(notificationManager)
-        assertEquals(1, shadowNotificationManager.size())
-        val notification = shadowNotificationManager.getNotification(MonthlyContentWorker.NOTIFICATION_ID)
-        assertEquals("New Audio Drops for May 2026", notification.extras.getString("android.title"))
+        assertEquals(listOf("New Audio Drops for May 2026"), shownTitles())
+    }
+
+    @Test
+    fun `a pack from an earlier month is not announced as new`() = runBlocking {
+        runWorkerOn(GregorianCalendar(2027, Calendar.JANUARY, 1), releaseMonth = "2026-07")
+
+        assertEquals(emptyList<String>(), shownTitles())
+    }
+
+    @Test
+    fun `a pack from the same month a year ago is not announced as new`() = runBlocking {
+        runWorkerOn(GregorianCalendar(2027, Calendar.JULY, 1), releaseMonth = "2026-07")
+
+        assertEquals(emptyList<String>(), shownTitles())
     }
 
     @Test
@@ -100,5 +105,26 @@ class MonthlyContentWorkerTest {
         assertEquals(ListenableWorker.Result.success(), result)
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         assertEquals(0, Shadows.shadowOf(notificationManager).size())
+    }
+
+    private suspend fun runWorkerOn(
+        today: Calendar,
+        releaseMonth: String,
+    ) {
+        val worker =
+            MonthlyContentWorker(
+                context,
+                mockk(relaxed = true),
+                calendarProvider = { today },
+                isProProvider = { true },
+                releaseMonthProvider = { releaseMonth },
+            )
+
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+    }
+
+    private fun shownTitles(): List<String?> {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return Shadows.shadowOf(manager).allNotifications.map { it.extras.getString("android.title") }
     }
 }

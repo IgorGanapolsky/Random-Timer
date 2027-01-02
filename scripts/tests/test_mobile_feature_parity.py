@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 ANDROID_TIMER_CONFIG = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/domain/model/TimerConfig.kt"
 ANDROID_PAYWALL = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/screens/PaywallSheet.kt"
+ANDROID_LEGAL_LINKS = (
+    ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/components/LegalLinks.kt"
+)
 ANDROID_SETUP = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/screens/TimerSetupScreen.kt"
 ANDROID_VIEWMODEL = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/ui/viewmodel/TimerViewModel.kt"
 ANDROID_SOUND_PREVIEW = ROOT / "native-android/app/src/main/java/com/iganapolsky/randomtimer/domain/SoundPreviewManager.kt"
@@ -64,9 +67,9 @@ def test_paywall_hidden_unlock_is_on_title_and_unlocks_pro_not_elite():
     android_source = _read(ANDROID_PAYWALL)
     ios_paywall = _read(IOS_PAYWALL)
 
-    assert "Unlock Full Fight-Ready Training" in android_source and "holdForHiddenUnlock" in android_source
+    assert "React Faster. Train Harder. Stay Unpredictable." in android_source and "holdForHiddenUnlock" in android_source
     assert "8_000L" in android_source
-    assert "Unlock Full Fight-Ready Training" in ios_paywall and "highPriorityGesture" in ios_paywall
+    assert "React Faster. Train Harder. Stay Unpredictable." in ios_paywall and "highPriorityGesture" in ios_paywall
     assert "LongPressGesture(minimumDuration: Self.hiddenUnlockHoldDuration" in ios_paywall
     assert "triggerDebugUnlock()" in ios_paywall
     assert "unlockProForDebug" in ios_paywall
@@ -78,15 +81,34 @@ def test_paywall_single_offer_parity():
     ios_paywall = _read(IOS_PAYWALL)
 
     assert "Elite Tactical" not in android_paywall
-    assert "Unlock Full Fight-Ready Training" in android_paywall
-    assert "Unlock Full Fight-Ready Training" in ios_paywall
-    assert "Unlock 60-minute random windows" in android_paywall
-    assert "Unlock 60-minute random windows" in ios_paywall
+    assert "React Faster. Train Harder. Stay Unpredictable." in android_paywall
+    assert "React Faster. Train Harder. Stay Unpredictable." in ios_paywall
+    assert "Full-length 60-minute random windows" in android_paywall
+    assert "Full-length 60-minute random windows" in ios_paywall
+    assert "Pay once. Keep Pro for good." in android_paywall
+    assert "Pay once. Keep Pro for good." in ios_paywall
+    # The App Store returns no monthly plan, and prices differ by country, so no fixed price in the copy.
+    assert "$3.99/mo or" not in android_paywall
+    assert "$3.99/mo or" not in ios_paywall
     assert "Start Monthly" in android_paywall
     assert "Start Annual" in android_paywall
     assert "Start Monthly" in ios_paywall
     assert "Start Annual" in ios_paywall
     assert "Unlock Lifetime" in ios_paywall
+
+
+def test_plan_cards_distinguish_lifetime_from_a_subscription():
+    ios = _read(IOS_PAYWALL)
+    android = _read(ANDROID_PAYWALL)
+    for screen in (ios, android):
+        assert '"No renewal"' in screen
+        assert '"best value"' not in screen.lower()
+        assert "Instant unlock · Cancel anytime" not in screen
+    # StoreKit may have no products yet when the paywall opens in the simulator.
+    assert ios.index('Text("CHOOSE A PLAN")') < ios.index('Text(Self.featureTitle)')
+    assert 'Button("Retry loading plans")' in ios
+    assert 'if hasPurchasablePaywallPlan(.annual,' in ios
+    assert 'role = Role.RadioButton' in android
 
 
 def test_paywall_purchase_cta_reemits_current_plan_selection_before_purchase():
@@ -130,7 +152,7 @@ def test_paywall_sticky_chrome_keeps_primary_cta_outside_scroll():
     assert ".verticalScroll(" in android_paywall
     assert android_paywall.index("bottomBar = {") < android_paywall.index("PrimaryButton(")
     assert "ModalBottomSheet(" in android_paywall
-    for label in ("Restore purchase", "Privacy Policy", "Start Monthly", "Start Annual"):
+    for label in ("Restore purchase", "LegalLinks()", "Start Monthly", "Start Annual"):
         assert label in android_paywall
 
     assert "paywallStickyChrome" in ios_paywall
@@ -143,6 +165,18 @@ def test_paywall_sticky_chrome_keeps_primary_cta_outside_scroll():
     assert "PrimaryButton(title: ctaButtonTitle)" in ios_paywall
     for label in ("Restore purchase", "Privacy Policy", "Terms of Use (EULA)", "Start Monthly", "Start Annual"):
         assert label in ios_paywall
+
+
+def test_privacy_and_terms_are_in_settings_for_pro_owners():
+    """Pro owners never see the paywall, so its links must be in Settings too."""
+    android_setup = _read(ANDROID_SETUP)
+    ios_setup = _read(IOS_SETUP)
+    assert "LegalLinks()" in android_setup[android_setup.index('FullHeightSheet(title = "Settings"') :]
+    ios_settings = ios_setup[ios_setup.index("private var settingsSheet") :]
+    assert "LegalLinks()" in ios_settings[: ios_settings.index('.navigationTitle("Settings")')]
+    for source in (_read(ANDROID_LEGAL_LINKS), _read(IOS_PAYWALL)):
+        assert "https://igorganapolsky.github.io/Random-Timer/privacy-policy/" in source
+        assert "https://igorganapolsky.github.io/Random-Timer/eula/" in source
 
 
 def test_voice_callouts_present_on_both_platforms():
@@ -239,11 +273,11 @@ def test_sound_arsenal_copy_and_purchase_path_are_normalized_for_pro():
     assert '.accessibilityLabel("Unlock Sound Arsenal")' in ios_setup
     android_paywall_norm = _android_paywall_em_dash_normalized(android_paywall)
     for expected in (
-        "60-minute random windows for full-length drills",
-        "Combat and MMA voice callouts with live time checks",
-        "Round-capped loops for pad work, sparring, and circuits",
-        "Full sound arsenal — bells, horns, sirens, and more",
-        "Fresh pro audio drops when new packs land",
+        "Full-length 60-minute random windows",
+        "Combat + MMA callouts with live time checks",
+        "Round-capped loops for pads, sparring, circuits",
+        "Member-only sound arsenal — bells, horns, sirens",
+        "Effortless setup — train, don't tinker",
     ):
         assert expected in android_paywall_norm
         assert expected in ios_paywall
@@ -360,7 +394,11 @@ def test_android_setup_screen_has_single_start_timer_cta_and_clear_free_loop_cop
     assert 'repeatLoopDetailTitle(isPro = isPro)' in android_setup
     assert 'repeatLoopDetailSummary(' in android_setup
     assert 'Infinite Loop (Pro: set 1–100 rounds)' in android_setup
-    assert ".navigationBarsPadding()" in android_setup
+    assert (
+        ".navigationBarsPadding()" in android_setup
+        or "WindowInsets.safeDrawing" in android_setup
+    )
+    assert "Quick start:" not in android_setup
 
 
 def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
@@ -372,6 +410,13 @@ def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
     assert '"Start Timer"' in ios_setup
     assert 'PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted))' in ios_setup
     assert "Spacer(minLength: 140)" in ios_setup
+    assert "Quick start:" not in ios_setup
+
+
+def test_start_button_has_no_caption_repeating_the_timer_range():
+    for setup in (_read(ANDROID_SETUP), _read(IOS_SETUP)):
+        assert "Quick start:" not in setup
+        assert "primaryStartButtonCaption" not in setup
 
 
 def test_repeat_loop_detail_copy_matches_android_on_both_platforms():

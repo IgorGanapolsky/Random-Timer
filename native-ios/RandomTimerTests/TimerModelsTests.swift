@@ -117,6 +117,33 @@ final class TimerConfigTests: XCTestCase {
         XCTAssertEqual(decoded, config)
     }
 
+    func testRestSurvivesSavingAndIsOffInOlderSaves() throws {
+        let config = TimerConfig(repeatEnabled: true, restSeconds: 60)
+        let decoded = try JSONDecoder().decode(TimerConfig.self, from: JSONEncoder().encode(config))
+        XCTAssertEqual(decoded, config)
+        XCTAssertEqual(config.clamped(isPro: false).restSeconds, 60)
+
+        let older = try JSONDecoder().decode(TimerConfig.self, from: Data(#"{"minSeconds": 5}"#.utf8))
+        XCTAssertEqual(older.restSeconds, 0)
+
+        let resting = TimerState(config: config, targetDuration: 60, isResting: true)
+        let decodedState = try JSONDecoder().decode(TimerState.self, from: JSONEncoder().encode(resting))
+        XCTAssertTrue(decodedState.isResting)
+    }
+
+    func testDrillsFitTheFreeRangeAndSayHowTheyWork() throws {
+        for preset in TimerPreset.defaults {
+            XCTAssertLessThan(preset.minSeconds, preset.maxSeconds)
+            XCTAssertLessThanOrEqual(preset.maxSeconds, TimerConfig.maxSecondsFree)
+        }
+        let boxing = try XCTUnwrap(TimerPreset.defaults.first { $0.id == "boxing" })
+        XCTAssertEqual(
+            boxing.summary(config: RandomTimer.TimerConfig(repeatEnabled: true, restSeconds: 60)),
+            "The alarm ends each round by surprise. Rest 1m, then go again."
+        )
+        XCTAssertEqual(boxing.summary(config: RandomTimer.TimerConfig()), "The alarm ends each round by surprise.")
+    }
+
     func testConfigDecodingFallsBackToDefaultsWhenFieldsMissing() throws {
         let payload = Data("{}".utf8)
         let decoded = try JSONDecoder().decode(RandomTimer.TimerConfig.self, from: payload)
@@ -342,5 +369,60 @@ final class TimerStateTests: XCTestCase {
         )
 
         XCTAssertTrue(state.isComplete)
+    }
+}
+
+final class CompetitionWarmupRemovalGuardTests: XCTestCase {
+    private let forbiddenFragments = [
+        "Competition Warmup",
+        "Competition Prep",
+        "STANDARD OPS",
+        "TrainingPreset",
+        "competition_warmup",
+        "onTrainingPresetApplied",
+        "showCompetitionPrep",
+    ]
+
+    private let guardedRelativePaths = [
+        "RandomTimer/Sources/UI/Screens/TimerSetupScreen.swift",
+        "SharedModels/TimerModels.swift",
+        "RandomTimer/Sources/Services/TimerManager.swift",
+    ]
+
+    func testTimerSetupSourcesContainNoCompetitionWarmupUi() throws {
+        let repoRoot = try XCTUnwrap(locateRepoRoot())
+        for relativePath in guardedRelativePaths {
+            let fileURL = repoRoot.appendingPathComponent("native-ios").appendingPathComponent(relativePath)
+            let source = try String(contentsOf: fileURL, encoding: .utf8)
+            for fragment in forbiddenFragments {
+                XCTAssertFalse(
+                    source.range(of: fragment, options: .caseInsensitive) != nil,
+                    "\(relativePath) must not contain '\(fragment)'"
+                )
+            }
+        }
+    }
+
+    private func locateRepoRoot() -> URL? {
+        var current = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while current.path != "/" {
+            if FileManager.default.fileExists(atPath: current.appendingPathComponent("native-ios").path) {
+                return current
+            }
+            current.deleteLastPathComponent()
+        }
+        return nil
+    }
+
+    /// The lock screen turns amber and red for these, which would give the alarm away.
+    func testLiveActivityStatusNeverHintsThatTheAlarmIsClose() {
+        for closeToAlarm in [TimerStatus.warning, .danger] {
+            let state = TimerState(config: .default, targetDuration: 60, status: closeToAlarm)
+            XCTAssertEqual(state.liveActivityStatus, .running)
+        }
+        for status in [TimerStatus.running, .paused, .alarm, .complete] {
+            let state = TimerState(config: .default, targetDuration: 60, status: status)
+            XCTAssertEqual(state.liveActivityStatus, status)
+        }
     }
 }

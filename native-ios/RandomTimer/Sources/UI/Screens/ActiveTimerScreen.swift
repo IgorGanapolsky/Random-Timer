@@ -4,9 +4,12 @@ import SwiftUI
 struct ActiveTimerScreen: View {
     @EnvironmentObject var timerManager: TimerManager
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ObservedObject private var trainingStats = TrainingStatsService.shared
+    @ObservedObject private var coachService = AppleIntelligenceCoachService.shared
     @State private var showResetFeedback: Bool = false
     @State private var resetFeedbackTask: Task<Void, Never>?
     @State private var screenAppearedAt: Date?
+    @State private var showShareSheet: Bool = false
 
     private var state: TimerState? {
         timerManager.timerState
@@ -64,6 +67,11 @@ struct ActiveTimerScreen: View {
         return "Loop on, round \(clampedRound) of \(repeatRounds)"
     }
 
+    /// Shown during the rest after round `roundCount`.
+    static func nextRoundText(roundCount: Int, repeatRounds: Int) -> String {
+        repeatRounds == 0 ? "Round \(roundCount + 1) is next" : "Round \(roundCount + 1) of \(repeatRounds) is next"
+    }
+
     static func voiceBadgeText(enabled: Bool) -> String {
         enabled ? "Voice Callouts On" : "Voice Callouts Off"
     }
@@ -86,6 +94,14 @@ struct ActiveTimerScreen: View {
         return voiceBadgeAccessibilityLabel(enabled: enabled)
     }
 
+    nonisolated static func drillShareMessage(rangeText: String, totalSessions: Int, currentStreak: Int) -> String {
+        let sessionPart = totalSessions > 0 ? " (\(totalSessions) drills logged" : ""
+        let streakPart = totalSessions > 0 && currentStreak > 0 ? ", \(currentStreak)-day streak)" : (totalSessions > 0 ? ")" : "")
+        let rangePart = rangeText.isEmpty ? "unpredictable" : "\(rangeText) unpredictable"
+        return "Just completed a \(rangePart) tactical drill\(sessionPart)\(streakPart) on Random Tactical Timer. "
+            + "https://apps.apple.com/us/app/random-tactical-timer/id6758355312"
+    }
+
     var body: some View {
         ZStack {
             Color.backgroundDark.ignoresSafeArea()
@@ -101,50 +117,21 @@ struct ActiveTimerScreen: View {
                                 statusText(for: state)
                                     .frame(height: 28)
 
-                                CircularTimerView(
-                                    progress: isComplete ? 1.0 : (state.unpredictableProgress),
-                                    status: state.status,
-                                    rangeText: rangeText
-                                )
-                                .accessibilityIdentifier("activeTimerCircle")
-                                .onTapGesture {
-                                    if state.status == .alarm {
-                                        timerManager.silenceAlarm()
-                                    } else if state.status == .complete {
-                                        Task {
-                                            await timerManager.dismissAlarm()
-                                        }
-                                    }
-                                }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(isComplete ? "Timer complete" : "Timer running, range \(rangeText)")
-                                .accessibilityValue(isPaused ? "Paused" : (isComplete ? "Complete" : "Active"))
+                                timerCircle(for: state)
 
-                                Group {
-                                    if showResetFeedback {
-                                        Text("Timer restarted")
-                                            .font(.subheadline)
-                                            .foregroundColor(.accentPrimary)
-                                    } else if isComplete {
-                                        Text("Went off after \(state.targetDuration.formattedDuration)")
-                                            .font(.subheadline)
-                                            .foregroundColor(.textSecondary)
-                                    } else {
-                                        Text("You don't know when it will go off...")
-                                            .font(.subheadline)
-                                            .foregroundColor(isPaused ? .textSecondary : .textMuted)
-                                    }
-                                }
-                                .frame(height: 20)
+                                infoText(for: state)
+                                    .frame(height: 20)
 
                                 Group {
                                     if state.status == .alarm {
                                         loopBadge
+                                    } else if state.status == .complete {
+                                        postDrillDebriefStrip
                                     } else {
                                         Color.clear
                                     }
                                 }
-                                .frame(height: 36)
+                                .frame(minHeight: 36)
                             }
                             .frame(maxWidth: .infinity)
 
@@ -158,7 +145,7 @@ struct ActiveTimerScreen: View {
                         .padding(.horizontal, 24)
                         .padding(.vertical, 24)
                     } else {
-                        VStack(spacing: 32) {
+                        VStack(spacing: 16) {
                             // Loop badge at top - use fixed height placeholder to prevent layout shift
                             topControlBadges
                             .frame(height: 36)
@@ -167,72 +154,60 @@ struct ActiveTimerScreen: View {
                             statusText(for: state)
                                 .frame(height: 28)
 
-                            // Circular Timer - ALWAYS show range (random timer - user should NEVER see countdown)
-                            CircularTimerView(
-                                progress: isComplete ? 1.0 : (state.unpredictableProgress),
-                                status: state.status,
-                                rangeText: rangeText
-                            )
-                            .accessibilityIdentifier("activeTimerCircle")
-                            .onTapGesture {
-                                if state.status == .alarm {
-                                    timerManager.silenceAlarm()
-                                } else if state.status == .complete {
-                                    Task {
-                                        await timerManager.dismissAlarm()
-                                    }
-                                }
-                            }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(isComplete ? "Timer complete" : "Timer running, range \(rangeText)")
-                            .accessibilityValue(isPaused ? "Paused" : (isComplete ? "Complete" : "Active"))
+                            // Circular Timer - shows the range, never the time left in a round
+                            timerCircle(for: state)
+                                // The ring is drawn 32 points inside its frame. Without this, the
+                                // screen is taller than the phone and the buttons reach the home bar.
+                                .padding(.vertical, -24)
+                                .layoutPriority(1)
 
                             // Info message - fixed height placeholder to prevent layout shift
-                            Group {
-                                if showResetFeedback {
-                                    Text("Timer restarted")
-                                        .font(.subheadline)
-                                        .foregroundColor(.accentPrimary)
-                                } else if isComplete {
-                                    Text("Went off after \(state.targetDuration.formattedDuration)")
-                                        .font(.subheadline)
-                                        .foregroundColor(.textSecondary)
-                                } else {
-                                    Text("You don't know when it will go off...")
-                                        .font(.subheadline)
-                                        .foregroundColor(isPaused ? .textSecondary : .textMuted)
-                                }
-                            }
-                            .frame(height: 20)
+                            infoText(for: state)
+                                .frame(height: 20)
 
-                            // Alarm state: show loop toggle (fixed position)
+                            // Alarm state: show loop toggle; Complete state: show post-drill debrief + share
                             Group {
                                 if state.status == .alarm {
                                     loopBadge
+                                } else if state.status == .complete {
+                                    postDrillDebriefStrip
                                 } else {
                                     Color.clear
                                 }
                             }
-                            .frame(height: 36)
+                            .frame(minHeight: 36)
 
                             Spacer()
 
                             // Action buttons
                             actionButtons(for: state)
                                 .padding(.horizontal, 24)
-                                .padding(.bottom, 32)
+                                .padding(.bottom, 16)
                         }
-                        .padding(.top, 48)
+                        .padding(.top, 24)
                     }
                 }
             }
         }
         .navigationBarBackButtonHidden(true)
+        .sheet(isPresented: $showShareSheet) {
+            ShareSheet(items: [
+                Self.drillShareMessage(
+                    rangeText: rangeText,
+                    totalSessions: trainingStats.totalSessions,
+                    currentStreak: trainingStats.currentStreak
+                ),
+            ])
+        }
         .onAppear {
             screenAppearedAt = Date()
             AnalyticsService.shared.screen(AnalyticsScreens.activeTimer)
         }
+        .onChange(of: state?.keepsScreenOn ?? false, initial: true) { _, keepsScreenOn in
+            UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
+        }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             if let appearedAt = screenAppearedAt {
                 let dwellSeconds = Date().timeIntervalSince(appearedAt)
                 AnalyticsService.shared.track(AnalyticsEvents.screenDwellTime, properties: [
@@ -245,6 +220,91 @@ struct ActiveTimerScreen: View {
             resetFeedbackTask = nil
             showResetFeedback = false
         }
+    }
+
+    private func timerCircle(for state: TimerState) -> some View {
+        let restText = state.isResting ? state.remainingDuration.formattedMMSS : nil
+        return CircularTimerView(
+            progress: isComplete ? 1.0 : (state.isResting ? state.progress : state.unpredictableProgress),
+            status: state.status,
+            rangeText: rangeText,
+            restText: restText,
+            shrinksToFit: !isLandscape
+        )
+        .accessibilityIdentifier("activeTimerCircle")
+        .onTapGesture {
+            if state.status == .alarm {
+                timerManager.silenceAlarm()
+            } else if state.status == .complete {
+                Task {
+                    await timerManager.dismissAlarm()
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            isComplete ? "Timer complete"
+                : restText.map { "Rest, next round in \($0)" } ?? "Timer running, range \(rangeText)"
+        )
+        .accessibilityValue(isPaused ? "Paused" : (isComplete ? "Complete" : "Active"))
+    }
+
+    @ViewBuilder
+    private func infoText(for state: TimerState) -> some View {
+        if showResetFeedback {
+            Text("Timer restarted")
+                .font(.subheadline)
+                .foregroundColor(.accentText)
+        } else if isComplete {
+            Text("Went off after \(state.targetDuration.formattedDuration)")
+                .font(.subheadline)
+                .foregroundColor(.textSecondary)
+        } else if state.isResting {
+            Text(Self.nextRoundText(roundCount: state.roundCount, repeatRounds: state.config.repeatRounds))
+                .font(.subheadline)
+                .foregroundColor(.textSecondary)
+        } else {
+            Text("You don't know when it will go off...")
+                .font(.subheadline)
+                .foregroundColor(isPaused ? .textSecondary : .textMuted)
+        }
+    }
+
+    private var postDrillDebriefStrip: some View {
+        let sessions = trainingStats.totalSessions
+        let streak = trainingStats.currentStreak
+        return VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                if sessions > 0 {
+                    Label("\(streak)d streak · \(sessions) logged", systemImage: "flame.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.accentText)
+                }
+                Button {
+                    showShareSheet = true
+                } label: {
+                    Label("Share Drill", systemImage: "square.and.arrow.up")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.textPrimary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Color.glassBackground))
+                        .overlay(Capsule().stroke(Color.glassBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("share_drill_button")
+            }
+
+            if let tip = coachService.lastTip {
+                Text(tip.text)
+                    .font(.caption)
+                    .foregroundColor(.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal, 24)
+            }
+        }
+        .accessibilityIdentifier("post_drill_debrief")
     }
 
     private var loopBadge: some View {
@@ -302,7 +362,7 @@ struct ActiveTimerScreen: View {
             Label(text, systemImage: systemImage)
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundColor(enabled ? .accentPrimary : .textMuted)
+                .foregroundColor(enabled ? .accentText : .textMuted)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(
@@ -311,7 +371,7 @@ struct ActiveTimerScreen: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(enabled ? .accentPrimary : Color.glassBorder, lineWidth: 1)
+                        .stroke(enabled ? .accentText : Color.glassBorder, lineWidth: 1)
                 )
         }
         .accessibilityLabel(accessibility.label)
@@ -320,7 +380,7 @@ struct ActiveTimerScreen: View {
 
     @ViewBuilder
     private var topControlBadges: some View {
-        if isComplete {
+        if isComplete || state?.isResting == true {
             Color.clear.frame(height: 36)
         } else {
             HStack(spacing: 12) {
@@ -348,7 +408,9 @@ struct ActiveTimerScreen: View {
             vibrationEnabled: current.vibrationEnabled,
             useExtendedRange: current.useExtendedRange,
             voiceEnabled: voiceEnabled ?? current.voiceEnabled,
-            repeatRounds: current.repeatRounds
+            voiceGender: current.voiceGender,
+            repeatRounds: current.repeatRounds,
+            restSeconds: current.restSeconds
         )
         timerManager.updateConfig(newConfig)
     }
@@ -359,17 +421,20 @@ struct ActiveTimerScreen: View {
         // Only show status text for running/paused states
         Group {
             if state.status == .alarm || state.status == .complete {
-                // Empty - completion message is inside the circle
-                EmptyView()
+                // Blank - the completion message is inside the circle. EmptyView would drop the
+                // row, and the ring would jump up when the alarm goes off.
+                Color.clear
             } else if isPaused {
                 Text("Paused")
-                    .font(.title3)
-                    .foregroundColor(.textSecondary)
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(.textPrimary)
+                    .minimumScaleFactor(0.7)
                     .transition(.opacity)
             } else {
-                Text(statusMessage(for: state.status))
-                    .font(.title3)
-                    .foregroundColor(.textSecondary)
+                Text(state.isResting ? "Rest" : statusMessage(for: state.status))
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(.textPrimary)
+                    .minimumScaleFactor(0.7)
                     .transition(.opacity)
             }
         }
@@ -413,7 +478,7 @@ struct ActiveTimerScreen: View {
                     }
                 }
             } else {
-                // Pause / Resume
+                // Pause / Resume - one huge thumb target
                 PrimaryButton(
                     title: isPaused ? "Resume" : "Pause",
                     action: {
@@ -422,24 +487,36 @@ struct ActiveTimerScreen: View {
                         } else {
                             timerManager.pauseTimer()
                         }
-                    }
+                    },
+                    minHeight: 72,
+                    labelFont: .title3.weight(.bold)
                 )
                 .animation(nil, value: isPaused)
 
-                // Reset (restart with same duration)
-                SecondaryButton(title: "Reset") {
-                    Task {
-                        await timerManager.resetTimer()
-                        await MainActor.run {
-                            triggerResetFeedback()
+                HStack(spacing: 12) {
+                    if state.isResting {
+                        SecondaryButton(title: "Skip rest") {
+                            Task {
+                                await timerManager.startNextRound()
+                            }
+                        }
+                    } else {
+                        // Reset (restart with same duration)
+                        SecondaryButton(title: "Reset") {
+                            Task {
+                                await timerManager.resetTimer()
+                                await MainActor.run {
+                                    triggerResetFeedback()
+                                }
+                            }
                         }
                     }
-                }
 
-                // Stop (go back to home screen)
-                SecondaryButton(title: "Stop") {
-                    Task {
-                        await timerManager.cancelTimer()
+                    // Stop (go back to home screen)
+                    DangerButton(title: "Stop") {
+                        Task {
+                            await timerManager.cancelTimer()
+                        }
                     }
                 }
             }

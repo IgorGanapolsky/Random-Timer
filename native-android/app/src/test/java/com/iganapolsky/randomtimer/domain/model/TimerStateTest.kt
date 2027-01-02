@@ -177,6 +177,53 @@ class TimerStateTest {
     }
 
     @Test
+    fun `next alarm shows its alert after a silenced alarm is reset`() {
+        val silencedAlarm =
+            TimerState(
+                config = defaultConfig,
+                targetDuration = 5.minutes,
+                remainingDuration = Duration.ZERO,
+                status = TimerStatus.ALARM,
+                alarmTimeRemaining = 8.seconds,
+                isAlarmSilenced = true,
+            )
+
+        val nextAlarm =
+            silencedAlarm
+                .restartedFromFullDuration()
+                .copy(status = TimerStatus.ALARM, alarmTimeRemaining = 10.seconds)
+
+        assertThat(nextAlarm.shouldShowAlarmNotification).isTrue()
+    }
+
+    @Test
+    fun `restart runs the same timer again from its full duration`() {
+        val finished =
+            TimerState(
+                config = defaultConfig,
+                targetDuration = 5.minutes,
+                remainingDuration = Duration.ZERO,
+                status = TimerStatus.ALARM,
+                alarmTimeRemaining = 8.seconds,
+                startedAt = 1_000L,
+                roundCount = 2,
+            )
+
+        val restarted = finished.restartedFromFullDuration(nowMillis = 9_000L)
+
+        assertThat(restarted).isEqualTo(
+            TimerState(
+                config = defaultConfig,
+                targetDuration = 5.minutes,
+                remainingDuration = 5.minutes,
+                status = TimerStatus.RUNNING,
+                startedAt = 9_000L,
+                roundCount = 2,
+            ),
+        )
+    }
+
+    @Test
     fun `progress handles zero max duration`() {
         val zeroConfig = defaultConfig.copy(minSeconds = 0, maxSeconds = 0)
         val state =

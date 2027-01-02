@@ -16,8 +16,8 @@ object PaywallValueFraming {
 }
 
 object PaywallExperimentVariants {
-    const val MONTHLY_DEFAULT = "monthly_default"
+    const val LIFETIME_DEFAULT = "lifetime_default"
     const val ANNUAL_DEFAULT = "annual_default"
 
-    fun fromAnnualDefaultFlag(enabled: Boolean): String = if (enabled) ANNUAL_DEFAULT else MONTHLY_DEFAULT
+    fun fromAnnualDefaultFlag(enabled: Boolean): String = if (enabled) ANNUAL_DEFAULT else LIFETIME_DEFAULT
 }

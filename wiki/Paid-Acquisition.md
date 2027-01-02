@@ -9,17 +9,17 @@ Campaign configurations and live paid performance for Apple Search Ads and Googl
 <!-- LIVE_PAID_START -->
 | Metric | Value |
 |--------|-------|
-| Snapshot (UTC) | `2026-06-11T07:59:41+00:00` |
+| Snapshot (UTC) | `2026-10-07T18:28:55+00:00` |
 | Paid Attributed Users (30d) | 0 |
 | Paid Events (30d) | 0 |
 | Active Campaign Count (tracked) | 0 |
 | Daily Budget Configured | $30.00 |
 | Blended CPI Target | $3.00 |
-| Open -> Completed Rate (30d) | 11.0% |
-| WQTU (7d) | 10 |
+| Open -> Completed Rate (30d) | 39.8% |
+| WQTU (7d) | 2 |
 | WQTU Checkpoint Target (2026-03-31) | 8 |
 | WQTU Quarter Target (2026-06-30) | 25 |
-| Distinct install users (30d) | 724 |
+| Distinct install users (30d) | 113 |
 | Apple Ads Campaigns (API) | 1 |
 | Apple Ads Active Campaigns (API) | 0 |
 | Apple Ads Impressions (30d) | 0 |
@@ -52,13 +52,13 @@ xychart-beta
     title "North Star Progress (WQTU)"
     x-axis ["WQTU 7d" , "Checkpoint Target" , "Quarter Target"]
     y-axis "Users" 0 --> 27
-    bar [10 , 8 , 25]
+    bar [2 , 8 , 25]
 ```
 
 ```mermaid
 xychart-beta
     title "Apple Ads Taps (30d snapshot trend)"
-    x-axis ["06-10T13:29" , "06-10T17:15" , "06-10T18:10" , "06-10T19:08" , "06-10T19:54" , "06-10T19:56" , "06-10T20:00" , "06-10T20:01" , "06-10T20:04" , "06-10T20:10" , "06-10T20:12" , "06-10T20:20" , "06-11T01:22" , "06-11T07:59"]
+    x-axis ["10-04T14:05" , "10-04T19:10" , "10-05T01:04" , "10-05T06:53" , "10-05T12:36" , "10-05T18:29" , "10-06T00:58" , "10-06T06:38" , "10-06T12:33" , "10-06T18:28" , "10-07T01:02" , "10-07T06:37" , "10-07T12:35" , "10-07T18:28"]
     y-axis "Taps" 0 --> 1
     line [0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0]
 ```
@@ -66,7 +66,7 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Apple Ads Spend USD (30d snapshot trend)"
-    x-axis ["06-10T13:29" , "06-10T17:15" , "06-10T18:10" , "06-10T19:08" , "06-10T19:54" , "06-10T19:56" , "06-10T20:00" , "06-10T20:01" , "06-10T20:04" , "06-10T20:10" , "06-10T20:12" , "06-10T20:20" , "06-11T01:22" , "06-11T07:59"]
+    x-axis ["10-04T14:05" , "10-04T19:10" , "10-05T01:04" , "10-05T06:53" , "10-05T12:36" , "10-05T18:29" , "10-06T00:58" , "10-06T06:38" , "10-06T12:33" , "10-06T18:28" , "10-07T01:02" , "10-07T06:37" , "10-07T12:35" , "10-07T18:28"]
     y-axis "USD" 0 --> 1
     line [0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0]
 ```

@@ -1,0 +1,36 @@
+appId: com.igorganapolsky.randomtimer
+---
+# Regression guard for the Dec 2026 crash: tapping Pro must open the paywall, never crash.
+# Fails if the app dies after the tap (assertVisible needs the app alive and showing the paywall).
+- launchApp:
+    clearState: true
+- assertVisible: "Start First Drill"
+- tapOn:
+    text: ".*PRO: 1H.*"
+- extendedWaitUntil:
+    visible: "Restore purchase"
+    timeout: 15000
+- assertVisible: "CHOOSE A PLAN"
+- takeScreenshot: evidence/ios-pro-paywall-opens
+# Restore with no purchases must not crash and must leave the paywall usable.
+- tapOn: "Restore purchase"
+# Give immediate feedback even when StoreKit is cold. A fast lookup can already be finished.
+- extendedWaitUntil:
+    visible: "(Checking purchases.*|No previous purchase was found.*)"
+    timeout: 5000
+# StoreKit can hang on a cold simulator. The app must give up after 20 seconds, never spin forever.
+- extendedWaitUntil:
+    notVisible: "Checking purchases.*"
+    timeout: 40000
+# The app must report a result: nothing to restore, or an honest "couldn't finish" when StoreKit hangs.
+- extendedWaitUntil:
+    visible: "(No previous purchase was found.*|We couldn't finish checking your purchases.*)"
+    timeout: 15000
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: "Not now"
+    timeout: 15000
+- takeScreenshot: evidence/ios-pro-paywall-after-restore
+- tapOn: "Not now"
+- assertVisible: "Start First Drill"
+- stopApp

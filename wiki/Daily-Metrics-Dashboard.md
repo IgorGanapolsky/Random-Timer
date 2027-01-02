@@ -7,14 +7,14 @@
 <!-- DOWNLOADS_START -->
 | Metric | iOS | Android | Combined |
 |--------|:---:|:-------:|:--------:|
-| Distinct install users (30d) | 59 | 665 | 724 |
-| Active Installs | — | 670 | — |
+| Distinct install users (30d) | 42 | 71 | 113 |
+| Active Installs | — | 82 | — |
 
 | Active Users | Count |
 |-------------|:-----:|
-| DAU | 15 |
-| WAU | 154 |
-| MAU | 739 |
+| DAU | 3 |
+| WAU | 13 |
+| MAU | 140 |
 <!-- DOWNLOADS_END -->
 
 ## North Star (WQTU)
@@ -22,10 +22,10 @@
 <!-- NORTH_STAR_START -->
 | Metric | Value |
 |--------|-------|
-| WQTU (7d) | 10 |
-| Timer Completed (7d) | 118 |
-| Completed Users (7d) | 23 |
-| Sessions/Completed User (7d) | 5.13 |
+| WQTU (7d) | 2 |
+| Timer Completed (7d) | 82 |
+| Completed Users (7d) | 4 |
+| Sessions/Completed User (7d) | 20.5 |
 | Checkpoint Target (2026-03-31) | 8 |
 | Quarter Target (2026-06-30) | 25 |
 | Paid Attributed Users (30d) | 0 |
@@ -38,17 +38,16 @@
 <!-- ATTRIBUTION_START -->
 # Attribution Feedback Report
 
-**Generated:** 2026-06-11T07:59:39+00:00
+**Generated:** 2026-10-07T18:28:54+00:00
 
 ## Onboarding Funnel
-- First Open: **725**
-- First Timer Configured: **354** (48.8% of opens)
-- First Timer Completed: **80** (11.0% of opens)
+- First Open: **113**
+- First Timer Configured: **95** (84.1% of opens)
+- First Timer Completed: **45** (39.8% of opens)
 
 ## UTM Attribution (Top Sources)
 | Source | Medium | Campaign | Installs | Unique Users |
 |--------|--------|----------|----------|-------------|
-| None | None | None | 2 | 1 |
 
 ## Campaign Performance
 | Campaign | Source | Attributed | Activated | Rate |
@@ -61,15 +60,15 @@
 <!-- PAYWALL_START -->
 | Metric | Value |
 |--------|-------|
-| Paywall Views | 675 |
-| Offer Selects | 56 |
-| Purchase Attempts | 6 |
-| Purchase Successes | 1 |
-| Attempt → Success | 16.7% |
+| Paywall Views | 41 |
+| Offer Selects | 1 |
+| Purchase Attempts | 2 |
+| Purchase Successes | 0 |
+| Attempt → Success | — |
 
-**Top failure reasons:** failed (245), user_cancelled (6), cancelled (2), item_unavailable (2)
+**Top failure reasons:** user_cancelled (3)
 
-**Catalog failures (Android):** elite_tactical_monthly (425), elite_tactical (374), pro_base (264)
+**Catalog failures (Android):** pro_base (38), elite_tactical (35), elite_tactical_monthly (35)
 <!-- PAYWALL_END -->
 
 ## Onboarding Funnel (30-day window)
@@ -77,9 +76,9 @@
 <!-- FUNNEL_START -->
 | Step | Users | Conversion |
 |------|:-----:|:----------:|
-| First Open | 725 | — |
-| First Timer Configured | 354 | 48.8% of opens |
-| First Timer Completed | 80 | 11.0% of opens |
+| First Open | 113 | — |
+| First Timer Configured | 95 | 84.1% of opens |
+| First Timer Completed | 45 | 39.8% of opens |
 <!-- FUNNEL_END -->
 
 ## Review Velocity
@@ -155,18 +154,18 @@
 ```mermaid
 xychart-beta
     title "Downloads (30d rolling)"
-    x-axis ["2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-11" , "2026-06-11"]
+    x-axis ["2026-10-04" , "2026-10-04" , "2026-10-05" , "2026-10-05" , "2026-10-05" , "2026-10-05" , "2026-10-06" , "2026-10-06" , "2026-10-06" , "2026-10-06" , "2026-10-07" , "2026-10-07" , "2026-10-07" , "2026-10-07"]
     y-axis "Downloads"
-    line [58 , 59 , 59 , 59 , 60 , 60 , 60 , 60 , 60 , 60 , 60 , 60 , 60 , 59]
-    line [667 , 670 , 670 , 673 , 670 , 670 , 670 , 670 , 669 , 671 , 671 , 672 , 665 , 665]
+    line [44 , 44 , 44 , 44 , 42 , 42 , 42 , 42 , 42 , 43 , 43 , 42 , 42 , 42]
+    line [92 , 92 , 92 , 92 , 92 , 93 , 94 , 94 , 94 , 94 , 89 , 89 , 89 , 71]
 ```
 
 ```mermaid
 xychart-beta
     title "WQTU (7d)"
-    x-axis ["2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-10" , "2026-06-11" , "2026-06-11"]
+    x-axis ["2026-10-04" , "2026-10-04" , "2026-10-05" , "2026-10-05" , "2026-10-05" , "2026-10-05" , "2026-10-06" , "2026-10-06" , "2026-10-06" , "2026-10-06" , "2026-10-07" , "2026-10-07" , "2026-10-07" , "2026-10-07"]
     y-axis "Users"
-    line [10 , 10 , 10 , 10 , 11 , 11 , 11 , 11 , 11 , 11 , 11 , 11 , 10 , 10]
+    line [2 , 2 , 2 , 2 , 2 , 2 , 3 , 2 , 2 , 2 , 2 , 2 , 2 , 2]
 ```
 
 ```mermaid
@@ -194,4 +193,4 @@ xychart-beta
 
 ---
 
-_Dashboard generated at: `2026-06-11T07:59:41+00:00`. Data refreshed daily by [`wiki-sync.yml`](https://github.com/IgorGanapolsky/Random-Timer/actions/workflows/wiki-sync.yml)._
+_Dashboard generated at: `2026-10-07T18:28:55+00:00`. Data refreshed daily by [`wiki-sync.yml`](https://github.com/IgorGanapolsky/Random-Timer/actions/workflows/wiki-sync.yml)._

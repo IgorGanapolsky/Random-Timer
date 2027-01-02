@@ -70,7 +70,9 @@ def test_gentle_iconography_uses_water_not_lightning() -> None:
 
     assert 'systemImage: "drop.fill"' in ios_setup
     assert 'systemImage: "bolt.fill"' not in ios_setup
-    assert 'label = "\\uD83D\\uDCA7 Gentle"' in android_setup
+    gentle_button = android_setup[android_setup.index('label = "Gentle"') :][:220]
+    assert "icon = Icons.Filled.WaterDrop" in gentle_button
+    assert "Icons.Filled.Bolt" not in android_setup
     assert 'label = "\\u26A1 Gentle"' not in android_setup
 
 

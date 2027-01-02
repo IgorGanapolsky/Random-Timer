@@ -1,105 +1,47 @@
 {
-  "generated_at": "2026-06-11T07:59:19+00:00",
+  "generated_at": "2026-10-07T18:28:26+00:00",
   "window_days": 30,
   "status": "ok",
   "reason": "",
   "funnel": {
-    "views": 675,
-    "offer_selects": 56,
-    "purchase_attempts": 6,
-    "purchase_successes": 1,
-    "view_to_select_rate": 0.083,
-    "select_to_attempt_rate": 0.1071,
-    "attempt_to_success_rate": 0.1667
+    "views": 41,
+    "offer_selects": 1,
+    "purchase_attempts": 2,
+    "purchase_successes": 0,
+    "view_to_select_rate": 0.0244,
+    "select_to_attempt_rate": 2.0,
+    "attempt_to_success_rate": 0.0
   },
   "top_failure_reasons": [
     {
-      "reason": "failed",
-      "count": 245
-    },
-    {
       "reason": "user_cancelled",
-      "count": 6
-    },
-    {
-      "reason": "cancelled",
-      "count": 2
-    },
-    {
-      "reason": "item_unavailable",
-      "count": 2
+      "count": 3
     }
   ],
   "failure_breakdown": [
     {
-      "platform": "android",
-      "product_id": "unknown",
-      "reason": "failed",
-      "failures": 245,
-      "users": 107
-    },
-    {
-      "platform": "android",
-      "product_id": "unknown",
-      "reason": "user_cancelled",
-      "failures": 4,
-      "users": 1
-    },
-    {
       "platform": "ios",
-      "product_id": "com.iganapolsky.randomtimer.pro",
+      "product_id": "com.iganapolsky.randomtimer.elite",
       "reason": "user_cancelled",
-      "failures": 2,
-      "users": 1
-    },
-    {
-      "platform": "android",
-      "product_id": "unknown",
-      "reason": "item_unavailable",
-      "failures": 2,
-      "users": 1
-    },
-    {
-      "platform": "android",
-      "product_id": "unknown",
-      "reason": "cancelled",
-      "failures": 2,
-      "users": 1
+      "failures": 3,
+      "users": 2
     }
   ],
   "product_funnel": [
     {
+      "platform": "ios",
+      "product_id": "com.iganapolsky.randomtimer.elite",
+      "offer_selects": 0,
+      "attempts": 2,
+      "successes": 0,
+      "select_to_attempt_rate": 0.0,
+      "attempt_to_success_rate": 0.0
+    },
+    {
       "platform": "android",
       "product_id": "elite_tactical",
-      "offer_selects": 16,
-      "attempts": 3,
-      "successes": 1,
-      "select_to_attempt_rate": 0.1875,
-      "attempt_to_success_rate": 0.3333
-    },
-    {
-      "platform": "android",
-      "product_id": "elite_tactical_monthly",
-      "offer_selects": 33,
-      "attempts": 1,
-      "successes": 0,
-      "select_to_attempt_rate": 0.0303,
-      "attempt_to_success_rate": 0.0
-    },
-    {
-      "platform": "android",
-      "product_id": "pro_base",
-      "offer_selects": 7,
-      "attempts": 1,
-      "successes": 0,
-      "select_to_attempt_rate": 0.1429,
-      "attempt_to_success_rate": 0.0
-    },
-    {
-      "platform": "ios",
-      "product_id": "com.iganapolsky.randomtimer.pro",
-      "offer_selects": 0,
-      "attempts": 1,
+      "offer_selects": 1,
+      "attempts": 0,
       "successes": 0,
       "select_to_attempt_rate": 0.0,
       "attempt_to_success_rate": 0.0
@@ -108,87 +50,47 @@
   "product_catalog_failures": [
     {
       "platform": "android",
-      "product_id": "elite_tactical_monthly",
-      "failures": 425,
-      "users": 165
+      "product_id": "pro_base",
+      "failures": 38,
+      "users": 36
     },
     {
       "platform": "android",
       "product_id": "elite_tactical",
-      "failures": 374,
-      "users": 180
+      "failures": 35,
+      "users": 35
     },
     {
       "platform": "android",
-      "product_id": "pro_base",
-      "failures": 264,
-      "users": 173
+      "product_id": "elite_tactical_monthly",
+      "failures": 35,
+      "users": 35
     }
   ],
   "product_catalog_failures_play_store": [
     {
       "platform": "android",
-      "product_id": "elite_tactical_monthly",
-      "failures": 171,
-      "users": 124
-    },
-    {
-      "platform": "android",
       "product_id": "pro_base",
-      "failures": 148,
-      "users": 141
+      "failures": 38,
+      "users": 36
     },
     {
       "platform": "android",
       "product_id": "elite_tactical",
-      "failures": 148,
-      "users": 140
+      "failures": 35,
+      "users": 35
+    },
+    {
+      "platform": "android",
+      "product_id": "elite_tactical_monthly",
+      "failures": 35,
+      "users": 35
     }
   ],
   "entry_points": [
     {
-      "entry_point": "range_gate",
-      "views": 307,
-      "attempts": 3,
-      "successes": 1,
-      "view_to_attempt_rate": 0.0098,
-      "attempt_to_success_rate": 0.3333
-    },
-    {
-      "entry_point": "voice_gate",
-      "views": 230,
-      "attempts": 0,
-      "successes": 0,
-      "view_to_attempt_rate": 0.0,
-      "attempt_to_success_rate": 0.0
-    },
-    {
-      "entry_point": "repeat_gate",
-      "views": 54,
-      "attempts": 0,
-      "successes": 0,
-      "view_to_attempt_rate": 0.0,
-      "attempt_to_success_rate": 0.0
-    },
-    {
       "entry_point": "unknown",
-      "views": 33,
-      "attempts": 0,
-      "successes": 0,
-      "view_to_attempt_rate": 0.0,
-      "attempt_to_success_rate": 0.0
-    },
-    {
-      "entry_point": "sound_arsenal_gate",
-      "views": 24,
-      "attempts": 2,
-      "successes": 0,
-      "view_to_attempt_rate": 0.0833,
-      "attempt_to_success_rate": 0.0
-    },
-    {
-      "entry_point": "setup_upgrade_cta",
-      "views": 12,
+      "views": 20,
       "attempts": 0,
       "successes": 0,
       "view_to_attempt_rate": 0.0,
@@ -196,7 +98,23 @@
     },
     {
       "entry_point": "qualified_training_gate",
-      "views": 11,
+      "views": 9,
+      "attempts": 0,
+      "successes": 0,
+      "view_to_attempt_rate": 0.0,
+      "attempt_to_success_rate": 0.0
+    },
+    {
+      "entry_point": "range_gate",
+      "views": 6,
+      "attempts": 0,
+      "successes": 0,
+      "view_to_attempt_rate": 0.0,
+      "attempt_to_success_rate": 0.0
+    },
+    {
+      "entry_point": "voice_gate",
+      "views": 4,
       "attempts": 0,
       "successes": 0,
       "view_to_attempt_rate": 0.0,
@@ -204,33 +122,17 @@
     },
     {
       "entry_point": "sound_gate",
-      "views": 4,
-      "attempts": 1,
+      "views": 2,
+      "attempts": 2,
       "successes": 0,
-      "view_to_attempt_rate": 0.25,
+      "view_to_attempt_rate": 1.0,
       "attempt_to_success_rate": 0.0
     }
   ],
   "leaky_entry_points": [
     {
-      "entry_point": "voice_gate",
-      "views": 230,
-      "attempts": 0,
-      "successes": 0,
-      "view_to_attempt_rate": 0.0,
-      "attempt_to_success_rate": 0.0
-    },
-    {
-      "entry_point": "repeat_gate",
-      "views": 54,
-      "attempts": 0,
-      "successes": 0,
-      "view_to_attempt_rate": 0.0,
-      "attempt_to_success_rate": 0.0
-    },
-    {
       "entry_point": "unknown",
-      "views": 33,
+      "views": 20,
       "attempts": 0,
       "successes": 0,
       "view_to_attempt_rate": 0.0,
@@ -239,68 +141,70 @@
   ],
   "settings_hotspots": [
     {
+      "setting_name": "volume",
+      "changes": 2188,
+      "users": 68
+    },
+    {
       "setting_name": "max_seconds",
-      "changes": 3103,
-      "users": 342
+      "changes": 1742,
+      "users": 86
     },
     {
       "setting_name": "alarm_duration",
-      "changes": 3060,
-      "users": 321
-    },
-    {
-      "setting_name": "volume",
-      "changes": 2280,
-      "users": 223
-    },
-    {
-      "setting_name": "min_seconds",
-      "changes": 2130,
-      "users": 322
+      "changes": 1307,
+      "users": 79
     },
     {
       "setting_name": "sound_type",
-      "changes": 1498,
-      "users": 261
+      "changes": 860,
+      "users": 89
     },
     {
-      "setting_name": "repeat_enabled",
-      "changes": 1357,
-      "users": 312
+      "setting_name": "min_seconds",
+      "changes": 843,
+      "users": 84
     },
     {
       "setting_name": "voice_callouts_enabled",
-      "changes": 822,
-      "users": 195
+      "changes": 530,
+      "users": 51
     },
     {
-      "setting_name": "vibration_enabled",
-      "changes": 636,
-      "users": 236
+      "setting_name": "repeat_enabled",
+      "changes": 458,
+      "users": 78
     },
     {
       "setting_name": "repeat_rounds",
-      "changes": 427,
-      "users": 126
+      "changes": 210,
+      "users": 47
     },
     {
       "setting_name": "voice_gender",
-      "changes": 375,
-      "users": 229
+      "changes": 207,
+      "users": 76
+    },
+    {
+      "setting_name": "vibration_enabled",
+      "changes": 148,
+      "users": 57
     },
     {
       "setting_name": "use_extended_range",
-      "changes": 307,
-      "users": 171
+      "changes": 144,
+      "users": 49
     },
     {
       "setting_name": "unknown",
-      "changes": 88,
-      "users": 5
+      "changes": 36,
+      "users": 4
     }
   ],
   "data_quality_warnings": [
+    "purchase_attempts exceed offer_selects; paywall funnel events are inconsistent and need instrumentation review",
     "unknown paywall entry_point is still receiving meaningful traffic",
+    "purchase failures are dominated by user_cancelled; prioritize pricing, plan default, and purchase-sheet value proof before assuming a store outage",
     "product catalog lookup failures detected; verify App Store Connect and Google Play product IDs, approval state, and cleared-for-sale status"
   ],
   "query_errors": []

@@ -4,22 +4,26 @@ func primaryStartButtonTitle(hasFirstCompleted: Bool) -> String {
     hasFirstCompleted ? "Start Timer" : "Start First Drill"
 }
 
-func primaryStartButtonCaption(hasFirstCompleted: Bool) -> String? {
-    hasFirstCompleted ? nil : "Quick start: the default drill fires in 5-30 seconds."
-}
-
-/// Initial screen for configuring and starting a timer
+/// Initial screen: preset-first home with one huge Start control.
+/// Advanced configuration (range sliders, alarm sound, loop, sound arsenal)
+/// lives in the Settings sheet so the home screen stays glanceable.
 struct TimerSetupScreen: View {
     @EnvironmentObject var timerManager: TimerManager
     @EnvironmentObject var proManager: ProManager
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var trainingStats = TrainingStatsService.shared
+    @ObservedObject private var coachService = AppleIntelligenceCoachService.shared
     @State private var showPaywall = false
+    @State private var showSettings = false
+    @State private var showCustomRange = false
     @State private var paywallDefaultToAnnual = false
     @State private var paywallValueFramingVariant = PaywallValueFraming.control
     @State private var paywallEntryPoint: PaywallEntryPoint = .unknown
     @State private var showArsenal = true
     @State private var screenAppearedAt: Date?
     @AppStorage("has_first_completed") private var hasFirstCompleted = false
+    @AppStorage("dismissed_coach_tip_text") private var dismissedCoachTipText = ""
     @AppStorage("timer_range_free_min") private var storedFreeMinSeconds = TimerConfig.minimumFloorSeconds
     @AppStorage("timer_range_free_max") private var storedFreeMaxSeconds = TimerConfig.maxSecondsFree
     @AppStorage("timer_range_extended_min") private var storedExtendedMinSeconds = TimerConfig.minimumFloorSeconds
@@ -32,53 +36,488 @@ struct TimerSetupScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
 
-                // Event-weekend preset for combat-sports competitors.
-                GlassCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label("Competition Prep", systemImage: "figure.martial.arts")
+                // 0. Momentum & status strip (Wealthsimple pill + Live Nation member badge)
+                momentumHeaderBar
+
+                // 1. Preset strip - one tap sets the random window
+                presetSection
+
+                // 2. Current random window at a glance (mirrors Settings sliders)
+                rangeSummaryCard
+
+                // 2b. Dismissible on-device Tactical Coach insight card (appears after session 1+)
+                if let coachTip = activeCoachTip {
+                    coachInsightCard(tip: coachTip)
+                }
+
+                // 3. Pro upsell stays discoverable for free users
+                if !proManager.isPro {
+                    proUpsellCard
+                }
+
+                // 4. Everything else lives one tap away in Settings
+                SecondaryButton(title: "Settings") {
+                    showSettings = true
+                }
+                .accessibilityIdentifier("open_settings")
+
+                Spacer(minLength: 140)
+            }
+            .padding(.horizontal, 24)
+        }
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
+                Task {
+                    await timerManager.startTimer()
+                }
+            }
+            .scaleEffect(1.02)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 8)
+            .background(Color.backgroundDark)
+        }
+        .background(Color.backgroundDark.ignoresSafeArea())
+        .navigationTitle("Random Tactical Timer")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showSettings) {
+            settingsSheet
+        }
+        .sheet(isPresented: $showCustomRange) {
+            customRangeSheet
+        }
+        .sheet(isPresented: $showPaywall) {
+            PaywallSheet(
+                entryPoint: paywallEntryPoint,
+                defaultToAnnualExperiment: paywallDefaultToAnnual,
+                valueFramingVariant: paywallValueFramingVariant,
+                onPreviewVoice: {
+                    timerManager.previewCommandCue(gender: config.voiceGender)
+                }
+            )
+                .environmentObject(proManager)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .interactiveDismissDisabled(false)
+        }
+        .onAppear {
+            trainingStats.refreshStreak()
+            timerManager.applyLegacyActivationRangePresetIfNeeded()
+            screenAppearedAt = Date()
+            AnalyticsService.shared.screen(AnalyticsScreens.timerSetup)
+            showArsenal = true
+            persistActiveRangeProfile(
+                minSeconds: config.minSeconds,
+                maxSeconds: config.maxSeconds,
+                useExtendedRange: config.useExtendedRange
+            )
+            presentQualifiedTrainingPaywallIfNeeded()
+        }
+        .onDisappear {
+            if let appearedAt = screenAppearedAt {
+                let dwellSeconds = Date().timeIntervalSince(appearedAt)
+                AnalyticsService.shared.track(AnalyticsEvents.screenDwellTime, properties: [
+                    AnalyticsProperties.screen: "timer_setup",
+                    AnalyticsProperties.durationSeconds: round(dwellSeconds * 10) / 10,
+                ])
+            }
+            screenAppearedAt = nil
+        }
+        .onChange(of: proManager.isPro) { _, isPro in
+            if isPro {
+                withAnimation(.spring()) {
+                    showArsenal = true
+                }
+            }
+        }
+        .onChange(of: deepLinkRouter.paywallRequest?.id) { _, _ in
+            guard !proManager.isPro, let request = deepLinkRouter.paywallRequest else { return }
+            presentPaywall(entryPoint: request.entryPoint)
+        }
+        .onChange(of: timerManager.qualifiedTrainingPaywallPending) { _, pending in
+            guard pending else { return }
+            presentQualifiedTrainingPaywallIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                trainingStats.refreshStreak()
+            }
+        }
+    }
+
+    // MARK: - Home sections
+
+    private var activeCoachTip: AppleIntelligenceCoach.Tip? {
+        guard let tip = coachService.lastTip,
+              tip.text != dismissedCoachTipText else {
+            return nil
+        }
+        return tip
+    }
+
+    private var momentumHeaderBar: some View {
+        let totalSessions = trainingStats.totalSessions
+        let currentStreak = trainingStats.currentStreak
+        return HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: totalSessions > 0 ? "flame.fill" : "timer")
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(totalSessions > 0 ? .accentText : .timerActive)
+                if totalSessions > 0 {
+                    Text(
+                        currentStreak > 0
+                            ? "\(currentStreak)d streak · \(totalSessions) \(totalSessions == 1 ? "drill" : "drills")"
+                            : "\(totalSessions) \(totalSessions == 1 ? "drill" : "drills")"
+                    )
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.textPrimary)
+                } else {
+                    Text("READY · DRILL #1")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.textSecondary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Color.glassBackground))
+            .overlay(Capsule().stroke(Color.glassBorder, lineWidth: 1))
+            .accessibilityIdentifier("training_momentum_pill")
+
+            Spacer()
+
+            if proManager.isPro {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.caption2)
+                    Text("PRO ALL ACCESS")
+                        .font(.caption2.weight(.heavy))
+                }
+                .foregroundColor(.accentText)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.accentPrimary.opacity(0.14)))
+                .overlay(Capsule().stroke(Color.accentPrimary.opacity(0.45), lineWidth: 1))
+                .accessibilityIdentifier("pro_all_access_badge")
+            } else {
+                Button {
+                    presentPaywall(entryPoint: .setupUpgradeCTA)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "crown.fill")
+                            .font(.caption2)
+                        Text("PRO")
+                            .font(.caption2.weight(.heavy))
+                    }
+                    .foregroundColor(.accentText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.accentPrimary.opacity(0.12)))
+                    .overlay(Capsule().stroke(Color.accentPrimary.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Explore Pro features")
+                .accessibilityIdentifier("header_pro_pill")
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func coachInsightCard(tip: AppleIntelligenceCoach.Tip) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.accentText)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("TACTICAL COACH")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.accentText)
+                    if tip.backend == .onDevice {
+                        Text("On-Device AI")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(.textSecondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.08)))
+                    }
+                }
+                Text(tip.text)
+                    .font(.footnote)
+                    .foregroundColor(.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    dismissedCoachTipText = tip.text
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(.textMuted)
+                    .padding(6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss tactical coach tip")
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color.glassBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.glassBorder, lineWidth: 1)
+        )
+        .accessibilityIdentifier("tactical_coach_card")
+    }
+
+    private var presetSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("PICK A DRILL")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundColor(.accentText)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(TimerPreset.defaults) { preset in
+                        PresetChip(
+                            preset: preset,
+                            selected: isPresetSelected(preset),
+                            onTap: { applyPreset(preset) }
+                        )
+                    }
+
+                    Button {
+                        showCustomRange = true
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text("Custom")
+                                .font(.headline)
+                                .foregroundColor(.textPrimary)
+                            Text("Fine-tune")
+                                .font(.caption2)
+                                .foregroundColor(.textSecondary)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                        .frame(minWidth: 96, minHeight: 64)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14)
+                                .fill(Color.glassBackground)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(Color.glassBorder, lineWidth: 1)
+                        )
+                    }
+                    .accessibilityLabel("Custom range, fine-tune")
+                    .accessibilityIdentifier("open_custom_range")
+                }
+                .padding(.vertical, 4)
+            }
+
+            if let preset = TimerPreset.defaults.first(where: isPresetSelected) {
+                Text(preset.summary(config: config))
+                    .font(.caption)
+                    .foregroundColor(.textSecondary)
+                    .accessibilityIdentifier("drill_summary")
+            }
+        }
+    }
+
+    private func isPresetSelected(_ preset: TimerPreset) -> Bool {
+        !config.useExtendedRange
+            && config.minSeconds == preset.minSeconds
+            && config.maxSeconds == preset.maxSeconds
+    }
+
+    private func applyPreset(_ preset: TimerPreset) {
+        // Presets live in the free 5-minute range: switch to the free profile so a
+        // Pro user's saved 1H extended window is preserved instead of overwritten.
+        updateConfig(
+            minSeconds: preset.minSeconds,
+            maxSeconds: preset.maxSeconds,
+            alarmDuration: preset.kind.alarmDuration,
+            repeatEnabled: true,
+            useExtendedRange: false,
+            restSeconds: preset.kind.restSeconds
+        )
+    }
+
+    private var rangeSummaryCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Timer Range", systemImage: "timer")
                             .font(.headline)
                             .fontWeight(.semibold)
                             .foregroundColor(.textPrimary)
 
-                        ForEach(TrainingPreset.all) { preset in
-                            Button {
-                                applyTrainingPreset(preset)
-                            } label: {
-                                HStack(alignment: .center, spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(preset.title)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundColor(.textPrimary)
+                        Text(
+                            "Each timer picks a random duration in your range \u{2014} stay ready for anything."
+                        )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
-                                        Text(preset.subtitle)
-                                            .font(.caption2)
-                                            .foregroundColor(.textMuted)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
+                    Spacer()
 
-                                    Spacer()
-
-                                    let minLabel = TimeInterval(preset.minSeconds).formattedDuration
-                                    let maxLabel = TimeInterval(preset.maxSeconds).formattedDuration
-                                    Text("\(minLabel)-\(maxLabel)")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundColor(.accentPrimary)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 10)
-                                .background(Color.glassBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .stroke(Color.glassBorder, lineWidth: 1)
-                                )
-                                .cornerRadius(8)
+                    if !proManager.isPro {
+                        Text("PRO: 1H \u{1F512}")
+                            .font(.caption2)
+                            .foregroundColor(.accentText)
+                            .onTapGesture {
+                                presentPaywall(entryPoint: .rangeGate)
                             }
-                            .accessibilityLabel("Apply \(preset.title) preset")
-                        }
                     }
                 }
 
-                // 1. Timer Range Card
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(TimeInterval(config.minSeconds).formattedDuration)
+                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                        .foregroundColor(.textPrimary)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+
+                    Text("\u{2013}")
+                        .font(.title2)
+                        .foregroundColor(.textSecondary)
+
+                    Text(TimeInterval(config.maxSeconds).formattedDuration)
+                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                        .foregroundColor(.textPrimary)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+
+                    Spacer()
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(
+                    "Random window from \(TimeInterval(config.minSeconds).formattedDuration)"
+                        + " to \(TimeInterval(config.maxSeconds).formattedDuration)"
+                )
+
+                Button {
+                    showCustomRange = true
+                } label: {
+                    Label("Adjust range", systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentText)
+                }
+                .accessibilityLabel("Adjust timer range")
+            }
+        }
+    }
+
+    private var proUpsellCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Train like a Pro", systemImage: "crown.fill")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.textPrimary)
+
+                Text(
+                    "60-minute random windows, combat voice callouts, round caps, "
+                        + "and the full sound arsenal."
+                )
+                    .font(.caption)
+                    .foregroundColor(.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    presentPaywall(entryPoint: .setupUpgradeCTA)
+                } label: {
+                    Text("Unlock Pro")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundColor(.accentText)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color.accentPrimary.opacity(0.15))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(Color.accentText, lineWidth: 1)
+                        )
+                }
+                .accessibilityLabel("Unlock Pro")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pro_upsell_card")
+    }
+
+    // MARK: - Settings sheet
+
+    private var settingsSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    alarmSoundCard
+                    repeatLoopCard
+                    arsenalSection
+                    LegalLinks()
+                        .frame(maxWidth: .infinity)
+
+                    Spacer(minLength: 24)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .background(Color.backgroundDark.ignoresSafeArea())
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showSettings = false }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - Custom range sheet (range only; everything else is in Settings)
+
+    private var customRangeSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    timerRangeCard
+
+                    Spacer(minLength: 24)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .background(Color.backgroundDark.ignoresSafeArea())
+            .navigationTitle("Custom Range")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showCustomRange = false }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - Settings sections (moved from the old scrolling home)
+
+    private var timerRangeCard: some View {
+        // 1. Timer Range Card
                 GlassCard {
                     VStack(alignment: .leading) {
                         HStack(alignment: .top) {
@@ -100,12 +539,9 @@ struct TimerSetupScreen: View {
                             if !proManager.isPro {
                                 Text("PRO: 1H \u{1F512}")
                                     .font(.caption2)
-                                    .foregroundColor(.accentPrimary)
+                                    .foregroundColor(.accentText)
                                     .onTapGesture {
                                         presentPaywall(entryPoint: .rangeGate)
-                                    }
-                                    .onLongPressGesture {
-                                        proManager.unlockProForDebug()
                                     }
                             } else {
                                 Button {
@@ -126,7 +562,7 @@ struct TimerSetupScreen: View {
                                                 : Color.glassBackground
                                         )
                                         .foregroundColor(
-                                            config.useExtendedRange ? .accentPrimary : .textSecondary
+                                            config.useExtendedRange ? .accentText : .textSecondary
                                         )
                                         .cornerRadius(6)
                                         .overlay(
@@ -154,8 +590,10 @@ struct TimerSetupScreen: View {
                         )
                     }
                 }
+    }
 
-                // 2. Alarm Sound (Unified: Duration, Sounds, Volume, Vibration)
+    private var alarmSoundCard: some View {
+        // 2. Alarm Sound (Unified: Duration, Sounds, Volume, Vibration)
                 GlassCard {
                     VStack(alignment: .leading) {
                         Label("Alarm Sound", systemImage: "bell.fill")
@@ -214,7 +652,7 @@ struct TimerSetupScreen: View {
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 4)
                                             .background(Color.accentPrimary.opacity(0.1))
-                                            .foregroundColor(.accentPrimary)
+                                            .foregroundColor(.accentText)
                                             .cornerRadius(4)
                                     }
                                     .accessibilityLabel("Preview Voice Callouts")
@@ -230,7 +668,7 @@ struct TimerSetupScreen: View {
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
                                         .background(Color.accentPrimary.opacity(0.1))
-                                        .foregroundColor(.accentPrimary)
+                                        .foregroundColor(.accentText)
                                         .cornerRadius(4)
                                     }
                                     .accessibilityLabel("Unlock Voice Callouts")
@@ -320,8 +758,10 @@ struct TimerSetupScreen: View {
                         .transaction { $0.animation = nil }
                     }
                 }
+    }
 
-                // 3. Loop & Rounds (Pro)
+    private var repeatLoopCard: some View {
+        // 3. Loop & Rounds (Pro)
                 GlassCard {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
@@ -355,7 +795,7 @@ struct TimerSetupScreen: View {
                                         )
                                     )
                                         .font(.caption2)
-                                        .foregroundColor(.accentPrimary)
+                                        .foregroundColor(.accentText)
                                 }
 
                                 Spacer()
@@ -378,17 +818,53 @@ struct TimerSetupScreen: View {
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
                                         .background(Color.accentPrimary.opacity(0.1))
-                                        .foregroundColor(.accentPrimary)
+                                        .foregroundColor(.accentText)
                                         .cornerRadius(4)
                                     }
                                 }
                             }
                             .padding(.top, 8)
+
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Rest Between Rounds")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(.textPrimary)
+
+                                    Text(restText)
+                                        .font(.caption2)
+                                        .foregroundColor(.accentText)
+                                        .accessibilityIdentifier("rest_value")
+                                }
+
+                                Spacer()
+
+                                Stepper("Rest between rounds", onIncrement: {
+                                    if let next = TimerConfig.restOptions.first(where: { $0 > config.restSeconds }) {
+                                        updateConfig(restSeconds: next)
+                                    }
+                                }, onDecrement: {
+                                    if let next = TimerConfig.restOptions.last(where: { $0 < config.restSeconds }) {
+                                        updateConfig(restSeconds: next)
+                                    }
+                                })
+                                .labelsHidden()
+                                .accessibilityValue(restText)
+                                .accessibilityIdentifier("rest_stepper")
+                            }
                         }
                     }
                 }
+    }
 
-                // 4. Sound Arsenal
+    private var restText: String {
+        config.restSeconds == 0 ? "No rest" : TimeInterval(config.restSeconds).formattedDuration
+    }
+
+    @ViewBuilder
+    private var arsenalSection: some View {
+        // 4. Sound Arsenal
                 HStack {
                     Text("SOUND ARSENAL")
                         .font(.caption2)
@@ -407,7 +883,7 @@ struct TimerSetupScreen: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.accentPrimary.opacity(0.1))
-                            .foregroundColor(.accentPrimary)
+                            .foregroundColor(.accentText)
                             .cornerRadius(4)
                         }
                         .buttonStyle(.plain)
@@ -426,7 +902,7 @@ struct TimerSetupScreen: View {
                         Text(label)
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundColor(.accentPrimary)
+                            .foregroundColor(.accentText)
                     }
                 }
                 .padding(.top, 8)
@@ -492,81 +968,8 @@ struct TimerSetupScreen: View {
                     .opacity(proManager.isPro ? 1.0 : 0.7)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
-
-                Spacer(minLength: 140)
-            }
-            .padding(.horizontal, 24)
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if let caption = primaryStartButtonCaption(hasFirstCompleted: hasFirstCompleted) {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundColor(.textMuted)
-                }
-                PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted)) {
-                    Task {
-                        await timerManager.startTimer()
-                    }
-                }
-            }
-            .scaleEffect(1.02)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 8)
-            .background(Color.backgroundDark)
-        }
-        .background(Color.backgroundDark.ignoresSafeArea())
-        .navigationTitle("Random Tactical Timer")
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showPaywall) {
-            PaywallSheet(
-                entryPoint: paywallEntryPoint,
-                defaultToAnnualExperiment: paywallDefaultToAnnual,
-                valueFramingVariant: paywallValueFramingVariant
-            )
-                .environmentObject(proManager)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .interactiveDismissDisabled(false)
-        }
-        .onAppear {
-            timerManager.applyLegacyActivationRangePresetIfNeeded()
-            screenAppearedAt = Date()
-            AnalyticsService.shared.screen(AnalyticsScreens.timerSetup)
-            showArsenal = true
-            persistActiveRangeProfile(
-                minSeconds: config.minSeconds,
-                maxSeconds: config.maxSeconds,
-                useExtendedRange: config.useExtendedRange
-            )
-            presentQualifiedTrainingPaywallIfNeeded()
-        }
-        .onDisappear {
-            if let appearedAt = screenAppearedAt {
-                let dwellSeconds = Date().timeIntervalSince(appearedAt)
-                AnalyticsService.shared.track(AnalyticsEvents.screenDwellTime, properties: [
-                    AnalyticsProperties.screen: "timer_setup",
-                    AnalyticsProperties.durationSeconds: round(dwellSeconds * 10) / 10,
-                ])
-            }
-            screenAppearedAt = nil
-        }
-        .onChange(of: proManager.isPro) { _, isPro in
-            if isPro {
-                withAnimation(.spring()) {
-                    showArsenal = true
-                }
-            }
-        }
-        .onChange(of: deepLinkRouter.paywallRequest?.id) { _, _ in
-            guard !proManager.isPro, let request = deepLinkRouter.paywallRequest else { return }
-            presentPaywall(entryPoint: request.entryPoint)
-        }
-        .onChange(of: timerManager.qualifiedTrainingPaywallPending) { _, pending in
-            guard pending else { return }
-            presentQualifiedTrainingPaywallIfNeeded()
-        }
     }
+
 
     // Helper to update config with specific field changes
     private func updateConfig(
@@ -580,7 +983,8 @@ struct TimerSetupScreen: View {
         useExtendedRange: Bool? = nil,
         voiceEnabled: Bool? = nil,
         voiceGender: VoiceGender? = nil,
-        repeatRounds: Int? = nil
+        repeatRounds: Int? = nil,
+        restSeconds: Int? = nil
     ) {
         let newConfig = TimerConfig(
             minSeconds: minSeconds ?? config.minSeconds,
@@ -594,7 +998,8 @@ struct TimerSetupScreen: View {
             useExtendedRange: useExtendedRange ?? config.useExtendedRange,
             voiceEnabled: voiceEnabled ?? config.voiceEnabled,
             voiceGender: voiceGender ?? config.voiceGender,
-            repeatRounds: repeatRounds ?? config.repeatRounds
+            repeatRounds: repeatRounds ?? config.repeatRounds,
+            restSeconds: restSeconds ?? config.restSeconds
         )
         let effectiveUseExtendedRange = useExtendedRange ?? config.useExtendedRange
         persistActiveRangeProfile(
@@ -603,16 +1008,6 @@ struct TimerSetupScreen: View {
             useExtendedRange: effectiveUseExtendedRange
         )
         timerManager.updateConfig(newConfig.clamped(isPro: proManager.isPro))
-    }
-
-    private func applyTrainingPreset(_ preset: TrainingPreset) {
-        let newConfig = preset.applying(to: config).clamped(isPro: proManager.isPro)
-        persistActiveRangeProfile(
-            minSeconds: newConfig.minSeconds,
-            maxSeconds: newConfig.maxSeconds,
-            useExtendedRange: newConfig.useExtendedRange
-        )
-        timerManager.updateConfig(newConfig)
     }
 
     private func repeatLoopDetailTitle(isPro: Bool) -> String {
@@ -650,7 +1045,21 @@ struct TimerSetupScreen: View {
             ]
         )
         paywallEntryPoint = entryPoint
-        showPaywall = true
+        if showSettings || showCustomRange {
+            // The paywall sheet is attached to the home view; close Settings
+            // first or SwiftUI silently drops the second sheet presentation.
+            showSettings = false
+            showCustomRange = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                showPaywall = true
+            }
+        } else {
+            // Present on the next run loop so the sheet is built with the entry point set above
+            // (paywall_viewed was logging entry_point "unknown" when both changed in one update).
+            DispatchQueue.main.async {
+                showPaywall = true
+            }
+        }
         Task { @MainActor in
             await AnalyticsService.shared.reloadPaywallExperimentFlagsIfNeeded()
             paywallDefaultToAnnual = AnalyticsService.shared.paywallDefaultAnnualExperimentEnabled()
@@ -696,6 +1105,45 @@ struct TimerSetupScreen: View {
             storedFreeMinSeconds = sanitized.min
             storedFreeMaxSeconds = sanitized.max
         }
+    }
+}
+
+
+// MARK: - Preset Chip
+
+private struct PresetChip: View {
+    let preset: TimerPreset
+    let selected: Bool
+    let onTap: () -> Void
+
+    private var rangeText: String {
+        "\(TimeInterval(preset.minSeconds).formattedDuration) - \(TimeInterval(preset.maxSeconds).formattedDuration)"
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(spacing: 2) {
+                Text(preset.name)
+                    .font(.headline)
+                    .foregroundColor(selected ? .accentText : .textPrimary)
+                Text(rangeText)
+                    .font(.caption2)
+                    .foregroundColor(.textSecondary)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .frame(minWidth: 96, minHeight: 64)
+            .background(
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(selected ? Color.accentPrimary.opacity(0.15) : Color.glassBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(selected ? Color.accentText : Color.glassBorder, lineWidth: selected ? 2 : 1)
+            )
+        }
+        .accessibilityLabel("\(preset.name) preset, \(rangeText)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -933,8 +1381,10 @@ private struct DurationChip: View {
         Button(action: onTap) {
             Text("\(duration)s")
                 .font(.subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundColor(selected ? .accentPrimary : .textSecondary)
-                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
@@ -963,7 +1413,7 @@ private struct SoundTypeButton: View {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.body.weight(.bold))
-                    .foregroundColor(.accentPrimary)
+                    .foregroundColor(.accentText)
                     .opacity(selected ? 1 : 0)
                     .frame(width: 20)
 

@@ -1,5 +1,5 @@
-• Upgraded Sound Arsenal — gong, siren, bell, whistle regenerated at studio quality
-• Added voice callout and feature usage analytics
-• Fixed timer progress indicator for true unpredictability
-• Improved alarm response tracking
-• Bug fixes and performance improvements
+Neue Drills und Pausen zwischen den Runden.
+
+• Fünf Drills mit passenden Zeiten: Reaction, Shadowboxing, Grappling, Boxing und MMA
+• Pause zwischen den Runden: 15 Sekunden bis 2 Minuten, mit Countdown und Startsignal
+• Neuer 2-Sekunden-Alarm für Reaktionsübungen

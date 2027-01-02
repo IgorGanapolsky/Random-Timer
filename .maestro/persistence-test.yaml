@@ -10,10 +10,18 @@ appId: com.iganapolsky.randomtimer
 
 - assertVisible: 'Random Tactical Timer'
 
+# Volume is in Settings
+- scrollUntilVisible:
+    element:
+      id: "open_settings"
+    direction: DOWN
+- tapOn:
+    id: "open_settings"
+
 # Find and interact with volume slider
 # First, scroll down to ensure volume slider is visible
 - scrollUntilVisible:
-    element: 'SOUND'
+    element: 'Volume'
     direction: DOWN
     timeout: 10000
 

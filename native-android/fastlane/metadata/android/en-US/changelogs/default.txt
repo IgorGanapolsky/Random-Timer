@@ -1,5 +1,4 @@
-• Clearer Pro upgrade path with a readable primary purchase button
-• Paywall tuned for training outcomes; purchase and restore stay easy to reach
-• Monthly and annual Pro subscription options where available
-• AI voice callouts, Sound Arsenal, and extended range for long tactical sessions
-• Reliability and analytics improvements behind the scenes
+• New drills with real times: Reaction, Shadowboxing, Grappling, Boxing and MMA
+• Rest between rounds: choose 15 seconds to 2 minutes, with a countdown and a start signal
+• Skip a rest whenever you are ready
+• New 2-second alarm, short enough for reaction drills

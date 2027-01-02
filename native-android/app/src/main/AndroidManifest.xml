@@ -67,8 +67,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="igorganapolsky.github.io"
-                    android:pathPrefix="/Random-Timer" />
+                    android:host="igorganapolsky.github.io" />
+                <!-- Only the pages that lead to the app: the privacy and terms pages must open in a browser. -->
+                <data android:path="/Random-Timer" />
+                <data android:path="/Random-Timer/" />
+                <data android:pathPrefix="/Random-Timer/download" />
             </intent-filter>
 
             <!-- Custom URL scheme for campaign tracking -->
@@ -89,15 +92,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="timer" />
         </service>
-
-        <!-- Alarm Receiver -->
-        <receiver
-            android:name=".receiver.AlarmReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.iganapolsky.randomtimer.ALARM_TRIGGER" />
-            </intent-filter>
-        </receiver>
 
         <!-- Boot Receiver to reschedule alarms -->
         <receiver

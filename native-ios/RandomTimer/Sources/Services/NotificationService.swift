@@ -10,7 +10,7 @@ import os
 @MainActor
 final class NotificationService: NSObject, TimerNotificationHandling {
 
-    private var audioPlayer: AVAudioPlayer?
+    private(set) var audioPlayer: AVAudioPlayer?
     private let packStore: ProAudioPackStore
     /// Set to true when user taps the alarm notification
     private(set) var didTapAlarmNotification = false
@@ -44,6 +44,10 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         super.init()
         UNUserNotificationCenter.current().delegate = self
         registerNotificationActions()
+        // Here, not with the network check later, so that it also happens offline.
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: [MonthlyReminderID.repeating]
+        )
         prepareHapticEngine()
         // Notification permission deferred to first timer start (not on launch)
     }
@@ -102,6 +106,21 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         content.interruptionLevel = .timeSensitive
         content.categoryIdentifier = "TIMER_ALARM"
 
+        await scheduleTimerNotification(content, at: date)
+    }
+
+    func scheduleRestOverNotification(at date: Date, nextRound: Int) async {
+        let content = UNMutableNotificationContent()
+        content.title = "Rest is over"
+        content.body = "Open the app to start round \(nextRound)"
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+
+        await scheduleTimerNotification(content, at: date)
+    }
+
+    /// Replaces the pending one, so that only the end of the current round or rest is announced.
+    private func scheduleTimerNotification(_ content: sending UNNotificationContent, at date: Date) async {
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: max(1, date.timeIntervalSinceNow),
             repeats: false
@@ -238,6 +257,8 @@ final class NotificationService: NSObject, TimerNotificationHandling {
     }
 
     private func deactivateAudioSession() {
+        // Never tear down the shared session while a voice cue/preview is playing.
+        if AIVoiceCalloutService.shared.isPlayingVoice { return }
         do {
             try AVAudioSession.sharedInstance().setActive(
                 false,
@@ -249,6 +270,10 @@ final class NotificationService: NSObject, TimerNotificationHandling {
     }
 
     func playAlarmSound(type: SoundType = .intense, volume: Float = 1.0) {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        currentlyPreviewingSound = nil
+
         // Activate audio session with ducking for alarm
         activateAudioSession(forAlarm: true)
 
@@ -352,9 +377,14 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         schedulePreviewStop(after: previewVolumeStopDelay)
     }
 
+    var hasActiveAlarmAudio: Bool {
+        audioPlayer != nil && currentlyPreviewingSound == nil
+    }
+
     func stopPreview() {
         previewTimer?.invalidate()
         previewTimer = nil
+        guard currentlyPreviewingSound != nil else { return }
         audioPlayer?.stop()
         audioPlayer = nil
         currentlyPreviewingSound = nil
@@ -449,14 +479,18 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         installHiddenVolumeViewIfNeeded()
 
         let session = AVAudioSession.sharedInstance()
-        observedOutputVolume = session.outputVolume
-        volumeSilenceObserverArmed = false
+        armVolumeButtonSilenceObserver(initialVolume: session.outputVolume)
 
         volumeObservation = session.observe(\.outputVolume, options: [.new]) { [weak self] observedSession, _ in
             Task { @MainActor in
                 self?.handleOutputVolumeChange(observedSession.outputVolume)
             }
         }
+    }
+
+    func armVolumeButtonSilenceObserver(initialVolume: Float) {
+        observedOutputVolume = initialVolume
+        volumeSilenceObserverArmed = true
     }
 
     func stopVolumeButtonSilenceObserver() {
@@ -564,14 +598,12 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         Logger.notification.debug("Cancelled re-engagement reminders")
     }
 
-    /// Schedules a recurring notification for the 1st of every month to highlight new Pro audio.
-    func scheduleMonthlyContentReminder(releaseMonth: String) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["monthly_content"])
-
-        var dateComponents = DateComponents()
-        dateComponents.day = 1
-        dateComponents.hour = 10
+    /// Announces a Pro audio pack once, on the 1st of its own month. Does nothing for a pack that is already out.
+    func scheduleMonthlyContentReminder(releaseMonth: String, now: Date) {
+        cancelMonthlyContentReminder()
+        guard let fireDate = ProMonthlyContentMessaging.reminderDate(releaseMonth: releaseMonth, now: now) else {
+            return
+        }
 
         let messaging = ProMonthlyContentMessaging.notificationCopy(releaseMonth: releaseMonth)
         let content = UNMutableNotificationContent()
@@ -579,20 +611,33 @@ final class NotificationService: NSObject, TimerNotificationHandling {
         content.body = messaging.body
         content.sound = .default
 
-        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
-        let request = UNNotificationRequest(identifier: "monthly_content", content: content, trigger: trigger)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: fireDate, repeats: false)
+        let request = UNNotificationRequest(
+            identifier: MonthlyReminderID.once,
+            content: content,
+            trigger: trigger
+        )
 
-        center.add(request) { error in
+        // iOS answers on a background thread. Without @Sendable, Swift 6 ties this to the main thread and crashes.
+        UNUserNotificationCenter.current().add(request) { @Sendable error in
             if let error = error {
                 Logger.notification.error("Failed to schedule monthly content reminder: \(error)")
             } else {
-                Logger.notification.debug("Scheduled monthly content reminder for the 1st of each month")
+                Logger.notification.debug("Scheduled monthly content reminder for \(releaseMonth)")
             }
         }
     }
 
     func cancelMonthlyContentReminder() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["monthly_content"])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: [MonthlyReminderID.once, MonthlyReminderID.repeating]
+        )
+    }
+
+    private enum MonthlyReminderID {
+        static let once = "monthly_content_once"
+        /// Up to 1.3.62 this one repeated on every 1st, naming the same old month each time.
+        static let repeating = "monthly_content"
     }
 
     /// Test-only hook for simulating notification tap.

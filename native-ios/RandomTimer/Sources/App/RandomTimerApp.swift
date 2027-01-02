@@ -71,16 +71,22 @@ struct RandomTimerApp: App {
                     Text("A new version (\(storeUpdateVersion ?? "")) is available on the App Store with new features and fixes.")
                 }
                 .task {
+                    WatchSyncService.shared.activate()
                     await refreshAppActiveServices()
+                }
+                .onReceive(timerManager.$config.combineLatest(ProManager.shared.$entitlementLevel)) { config, level in
+                    WatchSyncService.shared.send(config: config, isPro: level.isPro)
                 }
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
+                WatchSyncService.shared.activate()
                 Task {
                     await refreshAppActiveServices()
                 }
             case .background:
+                WatchSyncService.shared.flush()
                 timerManager.handleBackground()
             default:
                 break
@@ -89,13 +95,30 @@ struct RandomTimerApp: App {
     }
 
     @MainActor
-    private func refreshAppActiveServices() async {
-        if let newerVersion = await storeUpdateService.checkForUpdates() {
-            storeUpdateVersion = newerVersion
+    static func runAppActiveRefresh(
+        handleForeground: @escaping @MainActor () async -> Void,
+        checkForUpdates: @escaping @MainActor () async -> String?,
+        onUpdateAvailable: @escaping @MainActor (String) -> Void,
+        refreshProAudioPack: @escaping @MainActor () async -> Void,
+        configureMonthlyReminder: @escaping @MainActor () async -> Void
+    ) async {
+        await handleForeground()
+        if let newerVersion = await checkForUpdates() {
+            onUpdateAvailable(newerVersion)
         }
-        await ProAudioPackStore.shared.refreshIfNeeded(isPro: ProManager.shared.isPro)
-        await timerManager.configureMonthlyContentReminderIfNeeded()
-        await timerManager.handleForeground()
+        await refreshProAudioPack()
+        await configureMonthlyReminder()
+    }
+
+    @MainActor
+    private func refreshAppActiveServices() async {
+        await Self.runAppActiveRefresh(
+            handleForeground: { await timerManager.handleForeground() },
+            checkForUpdates: { await storeUpdateService.checkForUpdates() },
+            onUpdateAvailable: { storeUpdateVersion = $0 },
+            refreshProAudioPack: { await ProAudioPackStore.shared.refreshIfNeeded(isPro: ProManager.shared.isPro) },
+            configureMonthlyReminder: { await timerManager.configureMonthlyContentReminderIfNeeded() }
+        )
     }
 }
 

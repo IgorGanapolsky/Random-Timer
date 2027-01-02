@@ -1,0 +1,3 @@
+• Alarm sounds now match their names: bell, gong, siren, whistle, airhorn, klaxon and more
+• Links to the app's website open in the app only when they should
+• Clearer Pro screen, with what you get spelled out

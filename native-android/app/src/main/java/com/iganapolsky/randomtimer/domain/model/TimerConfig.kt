@@ -1,6 +1,8 @@
 package com.iganapolsky.randomtimer.domain.model
 
+import kotlin.random.Random
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -68,6 +70,8 @@ data class TimerConfig(
     val voiceGender: VoiceGender = VoiceGender.MALE,
     /** How many rounds to loop for (0 = infinite). Pro only feature. */
     val repeatRounds: Int = 0,
+    /** Rest between two rounds of a loop, in seconds (0 = none). */
+    val restSeconds: Int = 0,
 ) {
     init {
         require(minSeconds >= 0) { "Minimum seconds cannot be negative" }
@@ -77,6 +81,7 @@ data class TimerConfig(
         require(alarmDuration > 0) { "Alarm duration must be positive" }
         require(volume in 0f..1f) { "Volume must be between 0 and 1" }
         require(repeatRounds >= 0) { "Repeat rounds cannot be negative" }
+        require(restSeconds >= 0) { "Rest cannot be negative" }
     }
 
     /** Minimum as Duration */
@@ -108,7 +113,9 @@ data class TimerConfig(
                 repeatRounds = 0,
             )
 
-        val ALARM_DURATION_OPTIONS = listOf(5, 10, 15, 30, 60)
+        val ALARM_DURATION_OPTIONS = listOf(2, 5, 10, 15, 30, 60)
+
+        val REST_OPTIONS = listOf(0, 15, 30, 60, 90, 120)
 
         /** Min seconds for first-session activation preset (mirrors iOS TimerModels). */
         const val ACTIVATION_FIRST_RUN_MIN_SECONDS = TimeRangeAdjuster.DEFAULT_MIN_SECONDS
@@ -225,6 +232,8 @@ data class TimerState(
     val startedAt: Long = System.currentTimeMillis(),
     val isAlarmSilenced: Boolean = false,
     val roundCount: Int = 1,
+    /** The rest after round [roundCount]. Its length is no secret, so the time left may be shown. */
+    val isResting: Boolean = false,
 ) {
     /**
      * Unpredictable progress based on maxSeconds (not targetDuration).
@@ -234,7 +243,7 @@ data class TimerState(
      */
     val progress: Float
         get() {
-            val maxDuration = config.maxDuration
+            val maxDuration = if (isResting) targetDuration else config.maxDuration
             if (maxDuration == Duration.ZERO) return 0f
             val elapsed = targetDuration - remainingDuration
             return (elapsed / maxDuration).toFloat().coerceIn(0f, 0.98f)
@@ -258,6 +267,54 @@ data class TimerState(
     /** Total time in seconds */
     val totalTimeSeconds: Int
         get() = targetDuration.inWholeSeconds.toInt()
+
+    /** The same timer, running again from its full duration. */
+    fun restartedFromFullDuration(nowMillis: Long = System.currentTimeMillis()): TimerState =
+        copy(
+            remainingDuration = targetDuration,
+            status = TimerStatus.RUNNING,
+            alarmTimeRemaining = Duration.ZERO,
+            startedAt = nowMillis,
+            isAlarmSilenced = false,
+        )
+
+    /** Whether this is a loop that starts another round after the current one. */
+    val hasNextRound: Boolean
+        get() = config.repeatEnabled && (config.repeatRounds == 0 || roundCount < config.repeatRounds)
+
+    /** What follows this round's alarm in a loop: the rest, or the next round if there is none. */
+    fun afterRound(nowMillis: Long = System.currentTimeMillis()): TimerState =
+        if (config.restSeconds == 0) {
+            nextRound(nowMillis)
+        } else {
+            TimerState(
+                config = config,
+                targetDuration = config.restSeconds.seconds,
+                remainingDuration = config.restSeconds.seconds,
+                status = TimerStatus.RUNNING,
+                startedAt = nowMillis,
+                roundCount = roundCount,
+                isResting = true,
+            )
+        }
+
+    /** The loop's next round, with a new random duration. */
+    fun nextRound(nowMillis: Long = System.currentTimeMillis()): TimerState {
+        val duration =
+            pickRandomDurationMillisInclusive(
+                config.minSeconds * 1000L,
+                config.maxSeconds * 1000L,
+                Random.Default,
+            ).milliseconds
+        return TimerState(
+            config = config,
+            targetDuration = duration,
+            remainingDuration = duration,
+            status = TimerStatus.RUNNING,
+            startedAt = nowMillis,
+            roundCount = roundCount + 1,
+        )
+    }
 }
 
 enum class TimerStatus {

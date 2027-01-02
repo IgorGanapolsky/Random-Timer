@@ -40,6 +40,11 @@ on:
           - 'true'
         required: false
         default: 'false'
+      ios_build_number:
+        description: 'iOS only: build number that passed the full test. Required when submit_review is true.'
+        type: string
+        required: false
+        default: ''
       confirm_ios_only_release:
         description: 'Set true only if you intentionally skip Android on a release/v* branch (platform=ios)'
         type: choice
@@ -56,14 +61,6 @@ on:
           - 'true'
         required: false
         default: 'false'
-      skip_production_signoff:
-        description: 'Waive production-signoff environment (scheduled monthly release only)'
-        type: choice
-        options:
-          - 'false'
-          - 'true'
-        required: false
-        default: 'false'
 
 concurrency:
   group: mobile-release-pipeline-${{ github.ref_name }}-${{ inputs.platform || 'both' }}
@@ -73,7 +70,7 @@ jobs:
   release-intent-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
       - name: Enforce release-branch intent (avoid accidental Android skip)
         env:
@@ -88,7 +85,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
       - name: Require internal signoff statuses (unless waived)
         env:
@@ -109,7 +106,6 @@ jobs:
 
   require-production-signoff:
     needs: [release-intent-gate, internal-proof-or-waive]
-    if: ${{ inputs.skip_production_signoff != 'true' }}
     runs-on: ubuntu-latest
     environment: production-signoff
     steps:
@@ -117,31 +113,21 @@ jobs:
         run: |
           echo "Fresh production signoff approved for ${GITHUB_SHA}"
 
-  production-signoff-waive:
-    needs: [release-intent-gate, internal-proof-or-waive]
-    if: ${{ inputs.skip_production_signoff == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Waive production-signoff (automated monthly path)
-        run: |
-          echo "::notice::production-signoff waived (skip_production_signoff=true) — scheduled monthly automation only"
-
   ios-testflight:
     needs:
       - release-intent-gate
       - internal-proof-or-waive
       - require-production-signoff
-      - production-signoff-waive
     if: >-
       (inputs.platform == 'ios' || inputs.platform == 'both') &&
       always() && !cancelled() &&
       needs.release-intent-gate.result == 'success' &&
       needs.internal-proof-or-waive.result == 'success' &&
-      (needs.require-production-signoff.result == 'success' || needs.production-signoff-waive.result == 'success')
+      needs.require-production-signoff.result == 'success'
     runs-on: macos-26
     environment: production
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
       - name: Write GoogleService-Info.plist from secret (Firebase)
         env:
@@ -178,12 +164,12 @@ jobs:
         run: bash scripts/shell/preflight-release.sh --platform ios --layer 1
 
       - name: Setup Python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@e65c17d16e57e481586a6a5a0282698790062f92 # v1.300.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.2'
           bundler-cache: true
@@ -260,7 +246,7 @@ jobs:
         working-directory: native-ios
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ios-ipa
@@ -278,9 +264,9 @@ jobs:
       contents: read
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -303,7 +289,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run full connectedDebugAndroidTest suite on emulator
-        uses: reactivecircus/android-emulator-runner@70f4dee990796918b78d040e3278474bdbd348a7 # v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 30
           target: google_apis
@@ -328,7 +314,6 @@ jobs:
       - release-intent-gate
       - internal-proof-or-waive
       - require-production-signoff
-      - production-signoff-waive
       - android-device-test-gate
     if: >-
       (inputs.platform == 'android' || inputs.platform == 'both') &&
@@ -336,7 +321,7 @@ jobs:
       needs.release-intent-gate.result == 'success' &&
       needs.internal-proof-or-waive.result == 'success' &&
       needs.android-device-test-gate.result == 'success' &&
-      (needs.require-production-signoff.result == 'success' || needs.production-signoff-waive.result == 'success')
+      needs.require-production-signoff.result == 'success'
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -348,7 +333,7 @@ jobs:
       precondition_blocked: ${{ steps.play_result.outputs.precondition_blocked }}
       version_code: ${{ steps.play_result.outputs.version_code }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
       - name: Fail fast on required Android release secrets
         env:
@@ -370,18 +355,18 @@ jobs:
         run: bash scripts/shell/preflight-release.sh --platform android --layer 1
 
       - name: Setup Python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
       - name: Setup Java
-        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@50e97c2cd7a37755bbfafc9c5b7cafaece252f6e # v6.1.0
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Create google-services.json
         env:
@@ -512,7 +497,7 @@ jobs:
           echo "play_result requested=$REQUESTED_TRACK effective=$EFFECTIVE_TRACK fallback_used=$FALLBACK_USED precondition_blocked=$PRECONDITION_BLOCKED version_code=$VERSION_CODE"
 
       - name: Upload Play upload result (if any)
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: play-upload-result
@@ -521,7 +506,7 @@ jobs:
           retention-days: 1
 
       - name: Upload Play upload error (if any)
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: play-upload-error
@@ -530,7 +515,7 @@ jobs:
           retention-days: 1
 
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: android-aab
@@ -553,10 +538,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -695,7 +680,7 @@ jobs:
 
       - name: Upload Play storefront verification report
         if: always() && needs.android-release.result == 'success' && steps.android_track.outputs.track == 'production'
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         with:
           name: play-public-listing-report
           path: /tmp/play-public-listing.txt
@@ -715,7 +700,7 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
 
       - name: Gate submit-for-review (no secrets)
         id: gate
@@ -740,7 +725,7 @@ jobs:
 
       - name: Setup Python
         if: steps.gate.outputs.enabled == 'true'
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -841,7 +826,7 @@ jobs:
 
       - name: Setup Ruby
         if: steps.gate.outputs.enabled == 'true'
-        uses: ruby/setup-ruby@e65c17d16e57e481586a6a5a0282698790062f92 # v1.300.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.2'
           bundler-cache: true
@@ -893,6 +878,7 @@ jobs:
           APP_ID: ${{ steps.asc_version.outputs.app_id }}
           APP_STORE_VERSION_ID: ${{ steps.asc_version.outputs.selected_version_id }}
           IOS_VERSION: ${{ steps.asc_version.outputs.selected_version }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         run: |
           if [ -z "$APP_ID" ]; then
             echo "❌ Missing App Store Connect app id from asc_resolve_version.py"
@@ -911,7 +897,10 @@ jobs:
           app_id = os.environ["APP_ID"]
           version_id = os.environ["APP_STORE_VERSION_ID"]
           marketing_version = os.environ["IOS_VERSION"]
-          build_id = select_valid_build_id(client, app_id, marketing_version)
+          build_number = os.environ["IOS_BUILD_NUMBER"].strip()
+          if not build_number:
+              raise SystemExit("❌ Name the tested build number; the newest upload may not be the tested one.")
+          build_id = select_valid_build_id(client, app_id, marketing_version, build_number=build_number)
           attach_build(client, version_id, build_id)
           print(f"Attached VALID build {build_id} to App Store version {version_id}")
           PY
@@ -938,7 +927,7 @@ jobs:
             --enforce
 
       - name: Upload readiness report
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         if: ${{ steps.gate.outputs.enabled == 'true' && always() }}
         with:
           name: asc-ready-report
@@ -955,9 +944,11 @@ jobs:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_PRIVATE_KEY: /tmp/appstore_key.p8
           IOS_VERSION: ${{ steps.asc_version.outputs.selected_version }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         run: |
           python scripts/asc/asc_submit_for_review.py \
             --version "$IOS_VERSION" \
+            --build-number "$IOS_BUILD_NUMBER" \
             --locale en-US \
             --wait
 
@@ -976,7 +967,7 @@ jobs:
             --require-appstore-submission
 
       - name: Upload version resolution report
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7
         if: ${{ steps.gate.outputs.enabled == 'true' && always() }}
         with:
           name: asc-version-resolution
@@ -997,7 +988,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -1076,7 +1067,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0
@@ -1088,7 +1079,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Setup Python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 

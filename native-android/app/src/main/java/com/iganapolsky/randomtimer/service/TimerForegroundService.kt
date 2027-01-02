@@ -36,7 +36,7 @@ import com.iganapolsky.randomtimer.domain.model.SoundType
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
-import com.iganapolsky.randomtimer.domain.model.pickRandomDurationMillisInclusive
+import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import com.iganapolsky.randomtimer.notifications.ReengagementScheduler
 import com.iganapolsky.randomtimer.receiver.ScreenOffReceiver
 import com.iganapolsky.randomtimer.review.StoreReviewManager
@@ -69,6 +69,8 @@ class TimerForegroundService : Service() {
     @Inject lateinit var voiceCalloutManager: AIVoiceCalloutManager
 
     @Inject lateinit var packStore: ProAudioPackStore
+
+    @Inject lateinit var activeTimerRecorder: ActiveTimerRecorder
 
     private val trainingStatsService by lazy { TrainingStatsService(this) }
     private val binder = LocalBinder()
@@ -104,6 +106,7 @@ class TimerForegroundService : Service() {
                 getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             }
         createNotificationChannels()
+        serviceScope.launch { activeTimerRecorder.record(timerState) }
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -129,41 +132,8 @@ class TimerForegroundService : Service() {
                 val voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false)
                 updateVoiceSetting(voiceEnabled)
             }
-            ACTION_START -> {
-                val targetMs = intent.getLongExtra(EXTRA_TARGET_DURATION_MS, 0L)
-                val remainingMs = intent.getLongExtra(EXTRA_REMAINING_DURATION_MS, targetMs)
-                val minSeconds = intent.getIntExtra(EXTRA_MIN_SECONDS, 30)
-                val maxSeconds = intent.getIntExtra(EXTRA_MAX_SECONDS, 120)
-                val alarmDuration = intent.getIntExtra(EXTRA_ALARM_DURATION, 10)
-                val hiddenMode = intent.getBooleanExtra(EXTRA_HIDDEN_MODE, false)
-                val repeatEnabled = intent.getBooleanExtra(EXTRA_REPEAT_ENABLED, false)
-                val soundType = intent.getStringExtra(EXTRA_SOUND_TYPE) ?: "INTENSE"
-                val volume = intent.getFloatExtra(EXTRA_VOLUME, 1.0f)
-                val vibrationEnabled = intent.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true)
-                val useExtendedRange = intent.getBooleanExtra(EXTRA_USE_EXTENDED_RANGE, false)
-                val voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false)
-                val repeatRounds = intent.getIntExtra(EXTRA_REPEAT_ROUNDS, 0)
-                val roundCount = intent.getIntExtra(EXTRA_ROUND_COUNT, 1)
-
-                if (targetMs > 0) {
-                    startTimerFromExtras(
-                        targetMs = targetMs,
-                        remainingMs = remainingMs,
-                        minSeconds = minSeconds,
-                        maxSeconds = maxSeconds,
-                        alarmDuration = alarmDuration,
-                        hiddenMode = hiddenMode,
-                        repeatEnabled = repeatEnabled,
-                        soundType = soundType,
-                        volume = volume,
-                        vibrationEnabled = vibrationEnabled,
-                        useExtendedRange = useExtendedRange,
-                        voiceEnabled = voiceEnabled,
-                        repeatRounds = repeatRounds,
-                        roundCount = roundCount,
-                    )
-                }
-            }
+            ACTION_START -> timerFromExtras(intent)?.let { startTimer(it) }
+            ACTION_RESTORE -> timerFromExtras(intent)?.let { restoreTimer(it) }
             ACTION_STOP -> {
                 val stopSource =
                     if (intent.getBooleanExtra(EXTRA_APP_IN_FOREGROUND, false)) {
@@ -229,57 +199,68 @@ class TimerForegroundService : Service() {
         // Keep the foreground service running when user swipes app from recents.
         // The timer should continue counting down and trigger the alarm normally.
         // Ensure we have a visible notification so the OS doesn't kill us.
+        // The app can be swiped away before it says that it left the screen.
+        isAppInForeground = false
         _timerState.value?.let { state ->
             updateNotification(state)
         }
     }
 
-    private fun startTimerFromExtras(
-        targetMs: Long,
-        remainingMs: Long,
-        minSeconds: Int,
-        maxSeconds: Int,
-        alarmDuration: Int,
-        hiddenMode: Boolean,
-        repeatEnabled: Boolean,
-        soundType: String,
-        volume: Float,
-        vibrationEnabled: Boolean,
-        useExtendedRange: Boolean = false,
-        voiceEnabled: Boolean = false,
-        repeatRounds: Int = 0,
-        roundCount: Int = 1,
-    ) {
+    private fun timerFromExtras(intent: Intent): TimerState? {
+        val targetMs = intent.getLongExtra(EXTRA_TARGET_DURATION_MS, 0L)
+        if (targetMs <= 0) return null
+
         val config =
             TimerConfig(
-                minSeconds = minSeconds,
-                maxSeconds = maxSeconds,
-                alarmDuration = alarmDuration,
-                hiddenMode = hiddenMode,
-                repeatEnabled = repeatEnabled,
+                minSeconds = intent.getIntExtra(EXTRA_MIN_SECONDS, 30),
+                maxSeconds = intent.getIntExtra(EXTRA_MAX_SECONDS, 120),
+                alarmDuration = intent.getIntExtra(EXTRA_ALARM_DURATION, 10),
+                hiddenMode = intent.getBooleanExtra(EXTRA_HIDDEN_MODE, false),
+                repeatEnabled = intent.getBooleanExtra(EXTRA_REPEAT_ENABLED, false),
                 soundType =
                     try {
-                        SoundType.valueOf(soundType)
+                        SoundType.valueOf(intent.getStringExtra(EXTRA_SOUND_TYPE) ?: "INTENSE")
                     } catch (_: Exception) {
                         SoundType.INTENSE
                     },
-                volume = volume,
-                vibrationEnabled = vibrationEnabled,
-                useExtendedRange = useExtendedRange,
-                voiceEnabled = voiceEnabled,
-                repeatRounds = repeatRounds,
+                volume = intent.getFloatExtra(EXTRA_VOLUME, 1.0f),
+                vibrationEnabled = intent.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true),
+                useExtendedRange = intent.getBooleanExtra(EXTRA_USE_EXTENDED_RANGE, false),
+                voiceEnabled = intent.getBooleanExtra(EXTRA_VOICE_ENABLED, false),
+                voiceGender =
+                    VoiceGender.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VOICE_GENDER) }
+                        ?: VoiceGender.MALE,
+                repeatRounds = intent.getIntExtra(EXTRA_REPEAT_ROUNDS, 0),
+                restSeconds = intent.getIntExtra(EXTRA_REST_SECONDS, 0),
             )
 
-        val initialState =
-            TimerState(
-                config = config,
-                targetDuration = targetMs.milliseconds,
-                remainingDuration = remainingMs.milliseconds,
-                status = TimerStatus.RUNNING,
-                roundCount = roundCount,
-            )
+        return TimerState(
+            config = config,
+            targetDuration = targetMs.milliseconds,
+            remainingDuration = intent.getLongExtra(EXTRA_REMAINING_DURATION_MS, targetMs).milliseconds,
+            status = if (intent.getBooleanExtra(EXTRA_PAUSED, false)) TimerStatus.PAUSED else TimerStatus.RUNNING,
+            roundCount = intent.getIntExtra(EXTRA_ROUND_COUNT, 1),
+            isResting = intent.getBooleanExtra(EXTRA_RESTING, false),
+        )
+    }
 
-        startTimer(initialState)
+    private fun restoreTimer(restored: TimerState) {
+        // The app may have been opened, and even used, before the restart broadcast arrived.
+        val current = _timerState.value
+
+        // Android stops the app if a service started from the background doesn't do this,
+        // even when the notification is then hidden because the app is open.
+        startForeground(NOTIFICATION_ID, createTimerNotification(current ?: restored))
+        isForegroundNotificationActive = true
+
+        when {
+            current != null -> updateNotification(current)
+            restored.status == TimerStatus.PAUSED -> {
+                _timerState.value = restored
+                updateNotification(restored)
+            }
+            else -> startTimer(restored)
+        }
     }
 
     private fun startTimer(initialState: TimerState) {
@@ -287,12 +268,11 @@ class TimerForegroundService : Service() {
         _timerState.value = initialState
         updateNotification(initialState)
         voiceCalloutManager.resetSession()
-        if (proManager.entitlementLevel.value.isPro && initialState.config.voiceEnabled) {
-            voiceCalloutManager.beginSession(
-                totalDurationSeconds = initialState.targetDuration.inWholeSeconds.toInt(),
-                gender = initialState.config.voiceGender,
-            )
-        }
+        // Even when callouts are off: they can be turned on, or Pro can finish loading, mid-timer.
+        voiceCalloutManager.beginSession(
+            totalDurationSeconds = initialState.targetDuration.inWholeSeconds.toInt(),
+            gender = initialState.config.voiceGender,
+        )
 
         timerJob?.cancel()
         timerJob =
@@ -316,6 +296,10 @@ class TimerForegroundService : Service() {
                     // Update from current _timerState to preserve config changes
                     // (e.g. loop toggle) made between ticks
                     val current = _timerState.value ?: state
+                    if (current.isResting && newStatus == TimerStatus.COMPLETE) {
+                        startRoundAfterRest(current)
+                        return@launch
+                    }
                     state =
                         current.copy(
                             remainingDuration = newRemaining,
@@ -326,7 +310,7 @@ class TimerForegroundService : Service() {
                     updateNotification(state)
 
                     // Trigger AI voice callouts for Pro users using elapsed time, not remaining time.
-                    if (proManager.entitlementLevel.value.isPro && state.config.voiceEnabled) {
+                    if (proManager.entitlementLevel.value.isPro && state.config.voiceEnabled && !state.isResting) {
                         val elapsedSeconds = (state.targetDuration - newRemaining).inWholeSeconds.toInt()
                         voiceCalloutManager.triggerCallout(elapsedSeconds)
                     }
@@ -368,7 +352,7 @@ class TimerForegroundService : Service() {
             AnalyticsEvents.TIMER_STOPPED,
             mapOf(AnalyticsProperties.SOURCE to stopSource),
         )
-        if (state != null && state.status != TimerStatus.ALARM && state.status != TimerStatus.COMPLETE) {
+        if (state != null && !state.isResting && state.status != TimerStatus.ALARM && state.status != TimerStatus.COMPLETE) {
             val abandonReason =
                 if (!isAppInForeground) "app_backgrounded" else "user_cancelled"
             analyticsService.track(
@@ -409,7 +393,7 @@ class TimerForegroundService : Service() {
 
     private fun extendTimer() {
         _timerState.value?.let { current ->
-            if (current.status == TimerStatus.RUNNING || current.status == TimerStatus.PAUSED) {
+            if (!current.isResting && (current.status == TimerStatus.RUNNING || current.status == TimerStatus.PAUSED)) {
                 val extension = 5.minutes
                 val newTarget = current.targetDuration + extension
                 val newRemaining = current.remainingDuration + extension
@@ -444,14 +428,11 @@ class TimerForegroundService : Service() {
         stopAlarmSound()
         stopVibration()
         _timerState.value?.let { state ->
-            val resetState =
-                state.copy(
-                    remainingDuration = state.targetDuration,
-                    status = TimerStatus.RUNNING,
-                    alarmTimeRemaining = kotlin.time.Duration.ZERO,
-                    startedAt = System.currentTimeMillis(),
-                )
-            startTimer(resetState)
+            if (state.isResting) {
+                startRoundAfterRest(state)
+            } else {
+                startTimer(state.restartedFromFullDuration())
+            }
         }
     }
 
@@ -487,7 +468,8 @@ class TimerForegroundService : Service() {
         stopAlarmSound()
         stopVibration()
         unregisterScreenOffReceiver()
-        releaseTimerWakeLock()
+        // A loop goes on with the screen off, so it still needs the phone awake.
+        if (_timerState.value?.hasNextRound != true) releaseTimerWakeLock()
         deactivateMediaSession()
 
         _timerState.value?.let { current ->
@@ -564,11 +546,8 @@ class TimerForegroundService : Service() {
 
                     val currentState = _timerState.value
                     if (currentState?.config?.repeatEnabled == true) {
-                        val shouldContinue =
-                            currentState.config.repeatRounds == 0 || currentState.roundCount < currentState.config.repeatRounds
-                        if (shouldContinue) {
-                            // Auto-restart timer
-                            restartTimerInternal()
+                        if (currentState.hasNextRound) {
+                            continueLoop(currentState)
                         } else {
                             releaseTimerWakeLock()
                             // Loop limit reached - keep state as COMPLETE
@@ -596,35 +575,30 @@ class TimerForegroundService : Service() {
             }
     }
 
-    private fun restartTimerInternal() {
-        val currentState = _timerState.value ?: return
-        val currentConfig = currentState.config
-        val currentRound = currentState.roundCount
-
-        // Track loop round completion before restarting
+    private fun continueLoop(currentState: TimerState) {
         analyticsService.track(
             AnalyticsEvents.LOOP_ROUND_COMPLETED,
             mapOf(
-                "round_number" to currentRound,
+                "round_number" to currentState.roundCount,
                 "round_duration_seconds" to currentState.targetDuration.inWholeSeconds,
             ),
         )
 
-        // Generate new random duration
-        val minMs = currentConfig.minSeconds * 1000L
-        val maxMs = currentConfig.maxSeconds * 1000L
-        val randomMs = pickRandomDurationMillisInclusive(minMs, maxMs, kotlin.random.Random.Default)
+        startTimer(currentState.afterRound())
+    }
 
-        val newState =
-            TimerState(
-                config = currentConfig,
-                targetDuration = randomMs.milliseconds,
-                remainingDuration = randomMs.milliseconds,
-                status = TimerStatus.RUNNING,
-                roundCount = currentRound + 1,
-            )
-
-        startTimer(newState)
+    /** Sounds a short start signal, because nobody looks at the phone while resting. */
+    private fun startRoundAfterRest(rest: TimerState) {
+        startTimer(rest.nextRound())
+        if (rest.config.volume > 0f) playSound(rest.config)
+        if (rest.config.vibrationEnabled) startVibration()
+        serviceScope.launch {
+            delay(ROUND_START_SIGNAL_MS)
+            // Every round is longer than the signal, so this can't cut off an alarm.
+            abandonAudioFocus()
+            stopAlarmSound()
+            stopVibration()
+        }
     }
 
     private fun acquireTimerWakeLock() {
@@ -700,16 +674,15 @@ class TimerForegroundService : Service() {
     }
 
     /**
-     * Creates Material Design 3 styled timer notification with chronometer countdown.
+     * Creates Material Design 3 styled timer notification.
      *
      * Features:
-     * - No countdown displayed (random timer)
+     * - Shows the range, never the time left (random timer)
      * - Material3 color scheme
      * - Interactive action buttons (pause/resume, reset, stop)
-     * - Battery optimized (updates only every 1 second via chronometer)
      *
      * @param state Current timer state
-     * @return Configured notification with chronometer and MD3 styling
+     * @return Configured notification with MD3 styling
      */
     private fun createTimerNotification(state: TimerState): Notification {
         val pendingIntent = createMainActivityIntent()
@@ -727,11 +700,14 @@ class TimerForegroundService : Service() {
                 isSilencedAlarm -> "Alarm Silenced"
                 isComplete -> "Timer Complete!"
                 isPaused -> "Timer Paused"
+                state.isResting -> "Rest"
                 else -> "Timer Running"
             }
         val text =
             if (isComplete || isSilencedAlarm) {
                 "Went off after ${formatSecondsToReadable(state.targetDuration.inWholeSeconds.toInt())}"
+            } else if (state.isResting) {
+                "Next round in ${formatSecondsToReadable(state.timeRemainingSeconds)}"
             } else {
                 "Goes off between $rangeText"
             }
@@ -746,20 +722,12 @@ class TimerForegroundService : Service() {
                 .setContentIntent(pendingIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setShowWhen(false)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 // Material Design 3 - Color accent for notification
                 .setColor(getColor(R.color.accent_primary))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (!isPaused && !isComplete && !isSilencedAlarm) {
-            val endTime = System.currentTimeMillis() + state.remainingDuration.inWholeMilliseconds
-            builder.setWhen(endTime)
-            builder.setUsesChronometer(true)
-            builder.setChronometerCountDown(true)
-        } else {
-            builder.setShowWhen(false)
-        }
 
         if (isComplete || isSilencedAlarm) {
             // Complete or silenced alarm: Stop and Reset only
@@ -780,10 +748,10 @@ class TimerForegroundService : Service() {
                 if (isPaused) "Resume" else "Pause",
                 if (isPaused) createResumeIntent() else createPauseIntent(),
             )
-            if (isPaused) {
+            if (isPaused || state.isResting) {
                 builder.addAction(
                     R.drawable.ic_refresh,
-                    "Reset",
+                    if (state.isResting) "Skip Rest" else "Reset",
                     createResetIntent(),
                 )
             } else {
@@ -814,19 +782,18 @@ class TimerForegroundService : Service() {
         }
 
     private fun createAlarmNotification(): Notification {
-        val alarmTapIntent = createAlarmTapIntent()
-
         return NotificationCompat
             .Builder(this, CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle("Time's Up!")
             .setContentText("Your random timer has finished")
-            .setContentIntent(alarmTapIntent)
+            .setContentIntent(createAlarmTapIntent())
             .setOngoing(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setFullScreenIntent(alarmTapIntent, true)
+            // Android launches this by itself on a locked phone, so it must not silence like a tap.
+            .setFullScreenIntent(createMainActivityIntent(), true)
             .addAction(
                 R.drawable.ic_stop,
                 "Silence",
@@ -1011,8 +978,12 @@ class TimerForegroundService : Service() {
     private fun playAlarmSound() {
         val state = _timerState.value ?: return
         if (!AlarmPlaybackPolicy.shouldRequestAudioFocus(state.status)) return
-        val resourceId = resolveProSoundResId(this, state.config.soundType)
-        val remoteFile = packStore.soundFile(state.config.soundType)
+        playSound(state.config)
+    }
+
+    private fun playSound(config: TimerConfig) {
+        val resourceId = resolveProSoundResId(this, config.soundType)
+        val remoteFile = packStore.soundFile(config.soundType)
 
         // Request audio focus BEFORE playing alarm sound
         requestAlarmAudioFocus()
@@ -1037,13 +1008,13 @@ class TimerForegroundService : Service() {
                 afd.close()
             }
             player.isLooping = true
-            player.setVolume(state.config.volume, state.config.volume)
+            player.setVolume(config.volume, config.volume)
             player.prepare()
             player.start()
             alarmPlayer = player
             fallbackRingtone?.stop()
             fallbackRingtone = null
-            Log.d("TimerService", "Playing alarm sound: ${state.config.soundType} at volume ${state.config.volume}")
+            Log.d("TimerService", "Playing alarm sound: ${config.soundType} at volume ${config.volume}")
         } catch (e: Exception) {
             Log.e("TimerService", "Failed to play alarm sound", e)
             val uri =
@@ -1203,6 +1174,7 @@ class TimerForegroundService : Service() {
 
     companion object {
         const val ACTION_START = "com.iganapolsky.randomtimer.START"
+        const val ACTION_RESTORE = "com.iganapolsky.randomtimer.RESTORE"
         const val ACTION_STOP = "com.iganapolsky.randomtimer.STOP"
         const val ACTION_PAUSE = "com.iganapolsky.randomtimer.PAUSE"
         const val ACTION_RESUME = "com.iganapolsky.randomtimer.RESUME"
@@ -1226,14 +1198,19 @@ class TimerForegroundService : Service() {
         const val EXTRA_VIBRATION_ENABLED = "vibration_enabled"
         const val EXTRA_USE_EXTENDED_RANGE = "use_extended_range"
         const val EXTRA_VOICE_ENABLED = "voice_enabled"
+        const val EXTRA_VOICE_GENDER = "voice_gender"
         const val EXTRA_REPEAT_ROUNDS = "repeat_rounds"
+        const val EXTRA_REST_SECONDS = "rest_seconds"
         const val EXTRA_ROUND_COUNT = "round_count"
+        const val EXTRA_RESTING = "resting"
+        const val EXTRA_PAUSED = "paused"
         const val EXTRA_FROM_ALARM_NOTIFICATION = "from_alarm_notification"
         const val EXTRA_FROM_ALARM_STOP_ACTION = "from_alarm_stop_action"
 
         private const val STOP_SOURCE_APP = "app"
         private const val STOP_SOURCE_NOTIFICATION = "notification"
         private const val STOP_SOURCE_TASK_REMOVED = "task_removed"
+        private const val ROUND_START_SIGNAL_MS = 1_000L
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL_TIMER = "timer_progress"
         private const val CHANNEL_ALARM = "timer_alarm"

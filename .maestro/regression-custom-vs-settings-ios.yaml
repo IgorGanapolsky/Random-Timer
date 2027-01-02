@@ -1,0 +1,17 @@
+appId: com.igorganapolsky.randomtimer
+---
+# Regression: Custom (range-only) and Settings (sound, voice, loop, arsenal) must be different screens.
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "open_custom_range"
+- extendedWaitUntil:
+    visible: "Timer Range"
+    timeout: 10000
+- assertNotVisible: "Alarm Sound"
+- tapOn: "Done"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Alarm Sound"
+    timeout: 10000
+- assertNotVisible: "Timer Range"

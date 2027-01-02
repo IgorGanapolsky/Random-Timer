@@ -1,20 +1,7 @@
-# Random Timer ProGuard Rules
-
-# Keep Hilt generated classes
--keepclasseswithmembers class * {
-    @dagger.hilt.* <methods>;
-}
-
-# Keep Kotlin Serialization
--keepattributes *Annotation*, InnerClasses
--dontnote kotlinx.serialization.AnnotationsKt
-
-# Keep data classes for DataStore
--keep class com.iganapolsky.randomtimer.domain.model.** { *; }
-
-# Keep Compose
--keep class androidx.compose.** { *; }
-
-# Keep Coroutines
--keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
--keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+# Random Timer R8/ProGuard Rules
+#
+# Keep this file narrow so R8 can shrink, optimize, and obfuscate the app and its libraries.
+# Jetpack Compose, Hilt, Coroutines, DataStore, WorkManager, Firebase, PostHog, Billing, and
+# AdMob ship their own consumer rules that AGP merges automatically, and
+# proguard-android-optimize.txt preserves enum values()/valueOf(String) for DataStore lookups.
+# Do not add broad package-wide wildcard rules (such as `-keep class androidx.compose.** { *; }`).

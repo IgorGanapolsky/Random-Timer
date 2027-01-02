@@ -1,12 +1,12 @@
 package com.iganapolsky.randomtimer.ui
 
 import android.content.Intent
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +14,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.iganapolsky.randomtimer.MainActivity
 import com.iganapolsky.randomtimer.service.TimerForegroundService
 
@@ -23,6 +26,7 @@ object DeviceTestSupport {
     const val LABEL_READY_TIMEOUT_MS = 45_000L
     const val NOTIFICATION_UI_TIMEOUT_MS = 15_000L
 
+    private const val HOME_LIST = "setup_home"
     private const val MIN_TIME_SLIDER = "Minimum time slider"
 
     /**
@@ -73,17 +77,30 @@ object DeviceTestSupport {
         rule.waitForIdle()
     }
 
-    /** Time range sliders live in setup [LazyColumn]; scroll once before slider/label work. */
+    /** The sliders live in the Custom Range sheet. Opens it if needed and scrolls to them. */
     fun scrollToTimeRangeSliders(
         rule: AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>,
     ) {
-        rule.waitUntil(timeoutMillis = SETUP_READY_TIMEOUT_MS) {
-            rule.onAllNodesWithContentDescription(MIN_TIME_SLIDER, useUnmergedTree = true)
+        openSheet(rule, openerTag = "adjust_range", contentDescription = MIN_TIME_SLIDER)
+    }
+
+    /** Taps [openerTag] on the home screen unless [contentDescription] is already showing. */
+    fun openSheet(
+        rule: AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>,
+        openerTag: String,
+        contentDescription: String,
+    ) {
+        fun isShowing() =
+            rule.onAllNodesWithContentDescription(contentDescription, useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
+
+        if (!isShowing()) {
+            rule.onNodeWithTag(HOME_LIST).performScrollToNode(hasTestTag(openerTag))
+            rule.onNodeWithTag(openerTag).performClick()
+            rule.waitUntil(timeoutMillis = SETUP_READY_TIMEOUT_MS) { isShowing() }
         }
-        rule.onNode(hasScrollAction())
-            .performScrollToNode(hasContentDescription(MIN_TIME_SLIDER))
+        rule.onNodeWithContentDescription(contentDescription, useUnmergedTree = true).performScrollTo()
         rule.waitForIdle()
     }
 
@@ -107,5 +124,28 @@ object DeviceTestSupport {
         rule: AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>,
     ) {
         rule.onNodeWithTag("start_timer", useUnmergedTree = true).performClick()
+    }
+
+    /**
+     * Clicks a notification action after re-querying the node. Notification rows refresh after
+     * actions like "+5 Min", which invalidates cached [UiObject2] handles (StaleObjectException).
+     */
+    fun clickNotificationAction(
+        device: UiDevice,
+        label: String,
+        timeoutMs: Long = NOTIFICATION_UI_TIMEOUT_MS,
+    ) {
+        var lastStale: androidx.test.uiautomator.StaleObjectException? = null
+        repeat(5) {
+            val fresh = device.wait(Until.findObject(By.text(label)), timeoutMs)
+            requireNotNull(fresh) { "'$label' should be visible in notification shade" }
+            try {
+                fresh.click()
+                return
+            } catch (stale: androidx.test.uiautomator.StaleObjectException) {
+                lastStale = stale
+            }
+        }
+        throw checkNotNull(lastStale)
     }
 }

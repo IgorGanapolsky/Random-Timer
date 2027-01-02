@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -100,7 +101,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             (root / "diagrams" / "2026-02-19-sample.svg").write_text("<svg></svg>", encoding="utf-8")
 
             summary = pipeline.build_site(root)
-            index_text = (root / "site" / "index.html").read_text(encoding="utf-8")
+            index_text = (root / "site" / "blog" / "index.html").read_text(encoding="utf-8")
             self.assertEqual(summary["post_count"], 1)
             self.assertIn("Sample", index_text)
             self.assertTrue((root / "site" / "llms.txt").is_file())
@@ -143,7 +144,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             agents_md = (root / "site" / "agents.md").read_text(encoding="utf-8")
             self.assertIn("Audience:", agents_md)
 
-    def test_build_site_renders_privacy_policy_page_and_legacy_alias(self):
+    def test_build_site_renders_privacy_policy_page_and_redirects_old_address(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             output_root = repo / "marketing"
@@ -164,10 +165,33 @@ class GrowthContentPipelineTests(unittest.TestCase):
 
             self.assertIn("Privacy Policy", canonical_page)
             self.assertIn("We do not sell your data.", canonical_page)
-            self.assertEqual(canonical_page, legacy_page)
             self.assertIn("https://example.com/app/privacy-policy/", sitemap)
-            self.assertIn("https://example.com/app/PRIVACY_POLICY/", sitemap)
+            self.assertNotIn("PRIVACY_POLICY", sitemap)
+            self.assertIn("url=../privacy-policy/", legacy_page)
+            self.assertNotIn("<h1>", legacy_page)
             self.assertIn("https://example.com/app/privacy-policy/", llms)
+
+    def test_build_site_fills_only_the_analytics_slot_of_the_product_home(self):
+        repo_home = Path(__file__).resolve().parents[2] / "marketing" / "site" / "index.html"
+        original = repo_home.read_text(encoding="utf-8")
+        expected_empty = re.sub(
+            r"<!-- analytics:start -->.*?<!-- analytics:end -->",
+            "<!-- analytics:start --><!-- analytics:end -->",
+            original,
+            flags=re.DOTALL,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "site" / "index.html"
+            home.parent.mkdir(parents=True)
+            home.write_text(original, encoding="utf-8")
+            with patch.dict("os.environ", {"PLAUSIBLE_DOMAIN": "example.test"}):
+                pipeline.build_site(root)
+                pipeline.build_site(root)
+            self.assertEqual(home.read_text(encoding="utf-8").count('data-domain="example.test"'), 1)
+            with patch.dict("os.environ", {"PLAUSIBLE_DOMAIN": "", "GA4_MEASUREMENT_ID": ""}):
+                pipeline.build_site(root)
+            self.assertEqual(home.read_text(encoding="utf-8"), expected_empty)
 
     def test_build_site_writes_social_meta_structured_data_and_robots(self):
         with tempfile.TemporaryDirectory() as td:
@@ -190,7 +214,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
                 pipeline.build_site(root)
 
             post_html = (root / "site" / "posts" / "2026-02-19-sample.html").read_text(encoding="utf-8")
-            index_html = (root / "site" / "index.html").read_text(encoding="utf-8")
+            index_html = (root / "site" / "blog" / "index.html").read_text(encoding="utf-8")
             robots = (root / "site" / "robots.txt").read_text(encoding="utf-8")
             self.assertIn('property="og:title"', post_html)
             self.assertIn('name="twitter:card"', post_html)
@@ -303,7 +327,7 @@ class GrowthContentPipelineTests(unittest.TestCase):
             resolved = pipeline.resolve_blog_base_url(Path("marketing"))
         self.assertEqual(
             resolved,
-            "https://igorganapolsky.github.io/Random-Timer/marketing/site",
+            "https://igorganapolsky.github.io/Random-Timer",
         )
 
     def test_resolve_blog_base_url_respects_env_override(self):

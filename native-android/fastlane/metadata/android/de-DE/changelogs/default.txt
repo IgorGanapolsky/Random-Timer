@@ -1,1 +1,3 @@
-Kleine Verbesserungen und Fehlerbehebungen.
+• Fünf Drills mit passenden Zeiten: Reaction, Shadowboxing, Grappling, Boxing und MMA
+• Pause zwischen den Runden: 15 Sekunden bis 2 Minuten, mit Countdown und Startsignal
+• Neuer 2-Sekunden-Alarm für Reaktionsübungen

@@ -2,9 +2,12 @@ appId: com.iganapolsky.randomtimer
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Minimum: 0s"
+- tapOn:
+    id: "adjust_range"
+- assertVisible: "Minimum: 5s"
 - takeScreenshot: evidence/android-upper-plus-before
 - tapOn:
-    point: "88%,25%"
-- assertVisible: "Minimum: 5s"
+    text: "\\+"
+    index: 0
+- assertVisible: "Minimum: 10s"
 - takeScreenshot: evidence/android-upper-plus-after

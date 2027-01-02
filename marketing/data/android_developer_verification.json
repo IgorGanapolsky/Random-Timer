@@ -1,0 +1,83 @@
+{
+  "metric_id": "play_console_oct9_profile_removal",
+  "generated_at_utc": "2026-09-11T19:43:25Z",
+  "developer_account": {
+    "name": "Tactical Training Apps",
+    "account_id": "8239620436488925047",
+    "account_type": "Organization",
+    "organization": "Max Smith KDP LLC",
+    "owner_email": "ig5973700@gmail.com"
+  },
+  "banner": {
+    "text": "Your developer profile and all apps will be removed from Google Play on October 9, 2026",
+    "deadline_utc": "2026-10-09",
+    "notified_local": "2026-09-11T10:54",
+    "days_remaining_at_check": 28,
+    "issue_details_url": "https://play.google.com/console/u/1/developers/8239620436488925047/account/issues/4989280683529509268/details"
+  },
+  "root_cause": {
+    "primary": "Google couldn't verify your merchant payment method",
+    "issue_id": "4989280683529509268",
+    "contributing_factors": [
+      "Google Play Apps How you get paid had no instrument (fixed: linked Checking \u2022\u2022\u2022\u20227725)",
+      "Checking \u2022\u2022\u2022\u20227725 Verification pending \u2014 awaiting GOOGLE micro-deposit on Mercury",
+      "Payments account hold / Cloud overdue alerts remain separate from Oct 9 banner"
+    ],
+    "not_root_cause": "Android developer package registration \u2014 already Registered"
+  },
+  "package_registration": {
+    "status": "complete",
+    "count": 10,
+    "random_timer": {
+      "package": "com.iganapolsky.randomtimer",
+      "status": "Registered",
+      "last_updated": "2026-03-05"
+    },
+    "identity_tab": {
+      "legal_name": "Max Smith KDP LLC",
+      "address": "[removed]",
+      "status": "present_from_developer_account"
+    }
+  },
+  "remediation_status": {
+    "oct9_banner_cleared": false,
+    "merchant_method_verified": false,
+    "us_tax_form_submitted": true,
+    "us_tax_info_accepted": true,
+    "payments_hold_cleared": false,
+    "play_apps_how_you_get_paid": {
+      "instrument": "Checking \u2022\u2022\u2022\u20227725 Max Smith KDP LLC",
+      "status": "Verification pending",
+      "linked_at_utc": "2026-09-11T19:43:25Z",
+      "source": "Mercury Checking legalBusinessName Max Smith KDP LLC"
+    },
+    "in_progress": [
+      "Linked Mercury Checking \u2022\u2022\u2022\u20227725 as Google Play Apps How you get paid primary instrument",
+      "Opened Verify bank deposit amount UI for Checking ending 7725 around Sep 11",
+      "Mercury API txs through now: no GOOGLE micro-deposit posted yet (do not guess amount)"
+    ],
+    "next_required_actions": [
+      "When Mercury shows GOOGLE deposit < $1 on Checking \u2022\u2022\u2022\u20227725, enter exact amount in Verify UI",
+      "Re-check issue 4989280683529509268 until Oct 9 banner clears"
+    ],
+    "bank_microdeposit_ui_reached": true,
+    "bank_last4": "7725",
+    "microdeposit_window": "GOOGLE deposit around 2026-09-11 on Checking ending 7725",
+    "superseded_bank_last4_623": "Prior pending Business \u2022\u2022\u2022\u2022623 was not on Max Smith Play Apps profile; LLC checking is \u2022\u2022\u2022\u20227725"
+  },
+  "evidence_paths": [
+    ".tmp/adv-cdp-dump.json",
+    ".tmp/adv-console-expanded.json",
+    ".tmp/adv-payment-issue.json",
+    ".tmp/adv-taxcenter-top.json",
+    ".tmp/gmail-verify-bank-email.txt",
+    ".tmp/issue-details-now.txt",
+    ".tmp/pay-center-alerts.txt",
+    ".tmp/taxcenter.png",
+    ".tmp/verify-deposit.png",
+    ".tmp/verify-deposit.txt"
+  ],
+  "proxy_vs_ground_truth": {
+    "note": "oct9_banner_cleared remains false until issue page/banner clears after bank verify. Linking instrument is necessary but not sufficient while Verification pending."
+  }
+}

@@ -95,11 +95,12 @@ jobs:
 
             REF="${GITHUB_SHA_VALUE}"
             SHA="${GITHUB_SHA_VALUE}"
-            TARGET="all"
             SHOULD_RUN="true"
             if [[ "$GITHUB_REF_NAME_VALUE" == "develop" ]]; then
+              TARGET="all_safe"
               REASON="auto_push_develop"
             else
+              TARGET="all"
               REASON="auto_push_main"
             fi
           elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -162,7 +163,8 @@ jobs:
   ios-testflight-signoff:
     name: iOS TestFlight Signoff
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'all_safe' || needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'ios')
+    # On develop, the native Xcode Cloud branch workflow owns automatic iOS uploads.
+    if: (github.event_name == 'workflow_dispatch' || github.ref_name == 'main') && needs.gate.outputs.should_run == 'true' && (needs.gate.outputs.target == 'all_safe' || needs.gate.outputs.target == 'all' || needs.gate.outputs.target == 'ios')
     runs-on: ubuntu-latest
     environment: testflight-signoff
     permissions:
@@ -190,7 +192,7 @@ jobs:
     outputs:
       uploaded: ${{ steps.ios_lineage.outputs.uploadable }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.gate.outputs.ref }}
 
@@ -234,7 +236,7 @@ jobs:
         run: bash scripts/shell/preflight-release.sh --platform ios --layer 1
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -302,7 +304,7 @@ jobs:
 
       - name: Setup Ruby
         if: steps.ios_lineage.outputs.uploadable == 'true'
-        uses: ruby/setup-ruby@e65c17d16e57e481586a6a5a0282698790062f92 # v1.300.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
           bundler-cache: true
@@ -396,7 +398,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: internal-play
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.gate.outputs.ref }}
 
@@ -427,13 +429,13 @@ jobs:
             --require-ack-env PLAY_FGS_DECLARATION_ACK
 
       - name: Setup Java
-        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: "17"
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -441,7 +443,7 @@ jobs:
         run: python -m pip install google-auth requests
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@e65c17d16e57e481586a6a5a0282698790062f92 # v1.300.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
           bundler-cache: true
@@ -595,7 +597,7 @@ jobs:
           echo "Reason: Play Protect classified a recent Firebase-distributed APK as harmful during tester install."
           echo "Use target=all_safe or target=android_play unless Firebase APK delivery is required for debugging."
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.gate.outputs.ref }}
 
@@ -663,13 +665,13 @@ jobs:
         run: bash scripts/shell/preflight-release.sh --platform android --layer 1
 
       - name: Setup Java
-        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: "17"
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -703,7 +705,7 @@ jobs:
           set -euo pipefail
           # build.gradle.kts reads ciVersionCode Gradle property only (not ANDROID_VERSION_CODE env)
           echo "Firebase internal APK: ciVersionCode=${{ github.run_number }} (workflow run_number)"
-          ./gradlew -PciVersionCode="${{ github.run_number }}" assembleRelease --no-daemon
+          ./gradlew -PciVersionCode="${{ github.run_number }}" -PtesterUnlock=true assembleRelease --no-daemon
 
       - name: Distribute to Firebase
         uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1

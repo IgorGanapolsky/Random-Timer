@@ -4,10 +4,14 @@ appId: com.iganapolsky.randomtimer
 - launchApp:
     clearState: true
 - scrollUntilVisible:
+    element:
+      id: "open_settings"
+    direction: DOWN
+- tapOn:
+    id: "open_settings"
+- scrollUntilVisible:
     element: "Sound Arsenal"
     direction: DOWN
-# Expand Sound Arsenal
-- tapOn: "Preview Sounds"
 - scrollUntilVisible:
     element: "Klaxon"
     direction: DOWN

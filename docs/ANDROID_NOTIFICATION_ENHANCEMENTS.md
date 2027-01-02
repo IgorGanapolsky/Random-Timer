@@ -3,9 +3,14 @@
 ## Overview
 Enhanced foreground notifications with chronometer countdown display and Material Design 3 styling for the Random Timer app.
 
+> **Update, December 2026:** the countdown in section 1 was removed. It gave away
+> when the alarm goes off, while the app says "You don't know when it will go off".
+> The notification now shows only the range, like the iPhone Live Activity.
+> Everything below about the chronometer describes the old behavior.
+
 ## Changes Made
 
-### 1. Chronometer Countdown Display
+### 1. Chronometer Countdown Display (removed)
 
 **File**: `TimerForegroundService.kt`
 

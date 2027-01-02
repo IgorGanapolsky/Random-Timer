@@ -4,6 +4,7 @@ import Foundation
 protocol TimerNotificationHandling {
     func requestNotificationPermission() async
     func scheduleAlarmNotification(at date: Date, soundType: SoundType) async
+    func scheduleRestOverNotification(at date: Date, nextRound: Int) async
     func scheduleVoiceCalloutNotifications(
         totalDurationSeconds: Int,
         elapsedSeconds: Int,
@@ -24,7 +25,7 @@ protocol TimerNotificationHandling {
     func clearNotificationTapFlag()
     func scheduleReengagementReminder()
     func cancelReengagementReminders()
-    func scheduleMonthlyContentReminder(releaseMonth: String)
+    func scheduleMonthlyContentReminder(releaseMonth: String, now: Date)
     func cancelMonthlyContentReminder()
 }
 

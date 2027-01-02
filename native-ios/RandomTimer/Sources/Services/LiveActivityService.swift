@@ -16,7 +16,7 @@ final class LiveActivityService: TimerLiveActivityHandling {
             maxSeconds: state.config.maxSeconds
         )
         let contentState = TimerActivityAttributes.ContentState(
-            status: state.status,
+            status: state.liveActivityStatus,
             remainingSeconds: state.liveActivityRemainingSeconds
         )
 
@@ -37,7 +37,7 @@ final class LiveActivityService: TimerLiveActivityHandling {
     func update(state: TimerState) async {
         // Use sanitized values to prevent timing leaks
         let contentState = TimerActivityAttributes.ContentState(
-            status: state.status,
+            status: state.liveActivityStatus,
             remainingSeconds: state.liveActivityRemainingSeconds
         )
 

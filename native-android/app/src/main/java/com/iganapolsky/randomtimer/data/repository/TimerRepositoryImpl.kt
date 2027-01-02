@@ -10,15 +10,17 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.iganapolsky.randomtimer.billing.ProManager
 import com.iganapolsky.randomtimer.domain.model.EntitlementLevel
+import com.iganapolsky.randomtimer.domain.model.SavedTimer
 import com.iganapolsky.randomtimer.domain.model.SoundType
-import com.iganapolsky.randomtimer.domain.model.TimeRangeAdjuster
 import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.domain.model.TimerState
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.domain.model.VoiceGender
 import com.iganapolsky.randomtimer.domain.model.sanitizedStoredRange
 import com.iganapolsky.randomtimer.domain.repository.TimerRepository
+import com.iganapolsky.randomtimer.monetization.RewardedAdUnlockStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,14 +32,22 @@ class TimerRepositoryImpl
     constructor(
         private val dataStore: DataStore<Preferences>,
         private val proManager: ProManager,
+        private val rewardedAdUnlockStore: RewardedAdUnlockStore,
     ) : TimerRepository {
+        internal constructor(
+            dataStore: DataStore<Preferences>,
+            proManager: ProManager,
+        ) : this(dataStore, proManager, RewardedAdUnlockStore(initialActive = false))
+
         /**
          * Clamps a deserialized config to the current Pro entitlement.
          * Applied on load only — save paths are unchanged so the original values remain persisted
          * and can be restored if the user re-subscribes.
          */
-        private fun TimerConfig.clampedForPro(): TimerConfig {
-            val level = proManager.entitlementLevel.value
+        private fun TimerConfig.clampedForPro(
+            level: EntitlementLevel,
+            hasRewardedSoundUnlock: Boolean = false,
+        ): TimerConfig {
             val isPro = level.isPro
             val maxAllowed =
                 if (isPro && useExtendedRange) {
@@ -45,7 +55,12 @@ class TimerRepositoryImpl
                 } else {
                     TimerConfig.MAX_SECONDS_FREE
                 }
-            val allowedSounds = proManager.availableSounds(level)
+            val allowedSounds =
+                if (hasRewardedSoundUnlock) {
+                    SoundType.entries
+                } else {
+                    proManager.availableSounds(level)
+                }
             val clampedMax = maxSeconds.coerceAtMost(maxAllowed)
             val sanitizedRange =
                 sanitizedStoredRange(
@@ -59,14 +74,28 @@ class TimerRepositoryImpl
                 maxSeconds = sanitizedRange.second,
                 soundType = clampedSound,
                 useExtendedRange = if (isPro) useExtendedRange else false,
+                repeatRounds = if (isPro) repeatRounds else 0,
             )
         }
 
-        private fun Preferences.toTimerConfig(): TimerConfig =
-            TimerConfig(
-                minSeconds = this[KEY_MIN_SECONDS] ?: TimerConfig.DEFAULT.minSeconds,
-                maxSeconds = this[KEY_MAX_SECONDS] ?: 30,
-                alarmDuration = this[KEY_ALARM_DURATION] ?: 10,
+        private fun Preferences.toStoredConfig(): TimerConfig {
+            val maxSeconds = this[KEY_MAX_SECONDS] ?: 30
+            val clampedRawMax = maxSeconds.coerceIn(0, TimerConfig.MAX_SECONDS_PRO)
+            // Legacy versions saved ranges up to 3600s without persisting use_extended_range.
+            val useExtendedRange =
+                this[KEY_USE_EXTENDED_RANGE] ?: (clampedRawMax > TimerConfig.MAX_SECONDS_FREE)
+            val maxAllowed =
+                if (useExtendedRange) {
+                    TimerConfig.MAX_SECONDS_PRO
+                } else {
+                    TimerConfig.MAX_SECONDS_FREE
+                }
+            val safeMaxSeconds = clampedRawMax.coerceAtMost(maxAllowed)
+            val safeMinSeconds = (this[KEY_MIN_SECONDS] ?: TimerConfig.DEFAULT.minSeconds).coerceIn(0, safeMaxSeconds)
+            return TimerConfig(
+                minSeconds = safeMinSeconds,
+                maxSeconds = safeMaxSeconds,
+                alarmDuration = (this[KEY_ALARM_DURATION] ?: 10).coerceAtLeast(1),
                 hiddenMode = this[KEY_HIDDEN_MODE] ?: false,
                 repeatEnabled = this[KEY_REPEAT_ENABLED] ?: false,
                 soundType =
@@ -77,9 +106,9 @@ class TimerRepositoryImpl
                             SoundType.INTENSE
                         }
                     } ?: SoundType.INTENSE,
-                volume = this[KEY_VOLUME] ?: 0.5f,
+                volume = (this[KEY_VOLUME] ?: 0.5f).coerceIn(0f, 1f),
                 vibrationEnabled = this[KEY_VIBRATION_ENABLED] ?: false,
-                useExtendedRange = this[KEY_USE_EXTENDED_RANGE] ?: false,
+                useExtendedRange = useExtendedRange,
                 voiceEnabled = this[KEY_VOICE_ENABLED] ?: false,
                 voiceGender =
                     this[KEY_VOICE_GENDER]?.let {
@@ -89,10 +118,22 @@ class TimerRepositoryImpl
                             VoiceGender.MALE
                         }
                     } ?: VoiceGender.MALE,
-                repeatRounds = this[KEY_REPEAT_ROUNDS] ?: 0,
-            ).clampedForPro()
+                repeatRounds = (this[KEY_REPEAT_ROUNDS] ?: 0).coerceAtLeast(0),
+                restSeconds = (this[KEY_REST_SECONDS] ?: 0).coerceAtLeast(0),
+            )
+        }
 
-        override fun getTimerConfig(): Flow<TimerConfig> = dataStore.data.map { preferences -> preferences.toTimerConfig() }
+        override fun getTimerConfig(): Flow<TimerConfig> =
+            combine(
+                dataStore.data,
+                proManager.entitlementLevel,
+                rewardedAdUnlockStore.activeUnlock,
+            ) { preferences, level, hasRewardedSoundUnlock ->
+                preferences.toStoredConfig().clampedForPro(
+                    level = level,
+                    hasRewardedSoundUnlock = hasRewardedSoundUnlock,
+                )
+            }
 
         override suspend fun saveTimerConfig(config: TimerConfig) {
             dataStore.edit { preferences ->
@@ -108,26 +149,34 @@ class TimerRepositoryImpl
                 preferences[KEY_VOICE_ENABLED] = config.voiceEnabled
                 preferences[KEY_VOICE_GENDER] = config.voiceGender.name
                 preferences[KEY_REPEAT_ROUNDS] = config.repeatRounds
+                preferences[KEY_REST_SECONDS] = config.restSeconds
             }
         }
 
-        override fun getActiveTimer(): Flow<TimerState?> {
+        override fun getActiveTimer(): Flow<SavedTimer?> {
             return dataStore.data.map { preferences ->
                 val targetMs = preferences[KEY_ACTIVE_TARGET] ?: return@map null
                 val remainingMs = preferences[KEY_ACTIVE_REMAINING] ?: return@map null
                 val statusStr = preferences[KEY_ACTIVE_STATUS] ?: return@map null
                 val startedAt = preferences[KEY_ACTIVE_STARTED_AT] ?: return@map null
                 val roundCount = preferences[KEY_ACTIVE_ROUND_COUNT] ?: 1
+                // Missing in timers saved by older versions, which never removed finished ones.
+                val savedAt = preferences[KEY_ACTIVE_SAVED_AT] ?: return@map null
 
-                val config = preferences.toTimerConfig()
-
-                TimerState(
-                    config = config,
-                    targetDuration = targetMs.milliseconds,
-                    remainingDuration = remainingMs.milliseconds,
-                    status = TimerStatus.valueOf(statusStr),
-                    startedAt = startedAt,
-                    roundCount = roundCount,
+                SavedTimer(
+                    state =
+                        TimerState(
+                            // Not clamped: Pro status isn't known yet right after a restart, and
+                            // this timer was already allowed when it started.
+                            config = preferences.toStoredConfig(),
+                            targetDuration = targetMs.milliseconds,
+                            remainingDuration = remainingMs.milliseconds,
+                            status = TimerStatus.valueOf(statusStr),
+                            startedAt = startedAt,
+                            roundCount = roundCount,
+                            isResting = preferences[KEY_ACTIVE_RESTING] ?: false,
+                        ),
+                    savedAtMillis = savedAt,
                 )
             }
         }
@@ -139,6 +188,8 @@ class TimerRepositoryImpl
                 preferences[KEY_ACTIVE_STATUS] = state.status.name
                 preferences[KEY_ACTIVE_STARTED_AT] = state.startedAt
                 preferences[KEY_ACTIVE_ROUND_COUNT] = state.roundCount
+                preferences[KEY_ACTIVE_RESTING] = state.isResting
+                preferences[KEY_ACTIVE_SAVED_AT] = System.currentTimeMillis()
             }
         }
 
@@ -148,6 +199,9 @@ class TimerRepositoryImpl
                 preferences.remove(KEY_ACTIVE_REMAINING)
                 preferences.remove(KEY_ACTIVE_STATUS)
                 preferences.remove(KEY_ACTIVE_STARTED_AT)
+                preferences.remove(KEY_ACTIVE_ROUND_COUNT)
+                preferences.remove(KEY_ACTIVE_RESTING)
+                preferences.remove(KEY_ACTIVE_SAVED_AT)
             }
         }
 
@@ -165,6 +219,7 @@ class TimerRepositoryImpl
             private val KEY_VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
             private val KEY_VOICE_GENDER = stringPreferencesKey("voice_gender")
             private val KEY_REPEAT_ROUNDS = intPreferencesKey("repeat_rounds")
+            private val KEY_REST_SECONDS = intPreferencesKey("rest_seconds")
 
             // Active timer keys
             private val KEY_ACTIVE_TARGET = longPreferencesKey("active_target_ms")
@@ -172,5 +227,7 @@ class TimerRepositoryImpl
             private val KEY_ACTIVE_STATUS = stringPreferencesKey("active_status")
             private val KEY_ACTIVE_STARTED_AT = longPreferencesKey("active_started_at")
             private val KEY_ACTIVE_ROUND_COUNT = intPreferencesKey("active_round_count")
+            private val KEY_ACTIVE_RESTING = booleanPreferencesKey("active_resting")
+            private val KEY_ACTIVE_SAVED_AT = longPreferencesKey("active_saved_at")
         }
     }

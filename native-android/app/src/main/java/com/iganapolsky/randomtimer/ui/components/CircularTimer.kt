@@ -1,6 +1,5 @@
 package com.iganapolsky.randomtimer.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
 import com.iganapolsky.randomtimer.ui.theme.RandomTimerTheme
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
@@ -75,6 +77,37 @@ internal fun effectiveTrackAlpha(
     pulseAlpha: Float,
 ): Float = if (status == TimerStatus.PAUSED) 0.45f else pulseAlpha
 
+/**
+ * The ring says which phase you are in: round, rest, paused or alarm.
+ * WARNING and DANGER look exactly like RUNNING, so the color never says that the alarm is close.
+ */
+internal fun ringColor(
+    status: TimerStatus,
+    isResting: Boolean,
+): Color =
+    when (status) {
+        TimerStatus.RUNNING, TimerStatus.WARNING, TimerStatus.DANGER ->
+            if (isResting) TimerColors.TimerWarning else TimerColors.TimerActive
+        TimerStatus.COMPLETE, TimerStatus.ALARM -> TimerColors.TimerComplete
+        else -> TimerColors.TextSecondary
+    }
+
+/** A colored ring needs more light than a white one to be read from across a gym. */
+internal fun ringAlpha(
+    status: TimerStatus,
+    pulseAlpha: Float,
+): Float =
+    when (status) {
+        TimerStatus.COMPLETE, TimerStatus.ALARM -> 1f
+        else -> (effectiveTrackAlpha(status, pulseAlpha) + 0.3f).coerceAtMost(1f)
+    }
+
+/** The part of the ring that is lit. It empties during a rest only: a round must not reveal its time. */
+internal fun ringSweep(
+    progress: Float,
+    isResting: Boolean,
+): Float = if (isResting) (1f - progress).coerceIn(0f, 1f) else 1f
+
 @Composable
 fun CircularTimer(
     progress: Float,
@@ -83,24 +116,13 @@ fun CircularTimer(
     strokeWidth: Dp = 12.dp,
     @Suppress("UNUSED_PARAMETER") isHiddenMode: Boolean = false,
     rangeText: String = "", // e.g., "30s - 2m"
+    restText: String? = null, // Time left in a rest, e.g. "00:45". Shown instead of the range.
 ) {
-    // Random timer contract: never reveal elapsed or remaining time visually.
-    // No progress arc, no tip glow, no start dot — only a pulsing track and orbiting shimmer.
-    @Suppress("UNUSED_VARIABLE")
-    val _p = progress
-
-    val statusColor =
-        when (status) {
-            TimerStatus.RUNNING, TimerStatus.WARNING, TimerStatus.DANGER -> TimerColors.TimerActive
-            TimerStatus.COMPLETE, TimerStatus.ALARM -> TimerColors.TimerComplete
-            else -> TimerColors.TextSecondary
-        }
-
-    val animatedColor by animateColorAsState(
-        targetValue = statusColor,
-        animationSpec = tween(durationMillis = 500),
-        label = "color",
-    )
+    // Random timer contract: a round never reveals elapsed or remaining time.
+    // It has no progress arc, only a pulsing ring and an orbiting shimmer. A rest is no surprise.
+    val isResting = restText != null
+    val ringColor = ringColor(status, isResting)
+    val sweep = ringSweep(progress, isResting)
 
     // Whether animations should be running (not paused, not complete)
     val isActivelyRunning = shouldBreatheText(status)
@@ -161,8 +183,8 @@ fun CircularTimer(
     val accessibilityText =
         when (status) {
             TimerStatus.COMPLETE, TimerStatus.ALARM -> "Timer complete"
-            TimerStatus.PAUSED -> "Timer paused, range $rangeText"
-            else -> "Timer running, range $rangeText"
+            TimerStatus.PAUSED -> if (restText == null) "Timer paused, range $rangeText" else "Rest paused, next round in $restText"
+            else -> if (restText == null) "Timer running, range $rangeText" else "Rest, next round in $restText"
         }
 
     Box(
@@ -178,17 +200,35 @@ fun CircularTimer(
             val radius = diameter / 2
             val strokePx = strokeWidth.toPx()
 
-            // Background track (glass effect) - full circle with pulse animation
-            val effectiveTrackAlpha = effectiveTrackAlpha(status, circlePulseAlpha)
-            drawCircle(
-                color = TimerColors.GlassBackground.copy(alpha = effectiveTrackAlpha),
-                radius = radius - strokePx / 2,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round),
-            )
+            val litColor = ringColor.copy(alpha = ringAlpha(status, circlePulseAlpha))
+            val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+            if (isResting) {
+                drawCircle(
+                    color = ringColor.copy(alpha = 0.22f),
+                    radius = radius - strokePx / 2,
+                    style = stroke,
+                )
+                drawArc(
+                    color = litColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * sweep,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius + strokePx / 2, center.y - radius + strokePx / 2),
+                    size = Size(diameter - strokePx, diameter - strokePx),
+                    style = stroke,
+                )
+            } else {
+                drawCircle(
+                    color = litColor,
+                    radius = radius - strokePx / 2,
+                    style = stroke,
+                )
+            }
 
             // One orbiting shimmer dot only. Extra glow rings look like additional
             // progress indicators and undermine random-timer uncertainty.
-            if (isActivelyRunning) {
+            // Not during a rest, where it would be mistaken for the end of the arc.
+            if (isActivelyRunning && !isResting) {
                 val shimmerAngleRad = Math.toRadians((shimmerAngle - 90).toDouble())
                 val arcRadius = radius - strokePx / 2
                 val shimmerX = (radius + arcRadius * kotlin.math.cos(shimmerAngleRad)).toFloat()
@@ -200,11 +240,6 @@ fun CircularTimer(
                     center = Offset(shimmerX, shimmerY),
                 )
             }
-
-            // No progress arc, tip glow, or start dot — they would reveal elapsed time.
-            // Status color is still reflected in the track pulse for running vs. paused/complete.
-            @Suppress("UNUSED_VARIABLE")
-            val _c = animatedColor
         }
 
         // Center display - show "Complete!" when alarm/complete, otherwise show range
@@ -215,36 +250,24 @@ fun CircularTimer(
             Text(
                 text = "Complete!",
                 style = MaterialTheme.typography.headlineMedium,
-                color = TimerColors.TimerComplete.copy(alpha = pulseAlpha),
+                color = TimerColors.AccentText.copy(alpha = pulseAlpha),
                 textAlign = TextAlign.Center,
             )
         } else if (rangeText.isNotEmpty()) {
-            val rangeTextStyle =
-                if (rangeText.length >= 14) {
-                    MaterialTheme.typography.titleLarge
-                } else {
-                    MaterialTheme.typography.headlineLarge
-                }
-
             Column(
                 modifier = Modifier.fillMaxWidth(0.82f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Range",
+                    text = if (restText == null) "Range" else "Next round in",
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (status == TimerStatus.PAUSED) TimerColors.TextSecondary else TimerColors.TextMuted,
                     textAlign = TextAlign.Center,
                 )
-                Text(
-                    text = rangeText,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = rangeTextStyle,
+                RangeText(
+                    text = restText ?: rangeText,
                     color = TimerColors.TextPrimary.copy(alpha = pulseAlpha),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else {
@@ -257,6 +280,32 @@ fun CircularTimer(
             )
         }
     }
+}
+
+/** The range on one line. The circle is small on a sideways phone, so the text shrinks to fit. */
+@Composable
+internal fun RangeText(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val style =
+        if (text.length >= 14) {
+            MaterialTheme.typography.titleLarge
+        } else {
+            MaterialTheme.typography.headlineLarge
+        }
+
+    Text(
+        text = text,
+        modifier = modifier.fillMaxWidth(),
+        style = style,
+        color = color,
+        textAlign = TextAlign.Center,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 fun formatDuration(duration: Duration): String {

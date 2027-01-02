@@ -1,1 +1,6 @@
-Paywall improvements: billing refreshes while the upgrade sheet is open; clearer path to Pro on high-intent training gates. Reliability and analytics improvements behind the scenes.
+New drills, and rest between rounds.
+
+• Five drills with real times: Reaction, Shadowboxing, Grappling, Boxing and MMA
+• Rest between rounds: choose 15 seconds to 2 minutes, with a countdown and a start signal
+• New 2-second alarm, short enough for reaction drills
+• The screen stays on while a loop runs, so the next round starts by itself

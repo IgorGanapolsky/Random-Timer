@@ -156,7 +156,7 @@ class MobileAnalyticsParityTests(unittest.TestCase):
         ios_hits = ios_tm.count(
             "AnalyticsService.shared.track(AnalyticsEvents.timerCompleted",
         )
-        self.assertEqual(ios_hits, 6)
+        self.assertEqual(ios_hits, 5)
 
         vm = ANDROID_TIMER_VM.read_text(encoding="utf-8")
         svc = ANDROID_TIMER_SERVICE.read_text(encoding="utf-8")

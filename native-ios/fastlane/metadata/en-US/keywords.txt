@@ -1,1 +1,1 @@
-bjj,hiit,sparring,wrestling,muaythai,tabata,crossfit,reaction,jiujitsu,wod,kickboxing
+bjj,round,muay,thai,kickboxing,sparring,reflex,drill,wrestling,hiit,tabata,beep,jiujitsu,workout

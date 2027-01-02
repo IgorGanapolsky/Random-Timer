@@ -151,14 +151,14 @@ class TimerViewModelAnalyticsTest {
     fun `trackPaywallViewed tracks with entry point and experiment variant`() {
         viewModel.trackPaywallViewed("sound_arsenal_gate", defaultAnnualExperiment = false)
         verify {
-            analyticsService.setPaywallSurfaceContext("sound_arsenal_gate", "monthly_default")
+            analyticsService.setPaywallSurfaceContext("sound_arsenal_gate", "lifetime_default")
         }
         verify {
             analyticsService.track(
                 AnalyticsEvents.PAYWALL_VIEW,
                 match {
                     it["entry_point"] == "sound_arsenal_gate" &&
-                        it["paywall_experiment_variant"] == "monthly_default" &&
+                        it["paywall_experiment_variant"] == "lifetime_default" &&
                         it["paywall_value_framing_variant"] == "control"
                 },
             )
@@ -168,7 +168,7 @@ class TimerViewModelAnalyticsTest {
                 AnalyticsEvents.PAYWALL_VIEWED,
                 match {
                     it["entry_point"] == "sound_arsenal_gate" &&
-                        it["paywall_experiment_variant"] == "monthly_default" &&
+                        it["paywall_experiment_variant"] == "lifetime_default" &&
                         it["paywall_value_framing_variant"] == "control"
                 },
             )

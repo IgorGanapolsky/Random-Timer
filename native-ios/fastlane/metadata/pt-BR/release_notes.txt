@@ -1,5 +1,5 @@
-• Upgraded Sound Arsenal — gong, siren, bell, whistle regenerated at studio quality
-• Added voice callout and feature usage analytics
-• Fixed timer progress indicator for true unpredictability
-• Improved alarm response tracking
-• Bug fixes and performance improvements
+Novos treinos e descanso entre os rounds.
+
+• Cinco treinos com tempos reais: Reaction, Shadowboxing, Grappling, Boxing e MMA
+• Descanso entre os rounds: de 15 segundos a 2 minutos, com contagem regressiva e sinal de início
+• Novo alarme de 2 segundos para treinos de reação

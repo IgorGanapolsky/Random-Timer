@@ -1,7 +1,10 @@
 package com.iganapolsky.randomtimer.ui.screens
 
 import com.iganapolsky.randomtimer.billing.ProManager
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaywallSheetTest {
@@ -12,23 +15,19 @@ class PaywallSheetTest {
 
     @Test
     fun `paywall copy focuses on training outcomes`() {
-        assertEquals("Unlock Full Fight-Ready Training", PAYWALL_HEADLINE)
+        assertEquals("React Faster. Train Harder. Stay Unpredictable.", PAYWALL_HEADLINE)
         assertEquals(
-            "Unlock 60-minute random windows, combat voice callouts, round-capped loops, and the full sound arsenal built for pressure drills.",
+            "Pro turns every session into live pressure — longer random windows, combat callouts, and member-only sounds.",
             PAYWALL_SUBHEADLINE,
         )
-        assertEquals(
-            "Elite plans from about $4.99–9.99/mo (store price on checkout). Cancel anytime; subscription auto-renews until cancelled.",
-            PAYWALL_PRICING_FOOTER,
-        )
+        assertEquals("Pay once. Keep Pro for good.", PAYWALL_LIFETIME_HOOK)
         assertEquals(
             listOf(
-                "Ad-free training — Elite subscription removes rewarded ads",
-                "60-minute random windows for full-length drills",
-                "Combat and MMA voice callouts with live time checks",
-                "Round-capped loops for pad work, sparring, and circuits",
-                "Full sound arsenal — bells, horns, sirens, and more",
-                "Fresh pro audio drops when new packs land",
+                "Full-length 60-minute random windows",
+                "Combat + MMA callouts with live time checks",
+                "Member-only sound arsenal — bells, horns, sirens",
+                "Round-capped loops for pads, sparring, circuits",
+                "Effortless setup — train, don't tinker",
             ),
             PAYWALL_FEATURE_ROWS,
         )
@@ -96,7 +95,7 @@ class PaywallSheetTest {
                 selectedPlan = SubscriptionPlanSelection.MONTHLY,
                 proPrice = "$29.99",
                 monthlyPrice = "$3.99",
-                lifetimePrice = "$4.99",
+                lifetimePrice = "$59.99",
                 trialEligibilityByProductId = trialEligibility,
             ),
         )
@@ -106,44 +105,55 @@ class PaywallSheetTest {
                 selectedPlan = SubscriptionPlanSelection.ANNUAL,
                 proPrice = "$29.99",
                 monthlyPrice = "$3.99",
-                lifetimePrice = "$4.99",
+                lifetimePrice = "$59.99",
                 trialEligibilityByProductId = trialEligibility,
             ),
         )
         assertEquals(
-            "Unlock Lifetime \u2022 $4.99",
+            "Unlock Lifetime \u2022 $59.99",
             ctaLabelForPlan(
                 selectedPlan = SubscriptionPlanSelection.LIFETIME,
                 proPrice = "$29.99",
                 monthlyPrice = "$3.99",
-                lifetimePrice = "$4.99",
+                lifetimePrice = "$59.99",
                 trialEligibilityByProductId = trialEligibility,
             ),
         )
     }
 
     @Test
-    fun `setup upgrade defaults to lifetime while experiments can still force annual`() {
+    fun `paywall defaults to lifetime unless the experiment forces annual`() {
+        assertEquals(SubscriptionPlanSelection.LIFETIME, initialPlanSelection(defaultToAnnualPlan = false))
+        assertEquals(SubscriptionPlanSelection.ANNUAL, initialPlanSelection(defaultToAnnualPlan = true))
+    }
+
+    @Test
+    fun `paywall terms describe the selected plan only`() {
         assertEquals(
-            SubscriptionPlanSelection.LIFETIME,
-            initialPlanSelection(entryPoint = "setup_upgrade_cta", defaultToAnnualPlan = false),
+            "One payment of £59.99. No subscription, nothing renews.",
+            paywallTerms(SubscriptionPlanSelection.LIFETIME, "£59.99", hasFreeTrial = false),
         )
         assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "range_gate", defaultToAnnualPlan = false),
+            "£29.99 a year. Renews every year until you cancel. Cancel anytime.",
+            paywallTerms(SubscriptionPlanSelection.ANNUAL, "£29.99/yr", hasFreeTrial = false),
         )
         assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "voice_gate", defaultToAnnualPlan = false),
+            "7 days free, then £29.99 a year. Renews every year until you cancel. Cancel anytime.",
+            paywallTerms(SubscriptionPlanSelection.ANNUAL, "£29.99", hasFreeTrial = true),
         )
         assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "qualified_training_gate", defaultToAnnualPlan = false),
+            "£3.99 a month. Renews every month until you cancel. Cancel anytime.",
+            paywallTerms(SubscriptionPlanSelection.MONTHLY, "£3.99/mo", hasFreeTrial = false),
         )
-        assertEquals(
-            SubscriptionPlanSelection.ANNUAL,
-            initialPlanSelection(entryPoint = "setup_upgrade_cta", defaultToAnnualPlan = true),
-        )
+    }
+
+    @Test
+    fun `purchase area says when plans are loading or unavailable`() {
+        assertEquals("Loading plans…", purchaseButtonLabel(false, false, "Buy"))
+        assertEquals("Purchases unavailable", purchaseButtonLabel(true, false, "Buy"))
+        assertEquals("Buy", purchaseButtonLabel(true, true, "Buy"))
+        assertEquals("Loading subscription options from Google Play…", purchaseNote(false, false, "Terms"))
+        assertEquals("Terms", purchaseNote(true, true, "Terms"))
     }
 
     @Test
@@ -231,11 +241,27 @@ class PaywallSheetTest {
         assertEquals(
             SubscriptionPlanSelection.ANNUAL,
             initialPlanSelection(
-                entryPoint = "range_gate",
                 defaultToAnnualPlan = false,
                 availableProductIds = available,
                 billingCatalogProbed = true,
             ),
         )
+    }
+
+    @Test
+    fun `annual savings percent and monthly equivalent match storefront currency`() {
+        assertEquals(37, paywallAnnualSavingsPercent(29_990_000L, 3_990_000L))
+        assertNull(paywallAnnualSavingsPercent(60_000_000L, 3_990_000L))
+        assertNull(paywallAnnualSavingsPercent(0L, 3_990_000L))
+
+        val usd = paywallAnnualMonthlyEquivalent(29_990_000L, "USD", Locale.US)
+        assertEquals("About $2.50/month", usd)
+
+        val eur = paywallAnnualMonthlyEquivalent(30_000_000L, "EUR", Locale.FRANCE)
+        assertTrue(eur != null && eur.contains("2,50") && eur.contains("€"))
+
+        assertNull(paywallAnnualMonthlyEquivalent(1_000_000L, "JPY", Locale.JAPAN))
+        assertNull(paywallAnnualMonthlyEquivalent(0L, "USD", Locale.US))
+        assertNull(paywallAnnualMonthlyEquivalent(29_990_000L, "INVALID", Locale.US))
     }
 }

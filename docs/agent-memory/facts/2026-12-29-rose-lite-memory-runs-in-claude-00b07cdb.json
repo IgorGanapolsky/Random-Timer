@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-29-rose-lite-memory-runs-in-claude-00b07cdb",
+  "text": "ROSE-lite memory runs in Claude Code through SessionStart and UserPromptSubmit hooks.",
+  "kind": "status",
+  "topics": [
+    "agent-memory",
+    "hooks"
+  ],
+  "source": "docs/AGENT_ROSE_LITE.md",
+  "author": "ROSE-lite docs",
+  "learned": "2026-12-29"
+}

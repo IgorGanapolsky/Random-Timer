@@ -246,8 +246,8 @@ def poll_until_public(
     Args:
         fail_fast_on_stable_mismatch: Exit immediately when the observed version
             is stable across two consecutive polls but does not match expected.
-            Public storefronts lag hours to 24h+; this avoids burning the full
-            timeout on guaranteed mismatches. Use ``continue-on-error`` in CI.
+            This avoids waiting for the full timeout when the store repeatedly
+            reports a different version. A mismatch does not identify the cause.
     """
     deadline = time.time() + timeout
     latest: list[StoreVersionResult] = []
@@ -274,7 +274,8 @@ def poll_until_public(
                         item.url,
                         item.expected_version,
                         item.observed_version,
-                        f"{item.details} (stable mismatch — propagation lag; advisory only)",
+                        f"{item.details} (stable mismatch; cause unverified; "
+                        "check production track and review/publishing status)",
                     )
                     if not item.passed
                     else item
@@ -299,7 +300,8 @@ def poll_until_public(
                             item.url,
                             item.expected_version,
                             item.observed_version,
-                            f"{item.details} (timed out after {timeout}s — propagation lag; advisory only)",
+                            f"{item.details} (public version not verified within {timeout}s; "
+                            "cause unverified; check production track and review/publishing status)",
                         )
                     )
             return timed_out
@@ -351,8 +353,8 @@ def parse_args() -> argparse.Namespace:
         default=False,
         help=(
             "Exit immediately (without waiting for timeout) when the observed version is stable "
-            "across two consecutive polls but does not match expected. Avoids burning the full "
-            "timeout on propagation lag. Use continue-on-error in CI."
+            "across two consecutive polls but does not match expected. The public listing "
+            "does not identify why a release is not visible."
         ),
     )
     parser.add_argument("--json-out", default="", help="Optional path for JSON evidence output")

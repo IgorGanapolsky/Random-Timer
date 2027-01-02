@@ -1,0 +1,3 @@
+{
+  "install": "bash scripts/shell/cloud_agent_setup.sh"
+}

@@ -55,15 +55,95 @@ def test_get_access_token_requires_access_token(monkeypatch):
         mod.get_access_token("secret")
 
 
+def test_base_url_and_context_header_use_platform_api_v1(monkeypatch):
+    mod = _import_module(monkeypatch)
+    assert mod.BASE_URL == "https://api.ads.apple.com/v1"
+    hdrs = mod.api_headers("tok", 20617940)
+    assert hdrs["X-AP-Context"] == "adAccountId=20617940"
+
+
+def test_create_campaign_uses_platform_api_v1_fields(monkeypatch):
+    mod = _import_module(monkeypatch)
+    captured = {}
+
+    def fake_post(path, _headers, payload):
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"result": {"id": 999}}
+
+    monkeypatch.setattr(mod, "api_post", fake_post)
+    cid = mod.create_campaign({"Authorization": "x"}, 10.0, ad_account_id=20617940)
+    assert cid == 999
+    assert captured["path"] == "/campaigns"
+    assert captured["payload"]["adAccountId"] == 20617940
+    assert captured["payload"]["billingEvent"] == "TAPS"
+    assert captured["payload"]["promotedObjectType"] == "APPSTORE_APP"
+    assert captured["payload"]["promotedObjectId"] == str(mod.ADAM_ID)
+    assert captured["payload"]["dailyBudget"] == {"value": {"amount": "10.0", "currency": "USD"}}
+    assert captured["payload"]["targeting"]["countryOrRegion"] == {"include": ["US"]}
+
+
+def test_create_ad_group_posts_to_v1_adgroups_endpoint(monkeypatch):
+    mod = _import_module(monkeypatch)
+    captured = {}
+
+    def fake_post(path, _headers, payload):
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"result": {"id": 456}}
+
+    monkeypatch.setattr(mod, "api_post", fake_post)
+    ag_id = mod.create_ad_group({"Authorization": "x"}, 999, "Exact Core", 1.5)
+    assert ag_id == 456
+    assert captured["path"] == "/adgroups"
+    assert captured["payload"]["campaignId"] == 999
+    assert captured["payload"]["pricingModel"] == "CPT"
+    assert captured["payload"]["bidStrategy"] == {"bid": {"amount": "1.5", "currency": "USD"}}
+
+
+def test_add_keywords_uses_bulk_create_integer_correlation_ids_and_enabled_status(monkeypatch):
+    mod = _import_module(monkeypatch)
+    captured = {}
+
+    def fake_post(path, _headers, payload):
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"result": {"items": [{"correlationId": 1, "data": {"id": 1}}, {"correlationId": 2, "error": {"code": "DUPLICATE"}}]}}
+
+    monkeypatch.setattr(mod, "api_post", fake_post)
+    created = mod.add_keywords(
+        {"Authorization": "x"},
+        123,
+        456,
+        [{"text": "tactical timer"}, {"text": "random timer"}],
+        "exact",
+        1.5,
+    )
+    assert created == 1
+    assert captured["path"] == "/keywords/bulk-create"
+    assert captured["payload"]["allowPartialSuccess"] is True
+    assert captured["payload"]["items"][0]["correlationId"] == 1
+    assert isinstance(captured["payload"]["items"][0]["correlationId"], int)
+    assert captured["payload"]["items"][0]["data"]["status"] == "ENABLED"
+    assert captured["payload"]["items"][0]["data"]["bid"] == {"amount": "1.5", "currency": "USD"}
+
+
 def test_add_negative_keywords_counts_created(monkeypatch):
     mod = _import_module(monkeypatch)
+    captured = {}
 
-    def fake_post(_path, _headers, _payload):
-        return {"data": [{"id": 1}, {"id": 2}]}
+    def fake_post(path, _headers, payload):
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"result": {"items": [{"correlationId": 1, "data": {"id": 1}}, {"correlationId": 2, "data": {"id": 2}}]}}
 
     monkeypatch.setattr(mod, "api_post", fake_post)
     created = mod.add_negative_keywords({"Authorization": "x"}, 123, ["free", "music"])
     assert created == 2
+    assert captured["path"] == "/negative-keywords/bulk-create"
+    assert captured["payload"]["allowPartialSuccess"] is True
+    assert captured["payload"]["items"][0]["correlationId"] == 1
+    assert isinstance(captured["payload"]["items"][0]["correlationId"], int)
 
 
 def test_read_no_scale_lock_detects_lock(tmp_path, monkeypatch):

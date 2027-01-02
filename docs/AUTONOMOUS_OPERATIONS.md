@@ -51,6 +51,21 @@ Machine-readable registry: `.claude/scheduled_tasks.json` (documentation mirror 
 | Play IAP catalog | Play Console → Monetize → Products | `pro_base`, `elite_tactical`, `elite_tactical_monthly` must exist and be active |
 | App Store review | ASC | Optional `submit_review` on release workflow |
 
+### Store publish automation (manual release)
+
+**Release mandate (December 24, 2026):** nothing is submitted or published to a store until the exact build is fully tested end to end, payments and links included, and Igor has said yes.
+
+- `scripts/asc/asc_submit_for_review.py` sets ASC `releaseType: MANUAL` before it submits, reads it back, and stops if that fails. An approved version then waits in `PENDING_DEVELOPER_RELEASE`.
+- `store-release-watcher.yml` tracks the highest in-flight ASC version (not only `develop` tip) and reports its state. It never changes the release type and never releases.
+- `ios-release-approved-version.yml` releases an approved version. It is started by hand.
+- `scripts/asc/asc_set_release_type.py` sets `MANUAL` (the default) on a version that is already in review, when the API allows.
+
+**Still human / Apple-owned:**
+
+- App Review approval, rejection, and metadata disputes.
+- CEO signoffs for internal and production upload workflows (unchanged).
+- Releasing an approved version (see the mandate above).
+
 Commit statuses required before production (`scripts/internal_signoff_gate.py`):
 
 - Android: `internal-signoff/firebase`

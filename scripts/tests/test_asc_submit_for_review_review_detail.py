@@ -38,6 +38,29 @@ class AscSubmitForReviewVerifyReviewDetailTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             verify_review_detail(client, "ver1")
 
+    def test_tester_unlock_review_note_is_added_once(self):
+        from scripts.asc.asc_submit_for_review import TESTER_UNLOCK_REVIEW_NOTE, ensure_tester_unlock_review_note
+
+        for notes, patches in (("Existing review notes.", 1), (f"Existing.\n\n{TESTER_UNLOCK_REVIEW_NOTE}", 0)):
+            client = RouterClient(
+                {
+                    ("GET", "/appStoreVersions/ver1/appStoreReviewDetail"): {
+                        "data": {"id": "rd1", "type": "appStoreReviewDetails", "attributes": {"notes": notes}}
+                    },
+                    ("PATCH", "/appStoreReviewDetails/rd1"): {
+                        "data": {"id": "rd1", "type": "appStoreReviewDetails", "attributes": {}}
+                    },
+                }
+            )
+            ensure_tester_unlock_review_note(client, "ver1")
+            sent = [c for c in client.calls if c["method"] == "PATCH"]
+            self.assertEqual(len(sent), patches)
+            if sent:
+                self.assertEqual(
+                    sent[0]["payload"]["data"]["attributes"]["notes"],
+                    f"Existing review notes.\n\n{TESTER_UNLOCK_REVIEW_NOTE}",
+                )
+
     def test_background_audio_review_note_patches_missing_instructions(self):
         from scripts.asc.asc_submit_for_review import (
             BACKGROUND_AUDIO_REVIEW_NOTE,

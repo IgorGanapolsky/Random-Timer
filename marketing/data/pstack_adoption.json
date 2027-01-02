@@ -1,0 +1,26 @@
+{
+  "framework": "pstack",
+  "upstream": "https://github.com/cursor/plugins/tree/main/pstack",
+  "pin": "0.15.51",
+  "adopted_at_utc": "2026-09-14T00:00:00Z",
+  "vendored": [
+    "24 principle-* skills",
+    "unslop",
+    "27 situational skills (Claude Code)",
+    "20 poteto-mode playbooks (Claude Code)",
+    "poteto-mode (Random Timer adapted)"
+  ],
+  "skipped": [
+    "make-bot-ui",
+    "setup-pstack",
+    "statechart and formal verification",
+    "typescript-best-practices",
+    "ketchup-video",
+    "autopilot playbooks"
+  ],
+  "gate": "python3 scripts/pstack_gate.py --json",
+  "doc": "docs/PSTACK.md",
+  "source": "https://github.com/backnotprop/pstack",
+  "commit": "dc8edf6e5e0dcff3bfd5ab6e4390916df0ad0c44",
+  "updated_at_utc": "2026-12-29T16:00:00Z"
+}

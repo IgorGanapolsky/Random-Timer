@@ -133,17 +133,6 @@ class TimerViewModel
         fun updateConfig(newConfig: TimerConfig) {
             val previous = config.value
             trackSettingsChanges(previous, newConfig)
-            if (
-                ProSoundAccess.shouldConsumeTrialOnEquip(
-                    isPro = proManager.isPro.value,
-                    hasTrialUnlock = rewardedAdUnlockStore.hasActiveUnlock(),
-                    previousSound = previous.soundType,
-                    newSound = newConfig.soundType,
-                )
-            ) {
-                rewardedAdUnlockStore.consumeUnlock()
-                _proSoundTrialActive.value = false
-            }
             viewModelScope.launch {
                 repository.saveTimerConfig(newConfig)
             }
@@ -155,6 +144,16 @@ class TimerViewModel
             viewModelScope.launch {
                 val configToUse = overrideConfig ?: config.value
                 val state = startTimerUseCase(configToUse)
+                if (
+                    ProSoundAccess.shouldConsumeTrialOnStart(
+                        isPro = proManager.isPro.value,
+                        hasTrialUnlock = rewardedAdUnlockStore.hasActiveUnlock(),
+                        sound = configToUse.soundType,
+                    )
+                ) {
+                    rewardedAdUnlockStore.consumeUnlock()
+                    _proSoundTrialActive.value = false
+                }
                 _timerState.value = state
                 serviceController.startTimer(state)
                 analyticsService.track(
@@ -217,15 +216,8 @@ class TimerViewModel
 
         fun resetTimer() {
             analyticsService.track(AnalyticsEvents.TIMER_RESET)
-            _timerState.value?.let { current ->
-                _timerState.value =
-                    current.copy(
-                        remainingDuration = current.targetDuration,
-                        status = TimerStatus.RUNNING,
-                        alarmTimeRemaining = kotlin.time.Duration.ZERO,
-                        startedAt = System.currentTimeMillis(),
-                    )
-            }
+            // In a rest, the service starts the next round instead.
+            _timerState.value = _timerState.value?.let { if (it.isResting) it else it.restartedFromFullDuration() }
             serviceController.resetTimer()
         }
 
@@ -303,6 +295,7 @@ class TimerViewModel
             emit("voice_callouts_enabled", previousConfig.voiceEnabled, updatedConfig.voiceEnabled)
             emit("voice_gender", previousConfig.voiceGender.name.lowercase(), updatedConfig.voiceGender.name.lowercase())
             emit("repeat_rounds", previousConfig.repeatRounds, updatedConfig.repeatRounds)
+            emit("rest_seconds", previousConfig.restSeconds, updatedConfig.restSeconds)
         }
 
         fun trackScreen(screen: String) {

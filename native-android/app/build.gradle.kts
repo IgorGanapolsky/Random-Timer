@@ -37,18 +37,20 @@ if (enableFirebasePlugins) {
 
 val ciCompileSdk = providers.gradleProperty("ciCompileSdk").orNull?.toIntOrNull()
 val ciTargetSdk = providers.gradleProperty("ciTargetSdk").orNull?.toIntOrNull()
+// Tester APKs only (Firebase): lets the 8-second hold on the Pro screen unlock Pro.
+val testerUnlock = providers.gradleProperty("testerUnlock").orNull == "true"
 val ciVersionCode = providers.gradleProperty("ciVersionCode").orNull?.toIntOrNull()
 
 android {
     namespace = "com.iganapolsky.randomtimer"
-    compileSdk = ciCompileSdk ?: 35
+    compileSdk = ciCompileSdk ?: 36
 
     defaultConfig {
         applicationId = "com.iganapolsky.randomtimer"
         minSdk = 26
-        targetSdk = ciTargetSdk ?: 35
-        versionCode = ciVersionCode ?: 1778679358
-        versionName = "1.3.56"
+        targetSdk = ciTargetSdk ?: 36
+        versionCode = ciVersionCode ?: 1778679367
+        versionName = "1.3.65"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -68,6 +70,7 @@ android {
         buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
         buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"$admobRewardedUnitId\"")
         manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("boolean", "TESTER_UNLOCK", testerUnlock.toString())
     }
 
     signingConfigs {
@@ -85,7 +88,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            isShrinkResources = false
+            isShrinkResources = true
             signingConfig = if (System.getenv("KEYSTORE_PATH") != null) {
                 signingConfigs.getByName("release")
             } else {
@@ -120,6 +123,20 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // Robolectric 4.16 + SDK 36 requires JDK 21 and --add-opens (robolectric.org/getting-started).
+            all {
+                it.jvmArgs(
+                    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                    "--add-opens=java.base/java.util=ALL-UNNAMED",
+                    "--add-opens=java.base/java.io=ALL-UNNAMED",
+                    "--add-opens=java.base/java.net=ALL-UNNAMED",
+                    "--add-opens=java.base/java.security=ALL-UNNAMED",
+                    "--add-opens=java.base/java.text=ALL-UNNAMED",
+                    "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+                    "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+                    "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+                )
+            }
         }
     }
     lint {
@@ -130,6 +147,13 @@ android {
         disable += "RememberInComposition"
         disable += "NullSafeMutableLiveData"
         disable += "AutoboxingStateCreation"
+    }
+}
+
+// Google Play promotes a tested bundle to the public as it is, so no bundle may carry the tester unlock.
+if (testerUnlock) {
+    tasks.matching { it.name == "packageReleaseBundle" || it.name == "bundleRelease" }.configureEach {
+        doFirst { throw GradleException("testerUnlock is for tester APKs only. Build the Google Play bundle without it.") }
     }
 }
 

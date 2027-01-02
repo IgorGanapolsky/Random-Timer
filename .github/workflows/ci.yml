@@ -31,7 +31,7 @@ jobs:
       android_device: ${{ steps.classify.outputs.android_device }}
       ios_device: ${{ steps.classify.outputs.ios_device }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -61,7 +61,7 @@ jobs:
       contents: read
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Architecture ban checks (Kotlin)
         run: |
@@ -122,10 +122,10 @@ jobs:
       contents: read
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -152,7 +152,7 @@ jobs:
       contents: read
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Decide live smoke execution
         id: gate
@@ -169,7 +169,7 @@ jobs:
 
       - name: Setup Python
         if: steps.gate.outputs.run_live_smoke == 'true'
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -209,10 +209,10 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -234,10 +234,10 @@ jobs:
             scripts/tests/test_voice_regression_contracts.py
 
       - name: Setup Java
-        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Grant Android execute permission
         run: chmod +x native-android/gradlew
@@ -294,12 +294,12 @@ jobs:
       run:
         working-directory: native-android
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Grant execute permission
         run: chmod +x gradlew
@@ -365,7 +365,7 @@ jobs:
       run:
         working-directory: native-ios
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Create dummy GoogleService-Info.plist for CI
         run: |
@@ -464,17 +464,18 @@ jobs:
             -scheme RandomTimer \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -skip-testing:RandomTimerUITests \
+            -enableCodeCoverage YES \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI"
 
       - name: Run unit tests
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           SIM_ID: ${{ steps.sim.outputs.sim_id }}
         run: |
           rm -rf build/TestResults.xcresult
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project RandomTimer.xcodeproj \
             -scheme RandomTimer \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
@@ -504,10 +505,10 @@ jobs:
       run:
         working-directory: tests/playwright
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: 'npm'
@@ -536,10 +537,10 @@ jobs:
       contents: read
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -547,7 +548,7 @@ jobs:
         run: python -m pip install --upgrade pip pytest==8.4.2 pytest-cov==7.0.0 pillow==11.3.0 google-auth==2.43.0 requests==2.32.5 PyYAML==6.0.2
 
       - name: Run unit tests
-        run: python -m pytest scripts/tests/ -q --junitxml=python-test-results.xml --cov=scripts --cov-report=term --cov-report=xml:coverage-python.xml --cov-fail-under=66
+        run: python -m pytest scripts/tests/ -q --junitxml=python-test-results.xml --cov=scripts --cov-report=term --cov-report=xml:coverage-python.xml --cov-fail-under=68
 
       - name: Summarize Python JUnit evidence
         if: always()
@@ -583,7 +584,7 @@ jobs:
       - name: Upload Python coverage to Codecov
         if: always()
         continue-on-error: true
-        uses: codecov/codecov-action@1af58845a975a7985b0beb0cbe6fbbb71a41dbad # v5.5.3
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: coverage-python.xml
           flags: python-scripts
@@ -621,10 +622,10 @@ jobs:
       contents: read
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -680,7 +681,7 @@ jobs:
       pull-requests: read
       security-events: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -749,7 +750,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Enforce AI review thread resolution
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const owner = context.repo.owner;
@@ -822,10 +823,10 @@ jobs:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -858,7 +859,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Comment on PR
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const androidResult = '${{ needs.android.result }}';

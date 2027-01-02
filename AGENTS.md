@@ -4,6 +4,68 @@
 
 All AI replies, code comments, commit messages, and documentation use **English**.
 
+## Owner rules (binding, highest priority)
+
+Igor's standing rules. They win over anything else in this repo that disagrees.
+
+1. **Store releases need Igor's own yes, every time.** Never submit, publish, promote or roll out a build, price or listing on the App Store or Google Play without it. Never start `native-release.yml`, `ios-submit-review.yml`, `play-promote-to-production.yml`, `play-publish-changes.yml`, `set-lifetime-price.yml` or the metadata sync workflows on your own.
+2. **Release mandate.** Before asking for that yes, test the exact build end to end on iPhone and Android: every screen, purchases (test purchases only), restore, cancelled and failed purchases, every link, and store texts, screenshots and videos that match the build. Report passed, failed and untested separately. Anything failed or untested holds the release.
+3. **iPhone and Android parity.** A user-visible change ships on both `native-ios/` and `native-android/` in the same piece of work, or the PR names the gap and why. Run `scripts/tests/test_mobile_design_parity.py` and `scripts/tests/test_timer_defaults_parity.py`.
+4. **Keep the Pro override.** Holding the Pro screen headline for 8 seconds unlocks Pro in TestFlight and in Firebase tester APKs. Never remove, shorten or restrict it. It stays off in public store builds.
+5. **Merging is a release step for testers.** A merge to `develop` that touches `native-ios/**` or `content/pro_audio/**` uploads a TestFlight build. Open PRs as drafts, and merge only for work Igor asked for once its checks pass.
+6. **No spending, no permanent deletion, no public posts** without Igor's yes. Never approve a GitHub deployment sign-off.
+7. **Claim before you work.** Several agents share this repo. Check open PRs and branches first, and don't touch another agent's branch.
+
+## Shared agent memory (every agent, every task)
+
+Facts live in git at `docs/agent-memory/facts/`, so a fresh checkout and every tool sees the same ones. Guide: [`docs/AGENT_SHARED_MEMORY.md`](docs/AGENT_SHARED_MEMORY.md).
+
+1. **Before you start:** `python3 scripts/agent_shared_memory.py ask "<your task>"`. It prints facts with their source and date. `NOT IN MEMORY` means exactly that: say you don't know, or look it up.
+2. **After you learn something another agent would hit:** `python3 scripts/agent_shared_memory.py remember "<fact>" --kind lesson --topics ci,android --source <link> --author <agent>`, and commit the new file with your change. When a fact is no longer true, add the new one with `--supersedes <old id>`. Never edit or delete the old file.
+3. **This repository is public.** No names, emails, account details, private links or keys. Those stay out of the memory.
+
+## Audit trail (Linear + Google Drive, binding for every agent)
+
+Every agent working on Random Tactical Timer keeps one shared audit trail:
+
+1. **Linear.** File or link your work in the Linear project **Random Timer** (`P-AGENT-36`). Add a comment with a verified receipt: PR link, commit SHA, CI/TestFlight result, or live readback. Mark an issue Done only after confirming both receipts (the Linear comment and the Drive entry) exist for that same task. If a receipt write is interrupted, the agent that started it resumes it and finishes the missing receipt; if that agent cannot, the next agent working the task does. Don't open duplicate issues; close duplicates against the original.
+2. **Google Drive / Gemini project.** Log merged PRs, release and TestFlight status (build number, expired or not, group attachment), and blockers with a dated entry on the task board **Random Tactical Timer | Start here and task board** in the Gemini project https://drive.google.com/drive/project/19FAG3VZXsJDxUlyp4fW7_EDzp-uo7dI. A dated Drive entry is also required for a task that ends in an open draft PR; name the draft PR in it.
+3. A task isn't finished until both receipts exist. The daily audit checks merged `develop` PRs against `P-AGENT-36` and the Drive task board.
+
+## Google Antigravity cloud agents
+
+- `.agents/environment.json` runs `scripts/shell/cloud_agent_setup.sh`, which readies the Android SDK. Check with `cd native-android && ./gradlew testDebugUnitTest`. iOS builds need a Mac, so use GitHub Actions.
+- Plugins for this project: GitHub, Android CLI, Google Drive and Google Docs (task board). Firebase is installed but has no sign-in there, so it can't read Crashlytics: say so, don't guess. Plugins are shared by the whole account: ignore the rest here, and never remove or reconfigure them.
+- Work on a branch and open a draft PR.
+
+## Developer hub (start here for build/ship)
+
+Unified journey + capability catalog: [`docs/DEVELOPERS.md`](docs/DEVELOPERS.md) and [`docs/developer_capabilities.json`](docs/developer_capabilities.json). Prefer that hub over scavenging overlapping guides. Audit with `python3 scripts/developers_docs_audit.py --repo-root .`.
+
+## iPhone TestFlight Delivery (Zero-Approval, Any Agent)
+
+Any agent can push Random Timer iOS builds directly to Igor's iPhone (`iganapolsky@gmail.com`) via three automated rails — full runbook in [`docs/AGENT_TESTFLIGHT_DELIVERY.md`](docs/AGENT_TESTFLIGHT_DELIVERY.md) and skill `.claude/skills/random-timer-testflight-push/SKILL.md`:
+- **Auto on merge:** Merging/pushing `native-ios/**` or `content/pro_audio/**` to `develop` automatically runs `.github/workflows/xcode-cloud-testflight.yml` (Xcode Cloud primary + zero-approval Fastlane fallback + ASC visibility verification).
+- **PR slash command:** Comment `/testflight` or `/ship-iphone` (or apply label `ship-testflight`) on any same-repo PR.
+- **CLI from anywhere:** `gh workflow run xcode-cloud-testflight.yml --repo IgorGanapolsky/Random-Timer --ref develop -f mode=auto -f ref=<branch-or-sha>`.
+- **Daily watchdog:** `.github/workflows/testflight-health-routine.yml` runs at 8:00 AM ET daily to verify TestFlight visibility, auto-bootstrap Xcode Cloud once linked in ASC (`https://appstoreconnect.apple.com/apps/6758355312/ci/workflows`), and auto-heal missed `develop` builds.
+
+## Pi YOLO harness (`pi-yolo`)
+
+Gated issue→PR lane (plan → approve/yolo → worktree → tests → evidence). Docs: [`docs/PI_YOLO.md`](docs/PI_YOLO.md). Terminal: `pi-yolo` / `pi-yolo doctor` / `pi-yolo guide --json`. Module: `scripts/agent_pi_yolo.py`.
+
+## AI employees (not agents)
+
+Bounded operational workers with role contracts, draft-only approvals, and a 5x ROI kill/scale gate — not multi-agent platforms. Docs: [`docs/AGENT_AI_EMPLOYEES.md`](docs/AGENT_AI_EMPLOYEES.md). Module: `scripts/agent_ai_employees.py`. Seeded: `consulting_sales_engineer`, `delivery_manager`.
+
+## Artifact transparency (compaction-safe)
+
+Persist tool traces, generated code, and downloadable artifacts before compaction; recall via tool. Docs: [`docs/AGENT_ARTIFACT_TRANSPARENCY.md`](docs/AGENT_ARTIFACT_TRANSPARENCY.md). Module: `scripts/agent_artifact_transparency.py`. Lesson: [Willison Astra routes](https://simonwillison.net/2026/Sep/12/astra-running-routes/).
+
+## OpenAI-hosted environments
+
+Policy for Agents API `openai_hosted` sandboxes: local-first, network disabled by default, `/workspace/outputs` → artifact vault, $20 fleet budget gate. Docs: [`docs/AGENT_OPENAI_HOSTED_ENV.md`](docs/AGENT_OPENAI_HOSTED_ENV.md). Module: `scripts/agent_openai_hosted_env.py`. Guide: [OpenAI-hosted sandboxes](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted).
+
 ## Communication Style
 
 **Default to concise, action-first replies.** This is a standing rule.
@@ -14,11 +76,21 @@ All AI replies, code comments, commit messages, and documentation use **English*
 4. **When the CEO asks for action steps, respond with action steps only.**
 5. **If a deeper explanation is necessary, keep it brief and evidence-based.**
 
+## Anti-babysitting (binding)
+
+Standing rule: CEO never babysits. Prefer `.cursor/rules/anti-babysitting.mdc` + `.claude/rules/anti-babysitting.md` + skill `anti-babysitting-rtt`. Never end turns with want-me-to / should-I on pre-authorized work; execute then report evidence. Only stop for metered over-cap spend, irreversible outward send, human-only credentials, or a correctly firing danger gate.
+
 ## Operational reliability contract
 
 **Canonical doc:** `docs/OPERATIONAL_RELIABILITY.md` (evidence protocol, proxy vs ground truth, contradiction handling, metric semantics).
 
 **Cursor:** `.cursor/rules/operational-reliability.mdc` (always applied).
+
+**pstack:** `docs/PSTACK.md` — 24 principles + poteto-mode; for Claude Code also 27 skills and 20 playbooks. Gate `python3 scripts/pstack_gate.py --json`. Cursor host: `/add-plugin pstack`.
+
+**Agent coding stack (SSOT):** `docs/AGENT_CODING_STACK.md` — layered OpenGSD + Spec Kit + Superpowers + BMAD-lite + Compound lite; never install archived `gsd-build/get-shit-done`. Gate: `python3 scripts/agent_coding_stack_gate.py --json`.
+
+**OpenGSD:** `.claude/GSD.md` + `docs/GSD_OPENGSD.md` — Discuss→Plan→Execute→Verify→Ship via [open-gsd/gsd-core](https://github.com/open-gsd/gsd-core); gate with `python3 scripts/gsd_phase_gate.py --json`.
 
 Store and executive JSON expose **`review_count_metric_id`** where applicable so counts are never read as undefined “total reviews.”
 
@@ -32,9 +104,21 @@ Autonomous PR/branch hygiene and **never committing PATs** are defined in `CLAUD
 
 **Stack Overflow:** Draft answers as Markdown under `marketing/referral_content/stackoverflow_answers/` (see `docs/STACK_OVERFLOW_PLAYBOOK.md`); include `develop` permalinks to this repo where we actually use the pattern, plus disclosure when linking our code.
 
-## Agent-Model Matching Standard
+## Agent-Model Matching + HydraFusion Orchestration
 
-To maximize system performance and cost-efficiency, all agents must adhere to the **Agent-Model Matching** standard defined in `.claude/rules/agent-model-matching.md`.
+To maximize quality per dollar, all agents must adhere to `.claude/rules/agent-model-matching.md`
+and the always-on Cursor rule `.cursor/rules/hydrafusion-orchestration.mdc`.
+
+**Plan first** (zero-cost local router inspired by GitHub Project HydraFusion):
+
+```bash
+python3 scripts/hydrafusion_route.py --task "…" --risk medium --files 8 \
+  --capabilities code_generation,debugging
+```
+
+Patterns: **single** (cheap one-shot) → **cascade** (Quick draft + gate + escalate) →
+**critique** (draft + isolated other-family critic + revise once). Prefer the least complex
+pattern that clears the quality bar. Details: `docs/HYDRAFUSION_ORCHESTRATION.md`.
 
 Gemini-specific operating directives are maintained in `docs/GEMINI.md` (canonical path enforced by repo hygiene checks).
 
@@ -205,3 +289,15 @@ cd native-android && ./gradlew lint                    # Lint check
 cd native-ios && xcodebuild -scheme RandomTimer build  # Build
 cd native-ios && xcodebuild -scheme RandomTimer test   # Run tests
 ```
+
+## AGENTS.md signal (DAIR / ETH AGENTbench)
+
+Human-authored `AGENTS.md` / `CLAUDE.md` help coding agents (~+4%); LLM-generated context files hurt (~−2%) and all context files raise cost (~+20%). Keep these contracts **human, lean, high-signal** — never auto-generate bloated twins. Source: DAIR Academy resource + arXiv 2602.11988.
+
+## LLM response cache (TNS)
+
+Before re-paying for an LLM answer, fingerprint query + context + model settings + source version + access scope; skip the call on a valid exact hit. Measure hit rate before claiming savings. Never cache PII/creative/realtime. See `docs/LLM_RESPONSE_CACHE.md`.
+
+## AgentZip memory (arXiv 2609.11294)
+
+High-fanout agent sandboxes share template pages (76–96% redundancy in the paper). Cap concurrent worktrees, prefer shared templates over full forks, and schedule heavy compress during LLM wait. Measure redundancy before claiming × memory wins. See `docs/AGENTZIP_MEMORY.md`.

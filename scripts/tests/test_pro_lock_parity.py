@@ -76,10 +76,14 @@ class AudioRegressionTest(unittest.TestCase):
             src,
             "Android Gentle must not reuse the fire-alarm emoji escape",
         )
+        self.assertNotIn("Icons.Filled.Bolt", src, "Android Gentle icon must not be a bolt")
+        gentle_idx = src.find('label = "Gentle"')
+        self.assertGreaterEqual(gentle_idx, 0, "Gentle sound button must exist")
+        window = src[gentle_idx : gentle_idx + 220]
         self.assertIn(
-            "\\uD83D\\uDCA7 Gentle",
-            src,
-            "Android Gentle must use water-drop emoji escape (semantic iconography)",
+            "icon = Icons.Filled.WaterDrop",
+            window,
+            "Android Gentle must use the water drop icon (same as drop.fill on iOS)",
         )
 
     def test_gentle_icon_not_lightning_bolt_ios(self):
