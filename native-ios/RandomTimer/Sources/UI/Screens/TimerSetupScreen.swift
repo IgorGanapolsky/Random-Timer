@@ -65,7 +65,7 @@ struct TimerSetupScreen: View {
             .background(Color.backgroundDark)
         }
         .background(Color.backgroundDark.ignoresSafeArea())
-        .navigationTitle("Random Tactical Timer")
+        .navigationTitle("Random Timer")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSettings) {
             settingsSheet

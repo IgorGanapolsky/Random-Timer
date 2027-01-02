@@ -802,7 +802,7 @@ public struct TimerActivityAttributes: ActivityAttributes {
     public let maxSeconds: Int
 
     public init(
-        timerName: String = "Random Tactical Timer",
+        timerName: String = "Random Timer",
         endDate: Date,
         minSeconds: Int = TimerConfig.minimumFloorSeconds,
         maxSeconds: Int = 30

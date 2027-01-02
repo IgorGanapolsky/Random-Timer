@@ -326,7 +326,7 @@ platform :ios do
     
     produce(
       app_identifier: "com.igorganapolsky.randomtimer",
-      app_name: "Random Tactical Timer",
+      app_name: "Random Timer: Reaction Drills",
       language: "en-US",
       app_version: options[:version] || get_version_number(xcodeproj: "RandomTimer.xcodeproj", target: "RandomTimer"),
       sku: "randomtimer001",

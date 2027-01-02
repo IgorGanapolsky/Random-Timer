@@ -928,7 +928,7 @@ fun TimerSetupScreen(
                     CenterAlignedTopAppBar(
                         title = {
                             Text(
-                                text = "Random Tactical Timer",
+                                text = "Random Timer",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TimerColors.TextPrimary,

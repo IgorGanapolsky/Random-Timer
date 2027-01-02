@@ -1,4 +1,6 @@
+import plistlib
 from pathlib import Path
+from xml.etree import ElementTree
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -44,7 +46,7 @@ def test_ios_store_copy_matches_reaction_positioning() -> None:
     assert "trains reaction" in description.lower()
     assert "wrestling" in description.lower()
     assert len(subtitle) <= 30
-    assert "react" in subtitle.lower()
+    assert "timer" not in subtitle.lower()  # Apple already reads it from the name
     assert "boxing" in subtitle.lower()
     assert len(promotional_text) <= 170
     assert "unpredictable" in promotional_text.lower()
@@ -53,6 +55,8 @@ def test_ios_store_copy_matches_reaction_positioning() -> None:
     keyword_tokens = {k.strip() for k in keywords.split(",")}
     assert "mma" not in keyword_tokens
     assert "boxing" not in keyword_tokens
+    assert "hiit" not in keyword_tokens
+    assert keyword_tokens.isdisjoint({"random", "timer", "reaction", "drill", "drills"})
     assert "bjj" in keyword_tokens
     assert "wrestling" in keyword_tokens
 
@@ -65,7 +69,8 @@ def test_store_names_carry_the_phrase_people_search_for() -> None:
 
     for name in (ios_name, android_title):
         assert len(name) <= 30
-        assert name == "Random Tactical Interval Timer"
+        assert name.startswith("Random Timer")
+        assert name == "Random Timer: Reaction Drills"
 
 
 def test_ios_store_copy_promises_no_plan_or_price_the_store_does_not_offer() -> None:
@@ -75,3 +80,11 @@ def test_ios_store_copy_promises_no_plan_or_price_the_store_does_not_offer() -> 
 
     assert "$" not in description
     assert "month" not in description
+
+
+def test_home_screen_label_is_the_same_whole_name_on_both_phones() -> None:
+    plist = plistlib.loads((REPO_ROOT / "native-ios/RandomTimer/Info.plist").read_bytes())
+    strings = ElementTree.parse(REPO_ROOT / "native-android/app/src/main/res/values/strings.xml").getroot()
+    android_label = strings.find("string[@name='launcher_label']").text
+
+    assert plist["CFBundleDisplayName"] == android_label == "Random Timer"

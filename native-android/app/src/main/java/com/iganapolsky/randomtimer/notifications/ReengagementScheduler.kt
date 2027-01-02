@@ -84,7 +84,7 @@ object ReengagementScheduler {
             72 * 3600 * 1000L,
             1002,
             "Don't break the habit",
-            "Fighters train when they don't feel like it. Open Random Tactical Timer.",
+            "Fighters train when they don't feel like it. Open Random Timer.",
         )
         Log.d(TAG, "Scheduled re-engagement reminders at 24h and 72h")
     }
