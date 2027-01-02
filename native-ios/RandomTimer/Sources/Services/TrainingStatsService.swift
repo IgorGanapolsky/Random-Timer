@@ -1,6 +1,19 @@
 import Combine
 import Foundation
 
+func effectiveTrainingStreak(
+    storedStreak: Int,
+    lastTrainingDate: Date?,
+    now: Date = Date(),
+    calendar: Calendar = .current
+) -> Int {
+    guard storedStreak > 0, let lastTrainingDate else { return 0 }
+    let today = calendar.startOfDay(for: now)
+    let lastDay = calendar.startOfDay(for: lastTrainingDate)
+    let daysBetween = calendar.dateComponents([.day], from: lastDay, to: today).day ?? 0
+    return daysBetween > 1 ? 0 : storedStreak
+}
+
 /// Tracks training session count and consecutive-day streaks using UserDefaults.
 @MainActor
 final class TrainingStatsService: ObservableObject { // swiftlint:disable:this no_observable_object
@@ -16,7 +29,22 @@ final class TrainingStatsService: ObservableObject { // swiftlint:disable:this n
 
     private init() {
         totalSessions = defaults.integer(forKey: totalSessionsKey)
-        currentStreak = defaults.integer(forKey: streakKey)
+        refreshStreak()
+    }
+
+    func refreshStreak(now: Date = Date(), calendar: Calendar = .current) {
+        let storedStreak = defaults.integer(forKey: streakKey)
+        let lastDate = defaults.object(forKey: lastTrainingDateKey) as? Date
+        let normalized = effectiveTrainingStreak(
+            storedStreak: storedStreak,
+            lastTrainingDate: lastDate,
+            now: now,
+            calendar: calendar
+        )
+        if normalized != storedStreak {
+            defaults.set(normalized, forKey: streakKey)
+        }
+        currentStreak = normalized
     }
 
     func recordSession() {

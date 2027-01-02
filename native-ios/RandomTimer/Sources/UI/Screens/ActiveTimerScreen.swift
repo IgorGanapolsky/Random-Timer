@@ -125,11 +125,13 @@ struct ActiveTimerScreen: View {
                                 Group {
                                     if state.status == .alarm {
                                         loopBadge
+                                    } else if state.status == .complete {
+                                        postDrillDebriefStrip
                                     } else {
                                         Color.clear
                                     }
                                 }
-                                .frame(height: 36)
+                                .frame(minHeight: 36)
                             }
                             .frame(maxWidth: .infinity)
 

@@ -428,6 +428,20 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertEqual(clamped.minSeconds, RandomTimer.TimerConfig.maxSecondsFree)
         XCTAssertEqual(clamped.maxSeconds, RandomTimer.TimerConfig.maxSecondsFree)
     }
+
+    func testEffectiveTrainingStreakExpiresAfterMissedDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 12))!
+        let sameDay = calendar.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 8))!
+        let yesterday = calendar.date(from: DateComponents(year: 2027, month: 1, day: 9, hour: 21))!
+        let twoDaysAgo = calendar.date(from: DateComponents(year: 2027, month: 1, day: 8, hour: 21))!
+
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: sameDay, now: now, calendar: calendar), 5)
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: yesterday, now: now, calendar: calendar), 5)
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: twoDaysAgo, now: now, calendar: calendar), 0)
+        XCTAssertEqual(effectiveTrainingStreak(storedStreak: 5, lastTrainingDate: nil, now: now, calendar: calendar), 0)
+    }
 }
 
 /// Answers after 3 seconds and ignores cancellation, like a StoreKit read that hangs.

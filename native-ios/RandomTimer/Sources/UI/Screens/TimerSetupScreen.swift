@@ -11,6 +11,7 @@ struct TimerSetupScreen: View {
     @EnvironmentObject var timerManager: TimerManager
     @EnvironmentObject var proManager: ProManager
     @Environment(DeepLinkRouter.self) private var deepLinkRouter
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var trainingStats = TrainingStatsService.shared
     @ObservedObject private var coachService = AppleIntelligenceCoachService.shared
     @State private var showPaywall = false
@@ -99,6 +100,7 @@ struct TimerSetupScreen: View {
                 .interactiveDismissDisabled(false)
         }
         .onAppear {
+            trainingStats.refreshStreak()
             timerManager.applyLegacyActivationRangePresetIfNeeded()
             screenAppearedAt = Date()
             AnalyticsService.shared.screen(AnalyticsScreens.timerSetup)
@@ -135,6 +137,11 @@ struct TimerSetupScreen: View {
             guard pending else { return }
             presentQualifiedTrainingPaywallIfNeeded()
         }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                trainingStats.refreshStreak()
+            }
+        }
     }
 
     // MARK: - Home sections
@@ -156,7 +163,11 @@ struct TimerSetupScreen: View {
                     .font(.caption2.weight(.bold))
                     .foregroundColor(totalSessions > 0 ? .accentText : .timerActive)
                 if totalSessions > 0 {
-                    Text("\(currentStreak)d streak · \(totalSessions) \(totalSessions == 1 ? "drill" : "drills")")
+                    Text(
+                        currentStreak > 0
+                            ? "\(currentStreak)d streak · \(totalSessions) \(totalSessions == 1 ? "drill" : "drills")"
+                            : "\(totalSessions) \(totalSessions == 1 ? "drill" : "drills")"
+                    )
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.textPrimary)
                 } else {
