@@ -152,7 +152,7 @@ struct TimerSetupScreen: View {
         let currentStreak = trainingStats.currentStreak
         return HStack(spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: totalSessions > 0 ? "flame.fill" : "bolt.fill")
+                Image(systemName: totalSessions > 0 ? "flame.fill" : "timer")
                     .font(.caption2.weight(.bold))
                     .foregroundColor(totalSessions > 0 ? .accentText : .timerActive)
                 if totalSessions > 0 {
