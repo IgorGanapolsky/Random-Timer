@@ -14,17 +14,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,18 +49,27 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iganapolsky.randomtimer.analytics.PaywallValueFraming
+import com.iganapolsky.randomtimer.billing.PaywallPlanPriceInfo
 import com.iganapolsky.randomtimer.billing.ProManager
 import com.iganapolsky.randomtimer.billing.ProRestoreResult
 import com.iganapolsky.randomtimer.ui.components.LegalLinks
 import com.iganapolsky.randomtimer.ui.components.PrimaryButton
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val HIDDEN_UNLOCK_HOLD_DURATION_MS = 8_000L
@@ -129,6 +147,47 @@ internal fun paywallFeatureContext(entryPoint: String): PaywallFeatureContext =
             )
     }
 
+/** Computes whole-percentage savings of the annual plan compared to 12 monthly payments. */
+internal fun paywallAnnualSavingsPercent(
+    annualPriceMicros: Long,
+    monthlyPriceMicros: Long,
+): Int? {
+    if (annualPriceMicros <= 0L || monthlyPriceMicros <= 0L) return null
+    val twelveMonths = monthlyPriceMicros * 12L
+    if (annualPriceMicros >= twelveMonths) return null
+    val ratio = (twelveMonths - annualPriceMicros).toDouble() / twelveMonths.toDouble()
+    val pct = (ratio * 100.0).roundToInt()
+    return pct.takeIf { it > 0 }
+}
+
+/** Formats the storefront-locale monthly equivalent of an annual plan, omitting values that round to zero. */
+internal fun paywallAnnualMonthlyEquivalent(
+    annualPriceMicros: Long,
+    currencyCode: String,
+    locale: Locale = Locale.getDefault(),
+): String? {
+    if (annualPriceMicros <= 0L || currencyCode.isBlank()) return null
+    val currency =
+        try {
+            Currency.getInstance(currencyCode)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+    val formatter =
+        NumberFormat.getCurrencyInstance(locale).apply {
+            this.currency = currency
+        }
+    val perMonth =
+        BigDecimal
+            .valueOf(annualPriceMicros)
+            .divide(BigDecimal.valueOf(12_000_000L), 6, RoundingMode.HALF_UP)
+    val formatted = formatter.format(perMonth)
+    if (formatted == formatter.format(BigDecimal.ZERO)) {
+        return null
+    }
+    return "About $formatted/month"
+}
+
 /** Identifies which subscription plan the user has selected on the paywall. */
 internal enum class SubscriptionPlanSelection {
     MONTHLY,
@@ -149,6 +208,10 @@ fun PaywallSheet(
     availableProductIds: Set<String> = emptySet(),
     billingCatalogProbed: Boolean = false,
     billingReady: Boolean = true,
+    annualPriceInfo: PaywallPlanPriceInfo? = null,
+    monthlyPriceInfo: PaywallPlanPriceInfo? = null,
+    onPreviewVoice: (() -> Unit)? = null,
+    onRetryLoadPlans: (() -> Unit)? = null,
     onPurchase: (String) -> Unit,
     onPlanSelected: (plan: String, productId: String, selectionSource: String) -> Unit = { _, _, _ -> },
     onRestore: () -> Unit,
@@ -204,6 +267,25 @@ fun PaywallSheet(
             PAYWALL_SUBHEADLINE
         }
     val purchaseProductId = productIdForPlan(selectedPlan)
+    val annualMonthlyEquivalent =
+        annualPriceInfo?.let { info ->
+            paywallAnnualMonthlyEquivalent(
+                annualPriceMicros = info.priceAmountMicros,
+                currencyCode = info.currencyCode,
+            )
+        }
+    val annualBadgeLabel =
+        when {
+            trialEligibilityByProductId[ProManager.ELITE_PRODUCT_ID] == true -> "7 DAYS FREE"
+            annualPriceInfo != null &&
+                monthlyPriceInfo != null &&
+                annualPriceInfo.currencyCode == monthlyPriceInfo.currencyCode ->
+                paywallAnnualSavingsPercent(
+                    annualPriceMicros = annualPriceInfo.priceAmountMicros,
+                    monthlyPriceMicros = monthlyPriceInfo.priceAmountMicros,
+                )?.let { "SAVE $it%" }
+            else -> null
+        }
     val ctaLabel =
         ctaLabelForPlan(
             selectedPlan = selectedPlan,
@@ -280,7 +362,22 @@ fun PaywallSheet(
                                         shape = RoundedCornerShape(16.dp),
                                     ),
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        if (billingCatalogProbed && !hasPurchasablePlan && onRetryLoadPlans != null) {
+                            Text(
+                                text = "Retry loading plans",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = TimerColors.AccentText,
+                                modifier =
+                                    Modifier
+                                        .testTag("paywall_retry_plans")
+                                        .clickable(onClick = onRetryLoadPlans)
+                                        .padding(vertical = 4.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
                         Text(
                             text = "Restore purchase",
                             style = MaterialTheme.typography.labelMedium,
@@ -326,6 +423,21 @@ fun PaywallSheet(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
+                Surface(
+                    shape = CircleShape,
+                    color = TimerColors.AccentPrimary.copy(alpha = 0.12f),
+                ) {
+                    Text(
+                        text = "BOXING · MMA · BJJ · DRY-FIRE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = TimerColors.AccentText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Text(
                     text = headline,
                     style = MaterialTheme.typography.headlineSmall,
@@ -346,7 +458,7 @@ fun PaywallSheet(
                         ),
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
                     text = subheadline,
@@ -354,8 +466,8 @@ fun PaywallSheet(
                     color = TimerColors.TextSecondary,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                if (shouldShowPaywallPlan(SubscriptionPlanSelection.LIFETIME, availableProductIds, billingCatalogProbed)) {
+                if (hasPurchasablePlan && selectedPlan == SubscriptionPlanSelection.LIFETIME) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = PAYWALL_LIFETIME_HOOK,
                         style = MaterialTheme.typography.bodyMedium,
@@ -364,7 +476,7 @@ fun PaywallSheet(
                         textAlign = TextAlign.Center,
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -374,7 +486,7 @@ fun PaywallSheet(
                         ),
                     border = BorderStroke(1.dp, TimerColors.AccentPrimary.copy(alpha = 0.25f)),
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = featureContext.eyebrow,
                             style = MaterialTheme.typography.labelSmall,
@@ -390,23 +502,7 @@ fun PaywallSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = "PRO FEATURES",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = TimerColors.AccentText,
-                    modifier = Modifier.align(Alignment.Start),
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                PAYWALL_FEATURE_ROWS.forEach { feature ->
-                    ProFeatureRow(text = feature)
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = "CHOOSE A PLAN",
@@ -422,7 +518,8 @@ fun PaywallSheet(
                     PlanOptionCard(
                         title = "Lifetime",
                         priceLabel = "${stripPriceSuffix(lifetimePrice)} once",
-                        badge = "Best Value",
+                        detail = null,
+                        badge = "No renewal",
                         isSelected = selectedPlan == SubscriptionPlanSelection.LIFETIME,
                         onClick = {
                             selectedPlan = SubscriptionPlanSelection.LIFETIME
@@ -437,7 +534,8 @@ fun PaywallSheet(
                     PlanOptionCard(
                         title = "Annual",
                         priceLabel = "${stripPriceSuffix(proPrice)}/year",
-                        badge = null,
+                        detail = annualMonthlyEquivalent,
+                        badge = annualBadgeLabel,
                         isSelected = selectedPlan == SubscriptionPlanSelection.ANNUAL,
                         onClick = {
                             selectedPlan = SubscriptionPlanSelection.ANNUAL
@@ -452,6 +550,7 @@ fun PaywallSheet(
                     PlanOptionCard(
                         title = "Monthly",
                         priceLabel = "${stripPriceSuffix(monthlyPrice)}/month",
+                        detail = null,
                         badge = null,
                         isSelected = selectedPlan == SubscriptionPlanSelection.MONTHLY,
                         onClick = {
@@ -461,7 +560,75 @@ fun PaywallSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                if (onPreviewVoice != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onPreviewVoice()
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("paywall_voice_preview_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = TimerColors.GlassBackground,
+                        border = BorderStroke(1.dp, TimerColors.GlassBorder),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.GraphicEq,
+                                contentDescription = null,
+                                tint = TimerColors.AccentText,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Hear a Live Pro Voice Callout",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TimerColors.TextPrimary,
+                                )
+                                Text(
+                                    text = "Tap to sample real combat callouts before unlocking",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TimerColors.TextSecondary,
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = TimerColors.AccentPrimary.copy(alpha = 0.16f),
+                            ) {
+                                Text(
+                                    text = "TEST",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TimerColors.AccentText,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = "PRO FEATURES",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TimerColors.AccentText,
+                    modifier = Modifier.align(Alignment.Start),
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                PAYWALL_FEATURE_ROWS.forEach { feature ->
+                    ProFeatureRow(text = feature)
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -645,6 +812,7 @@ internal fun ctaLabelForPlan(
 private fun PlanOptionCard(
     title: String,
     priceLabel: String,
+    detail: String?,
     badge: String?,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -656,7 +824,7 @@ private fun PlanOptionCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick),
+                .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(width = if (isSelected) 2.dp else 1.dp, color = borderColor),
         colors = CardDefaults.cardColors(containerColor = bgColor),
@@ -669,28 +837,44 @@ private fun PlanOptionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TimerColors.TextPrimary,
+                    color = TimerColors.TextSecondary,
                 )
                 Text(
                     text = priceLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TimerColors.TextSecondary,
-                )
-            }
-            if (badge != null) {
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TimerColors.AccentText,
-                    modifier = Modifier.padding(start = 8.dp),
+                    color = TimerColors.TextPrimary,
                 )
+                if (detail != null) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TimerColors.TextSecondary,
+                    )
+                }
+                if (badge != null) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = TimerColors.AccentText,
+                    )
+                }
             }
+            RadioButton(
+                selected = isSelected,
+                onClick = null,
+                colors =
+                    RadioButtonDefaults.colors(
+                        selectedColor = TimerColors.AccentText,
+                        unselectedColor = TimerColors.TextSecondary,
+                    ),
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
     }
 }

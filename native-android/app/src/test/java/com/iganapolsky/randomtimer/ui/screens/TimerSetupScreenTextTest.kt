@@ -65,4 +65,14 @@ class TimerSetupScreenTextTest {
         assertThat(soundArsenalFreeFooterText(canEquipProSounds = true))
             .contains("Trial active")
     }
+
+    @Test
+    fun momentumPillShowsReadyPromptBeforeFirstDrillAndStreakAfter() {
+        assertThat(momentumPillText(totalSessions = 0, currentStreak = 0))
+            .isEqualTo("READY · DRILL #1")
+        assertThat(momentumPillText(totalSessions = 1, currentStreak = 1))
+            .isEqualTo("1d streak · 1 drill")
+        assertThat(momentumPillText(totalSessions = 5, currentStreak = 3))
+            .isEqualTo("3d streak · 5 drills")
+    }
 }
