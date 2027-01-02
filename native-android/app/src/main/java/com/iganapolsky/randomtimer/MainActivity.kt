@@ -48,6 +48,11 @@ class MainActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The app is always dark, so keep the system bar icons light even when the phone uses a light theme.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
 
         // Show timer UI over lock screen (like Samsung Clock)
@@ -55,12 +60,6 @@ class MainActivity : ComponentActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
-
-        // The app is always dark, so keep the system bar icons light even when the phone uses a light theme.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
         requestNotificationPermission()
         handleAlarmNotificationTap(intent)
         latestDeepLinkUri = handleDeepLink(intent)

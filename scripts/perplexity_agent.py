@@ -33,7 +33,8 @@ AVAILABLE_MODELS = [
     "anthropic/claude-sonnet-4",
     "anthropic/claude-opus-4",
     "xai/grok-4-1",
-    "google/gemini-2.5-pro",
+    "google/gemini-4-neon",
+    "google/gemini-helium",
 ]
 
 PRESETS = ["fast-search", "pro-search", "deep-research"]

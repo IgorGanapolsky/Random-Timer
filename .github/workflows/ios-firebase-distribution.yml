@@ -3,6 +3,12 @@ name: iPhone Firebase Distribution
 # Ad hoc iPhone test builds through Firebase, independent of TestFlight.
 # The logs are public and an ad hoc IPA lists device IDs: never upload it as an artifact.
 on:
+  push:
+    branches: [develop]
+    paths:
+      - 'native-ios/**'
+      - 'content/pro_audio/**'
+      - 'distribution/ios-firebase/**'
   workflow_dispatch:
     inputs:
       ref:
@@ -47,7 +53,7 @@ jobs:
 
   build:
     name: Build and send the iPhone app
-    if: ${{ !inputs.check_only }}
+    if: ${{ github.event_name == 'push' || !inputs.check_only }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:

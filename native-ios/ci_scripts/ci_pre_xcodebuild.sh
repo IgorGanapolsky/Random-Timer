@@ -12,10 +12,11 @@ echo "[xcode-cloud] ci_pre_xcodebuild starting"
 xcodebuild -version || true
 echo "[xcode-cloud] Workflow=${CI_WORKFLOW:-local} Action=${CI_XCODEBUILD_ACTION:-local} Branch=${CI_BRANCH:-local}"
 
-# Verify app & widget targets share identical MARKETING_VERSION and CURRENT_PROJECT_VERSION,
-# and both Info.plist files declare ITSAppUsesNonExemptEncryption=false so TestFlight never
+# Verify app, widget & watch targets share identical MARKETING_VERSION and CURRENT_PROJECT_VERSION,
+# and all Info.plist files declare ITSAppUsesNonExemptEncryption=false so TestFlight never
 # stalls on Missing Compliance.
-python3 - "${PBXPROJ}" "${IOS_DIR}/RandomTimer/Info.plist" "${IOS_DIR}/RandomTimerWidget/Info.plist" <<'PY'
+python3 - "${PBXPROJ}" "${IOS_DIR}/RandomTimer/Info.plist" "${IOS_DIR}/RandomTimerWidget/Info.plist" \
+  "${IOS_DIR}/RandomTimerWatch/Info.plist" <<'PY'
 import plistlib
 import re
 import sys

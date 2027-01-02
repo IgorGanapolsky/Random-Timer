@@ -1,7 +1,10 @@
 package com.iganapolsky.randomtimer.ui.screens
 
 import com.iganapolsky.randomtimer.billing.ProManager
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaywallSheetTest {
@@ -243,5 +246,22 @@ class PaywallSheetTest {
                 billingCatalogProbed = true,
             ),
         )
+    }
+
+    @Test
+    fun `annual savings percent and monthly equivalent match storefront currency`() {
+        assertEquals(37, paywallAnnualSavingsPercent(29_990_000L, 3_990_000L))
+        assertNull(paywallAnnualSavingsPercent(60_000_000L, 3_990_000L))
+        assertNull(paywallAnnualSavingsPercent(0L, 3_990_000L))
+
+        val usd = paywallAnnualMonthlyEquivalent(29_990_000L, "USD", Locale.US)
+        assertEquals("About $2.50/month", usd)
+
+        val eur = paywallAnnualMonthlyEquivalent(30_000_000L, "EUR", Locale.FRANCE)
+        assertTrue(eur != null && eur.contains("2,50") && eur.contains("€"))
+
+        assertNull(paywallAnnualMonthlyEquivalent(1_000_000L, "JPY", Locale.JAPAN))
+        assertNull(paywallAnnualMonthlyEquivalent(0L, "USD", Locale.US))
+        assertNull(paywallAnnualMonthlyEquivalent(29_990_000L, "INVALID", Locale.US))
     }
 }

@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-29-until-december-29-2026-the-committed-bc97bc59",
+  "text": "Until December 29, 2026 the committed .claude/settings.json had no hooks, so a fresh checkout never ran the Claude Code memory hooks. The old check only read its own manifest. The hooks are now committed, and the check compares them with settings.json.",
+  "kind": "lesson",
+  "topics": [
+    "agent-memory",
+    "hooks"
+  ],
+  "source": "scripts/agent_rose_lite/apply_claude_hooks.py",
+  "author": "Claude",
+  "learned": "2026-12-29",
+  "supersedes": [
+    "2026-12-29-rose-lite-memory-runs-in-claude-00b07cdb"
+  ]
+}

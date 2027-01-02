@@ -74,7 +74,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "The search query"},
-                "model": {"type": "string", "description": "Model to use (default: perplexity/sonar). Options: perplexity/sonar, perplexity/sonar-pro, openai/gpt-5.4, anthropic/claude-sonnet-4, google/gemini-2.5-pro", "default": "perplexity/sonar"},
+                "model": {"type": "string", "description": "Model to use (default: perplexity/sonar). Options: perplexity/sonar, perplexity/sonar-pro, openai/gpt-5.4, anthropic/claude-sonnet-4, google/gemini-4-neon, google/gemini-helium", "default": "perplexity/sonar"},
                 "domains": {"type": "array", "items": {"type": "string"}, "description": "Filter to specific domains (e.g. ['arxiv.org', '.edu']). Use '-domain.com' to exclude."},
                 "recency": {"type": "string", "enum": ["day", "week", "month", "year"], "description": "Time filter for results"},
                 "max_tokens": {"type": "integer", "description": "Max output tokens", "default": 1024},

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import os
 
@@ -10,7 +11,7 @@ import FoundationModels
 /// Uses on-device inference when available and a static fallback otherwise.
 /// Cloud inference is disabled and the app does not request its signing entitlement.
 @MainActor
-final class AppleIntelligenceCoachService {
+final class AppleIntelligenceCoachService: ObservableObject { // swiftlint:disable:this no_observable_object
     static let shared = AppleIntelligenceCoachService()
 
     private let defaults = UserDefaults.standard
@@ -18,9 +19,13 @@ final class AppleIntelligenceCoachService {
     private let backendKey = "apple_intelligence_last_backend"
     private let log = Logger(subsystem: "com.iganapolsky.randomtimer", category: "AppleIntelligenceCoach")
 
-    private init() {}
+    @Published private(set) var lastTip: AppleIntelligenceCoach.Tip?
 
-    var lastTip: AppleIntelligenceCoach.Tip? {
+    private init() {
+        lastTip = loadStoredTip()
+    }
+
+    private func loadStoredTip() -> AppleIntelligenceCoach.Tip? {
         guard let text = defaults.string(forKey: tipKey), !text.isEmpty else { return nil }
         let backend = AppleIntelligenceCoach.Backend(rawValue: defaults.string(forKey: backendKey) ?? "")
             ?? .staticFallback
@@ -40,6 +45,7 @@ final class AppleIntelligenceCoachService {
         let tip = await generateTip(context: context)
         defaults.set(tip.text, forKey: tipKey)
         defaults.set(tip.backend.rawValue, forKey: backendKey)
+        lastTip = tip
         log.info("Stored coaching tip via \(tip.backend.rawValue, privacy: .public)")
     }
 

@@ -117,7 +117,7 @@ def test_poll_until_public_times_out_without_converting_version_mismatch(monkeyp
     results = vps.poll_until_public(verify_once, timeout=0, poll_interval=1)
 
     assert results[0].status == "VERSION_MISMATCH"
-    assert "timed out after 0s" in results[0].details
+    assert "not verified within 0s" in results[0].details
 
 
 def test_read_github_latest_release_version_strips_v_prefix(monkeypatch):

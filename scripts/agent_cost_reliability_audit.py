@@ -113,9 +113,7 @@ def classify_laziness(
         return "ok"
     if not acceptance_met:
         return "incomplete_acceptance"
-    if not evidence_paths:
-        return "missing_evidence"
-    return "ok"
+    return "missing_evidence"
 
 
 def score_run_completion(

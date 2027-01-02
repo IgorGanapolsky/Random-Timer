@@ -97,6 +97,20 @@ def test_paywall_single_offer_parity():
     assert "Unlock Lifetime" in ios_paywall
 
 
+def test_plan_cards_distinguish_lifetime_from_a_subscription():
+    ios = _read(IOS_PAYWALL)
+    android = _read(ANDROID_PAYWALL)
+    for screen in (ios, android):
+        assert '"No renewal"' in screen
+        assert '"best value"' not in screen.lower()
+        assert "Instant unlock · Cancel anytime" not in screen
+    # StoreKit may have no products yet when the paywall opens in the simulator.
+    assert ios.index('Text("CHOOSE A PLAN")') < ios.index('Text(Self.featureTitle)')
+    assert 'Button("Retry loading plans")' in ios
+    assert 'if hasPurchasablePaywallPlan(.annual,' in ios
+    assert 'role = Role.RadioButton' in android
+
+
 def test_paywall_purchase_cta_reemits_current_plan_selection_before_purchase():
     android_paywall = _read(ANDROID_PAYWALL)
     ios_paywall = _read(IOS_PAYWALL)
@@ -380,7 +394,11 @@ def test_android_setup_screen_has_single_start_timer_cta_and_clear_free_loop_cop
     assert 'repeatLoopDetailTitle(isPro = isPro)' in android_setup
     assert 'repeatLoopDetailSummary(' in android_setup
     assert 'Infinite Loop (Pro: set 1–100 rounds)' in android_setup
-    assert ".navigationBarsPadding()" in android_setup
+    assert (
+        ".navigationBarsPadding()" in android_setup
+        or "WindowInsets.safeDrawing" in android_setup
+    )
+    assert "Quick start:" not in android_setup
 
 
 def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
@@ -392,6 +410,13 @@ def test_ios_setup_screen_keeps_start_timer_in_sticky_bottom_inset():
     assert '"Start Timer"' in ios_setup
     assert 'PrimaryButton(title: primaryStartButtonTitle(hasFirstCompleted: hasFirstCompleted))' in ios_setup
     assert "Spacer(minLength: 140)" in ios_setup
+    assert "Quick start:" not in ios_setup
+
+
+def test_start_button_has_no_caption_repeating_the_timer_range():
+    for setup in (_read(ANDROID_SETUP), _read(IOS_SETUP)):
+        assert "Quick start:" not in setup
+        assert "primaryStartButtonCaption" not in setup
 
 
 def test_repeat_loop_detail_copy_matches_android_on_both_platforms():

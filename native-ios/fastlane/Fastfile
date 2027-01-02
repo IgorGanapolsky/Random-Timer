@@ -84,7 +84,7 @@ platform :ios do
       # with match-managed App Store profiles for deterministic archives.
       match(
         type: "appstore",
-        app_identifier: ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget"],
+        app_identifier: ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget", "com.igorganapolsky.randomtimer.watchkitapp"],
         readonly: true,
         api_key: defined?(api_key) ? api_key : nil
       )
@@ -93,6 +93,8 @@ platform :ios do
                     "match AppStore com.igorganapolsky.randomtimer"
       widget_profile = ENV["sigh_com.igorganapolsky.randomtimer.widget_appstore_profile-name"] ||
                        "match AppStore com.igorganapolsky.randomtimer.widget"
+      watch_profile = ENV["sigh_com.igorganapolsky.randomtimer.watchkitapp_appstore_profile-name"] ||
+                      "match AppStore com.igorganapolsky.randomtimer.watchkitapp"
 
       update_code_signing_settings(
         path: "RandomTimer.xcodeproj",
@@ -110,6 +112,14 @@ platform :ios do
         profile_name: widget_profile
       )
 
+      update_code_signing_settings(
+        path: "RandomTimer.xcodeproj",
+        use_automatic_signing: false,
+        targets: ["RandomTimerWatch"],
+        code_sign_identity: "Apple Distribution",
+        profile_name: watch_profile
+      )
+
       build_opts = {
         scheme: "RandomTimer",
         export_method: "app-store",
@@ -117,7 +127,8 @@ platform :ios do
           signingStyle: "manual",
           provisioningProfiles: {
             "com.igorganapolsky.randomtimer" => app_profile,
-            "com.igorganapolsky.randomtimer.widget" => widget_profile
+            "com.igorganapolsky.randomtimer.widget" => widget_profile,
+            "com.igorganapolsky.randomtimer.watchkitapp" => watch_profile
           }
         }
       }
@@ -163,7 +174,8 @@ platform :ios do
             signingStyle: "manual",
             provisioningProfiles: {
               "com.igorganapolsky.randomtimer" => app_profile,
-              "com.igorganapolsky.randomtimer.widget" => widget_profile
+              "com.igorganapolsky.randomtimer.widget" => widget_profile,
+              "com.igorganapolsky.randomtimer.watchkitapp" => watch_profile
             }
           }
         }
@@ -217,7 +229,7 @@ platform :ios do
     if ENV["CI"] == "true" && ENV["MATCH_GIT_URL"]
       match(
         type: "appstore",
-        app_identifier: ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget"],
+        app_identifier: ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget", "com.igorganapolsky.randomtimer.watchkitapp"],
         readonly: true
       )
 
@@ -225,6 +237,8 @@ platform :ios do
                     "match AppStore com.igorganapolsky.randomtimer"
       widget_profile = ENV["sigh_com.igorganapolsky.randomtimer.widget_appstore_profile-name"] ||
                        "match AppStore com.igorganapolsky.randomtimer.widget"
+      watch_profile = ENV["sigh_com.igorganapolsky.randomtimer.watchkitapp_appstore_profile-name"] ||
+                      "match AppStore com.igorganapolsky.randomtimer.watchkitapp"
 
       update_code_signing_settings(
         path: "RandomTimer.xcodeproj",
@@ -242,6 +256,14 @@ platform :ios do
         profile_name: widget_profile
       )
 
+      update_code_signing_settings(
+        path: "RandomTimer.xcodeproj",
+        use_automatic_signing: false,
+        targets: ["RandomTimerWatch"],
+        code_sign_identity: "Apple Distribution",
+        profile_name: watch_profile
+      )
+
       build_opts = {
         scheme: "RandomTimer",
         export_method: "app-store",
@@ -249,7 +271,8 @@ platform :ios do
           signingStyle: "manual",
           provisioningProfiles: {
             "com.igorganapolsky.randomtimer" => app_profile,
-            "com.igorganapolsky.randomtimer.widget" => widget_profile
+            "com.igorganapolsky.randomtimer.widget" => widget_profile,
+            "com.igorganapolsky.randomtimer.watchkitapp" => watch_profile
           }
         }
       }
@@ -448,7 +471,7 @@ platform :ios do
       # CI only needs to fetch existing signing assets; keep local setup writable.
       match(
         type: "appstore",
-        app_identifier: ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget"],
+        app_identifier: ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget", "com.igorganapolsky.randomtimer.watchkitapp"],
         readonly: ENV["CI"] == "true",
         api_key: api_key
       )
@@ -482,7 +505,7 @@ platform :ios do
       key_filepath: File.expand_path("~/.appstoreconnect/private_keys/AuthKey_#{ENV['APPSTORE_KEY_ID']}.p8")
     )
 
-    app_ids = ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget"]
+    app_ids = ["com.igorganapolsky.randomtimer", "com.igorganapolsky.randomtimer.widget", "com.igorganapolsky.randomtimer.watchkitapp"]
 
     # match_nuke action accepts only the strict type enum
     # (appstore/adhoc/development/enterprise/developer_id/…). "distribution"

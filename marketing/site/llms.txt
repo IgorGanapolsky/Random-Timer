@@ -15,6 +15,7 @@ Base URL: https://igorganapolsky.github.io/Random-Timer
 ## Key resources
 
 - Product: https://igorganapolsky.github.io/Random-Timer
+- Free web random interval timer: https://igorganapolsky.github.io/Random-Timer/random-interval-timer/
 - AI visibility FAQ (citable): https://igorganapolsky.github.io/Random-Timer/ai-visibility/
 - Download: https://igorganapolsky.github.io/Random-Timer/download
 - Privacy: https://igorganapolsky.github.io/Random-Timer/privacy-policy/

@@ -105,6 +105,28 @@
 		PRIV001122334455AABB0002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = PRIV001122334455AABB0001 /* PrivacyInfo.xcprivacy */; };
 		FCBFIR001122334455667788AA /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = FPDFIR00112233445566778801 /* FirebaseCrashlytics */; };
 		CRSVC00112233445566778802 /* CrashReportingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CRSVC00112233445566778801 /* CrashReportingService.swift */; };
+		A7C400000000000000000004 /* DrillPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000001 /* DrillPresets.swift */; };
+		A7C400000000000000000005 /* WatchSyncPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000002 /* WatchSyncPayload.swift */; };
+		A7C400000000000000000006 /* WatchTimerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000003 /* WatchTimerSession.swift */; };
+		A7C400000000000000000008 /* WatchSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000007 /* WatchSyncService.swift */; };
+		A7C40000000000000000000A /* WatchTimerSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000009 /* WatchTimerSessionTests.swift */; };
+		A7C40000000000000000001C /* RandomTimerWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40000000000000000000B /* RandomTimerWatchApp.swift */; };
+		A7C40000000000000000001D /* StartDrillIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40000000000000000000C /* StartDrillIntent.swift */; };
+		A7C40000000000000000001E /* WatchAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40000000000000000000D /* WatchAlerts.swift */; };
+		A7C40000000000000000001F /* WatchHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40000000000000000000E /* WatchHomeScreen.swift */; };
+		A7C400000000000000000020 /* WatchPhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40000000000000000000F /* WatchPhoneLink.swift */; };
+		A7C400000000000000000021 /* WatchTimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000010 /* WatchTimerModel.swift */; };
+		A7C400000000000000000022 /* WatchTimerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000011 /* WatchTimerScreen.swift */; };
+		A7C400000000000000000023 /* WatchWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000012 /* WatchWorkout.swift */; };
+		A7C400000000000000000024 /* DrillPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000001 /* DrillPresets.swift */; };
+		A7C400000000000000000025 /* WatchSyncPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000002 /* WatchSyncPayload.swift */; };
+		A7C400000000000000000026 /* WatchTimerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000003 /* WatchTimerSession.swift */; };
+		A7C400000000000000000027 /* TimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5328BD9D4D105BCDE8D488F4 /* TimerModels.swift */; };
+		A7C400000000000000000028 /* Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9A84792F8E1380EF1A87461 /* Colors.swift */; };
+		A7C40000000000000000002A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000015 /* Assets.xcassets */; };
+		A7C40000000000000000002B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000016 /* PrivacyInfo.xcprivacy */; };
+		A7C40000000000000000002D /* RandomTimerWatchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C400000000000000000019 /* RandomTimerWatchUITests.swift */; };
+		A7C400000000000000000038 /* RandomTimerWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A7C40000000000000000001A /* RandomTimerWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -129,6 +151,20 @@
 			remoteGlobalIDString = 071F286DC49E27F1773FA883;
 			remoteInfo = RandomTimer;
 		};
+		A7C400000000000000000035 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0EDC84FE4BE7EB4ACDD83C02 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C4000000000000000A0001;
+			remoteInfo = RandomTimerWatch;
+		};
+		A7C400000000000000000039 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0EDC84FE4BE7EB4ACDD83C02 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C4000000000000000A0001;
+			remoteInfo = RandomTimerWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -141,6 +177,17 @@
 				BC2E89FF69ECC3F835BB9D9D /* RandomTimerWidgetExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C400000000000000000037 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A7C400000000000000000038 /* RandomTimerWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -248,6 +295,26 @@
 		A1A2000000000000000000F3 /* AlarmReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmReliabilityTests.swift; sourceTree = "<group>"; };
 		CRSVC00112233445566778801 /* CrashReportingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashReportingService.swift; sourceTree = "<group>"; };
 		GSIPL00112233445566778801 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = RandomTimer/GoogleService-Info.plist; sourceTree = "<group>"; };
+		A7C400000000000000000001 /* DrillPresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DrillPresets.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000002 /* WatchSyncPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchSyncPayload.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000003 /* WatchTimerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchTimerSession.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000007 /* WatchSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchSyncService.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000009 /* WatchTimerSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchTimerSessionTests.swift"; sourceTree = "<group>"; };
+		A7C40000000000000000000B /* RandomTimerWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RandomTimerWatchApp.swift"; sourceTree = "<group>"; };
+		A7C40000000000000000000C /* StartDrillIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StartDrillIntent.swift"; sourceTree = "<group>"; };
+		A7C40000000000000000000D /* WatchAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchAlerts.swift"; sourceTree = "<group>"; };
+		A7C40000000000000000000E /* WatchHomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchHomeScreen.swift"; sourceTree = "<group>"; };
+		A7C40000000000000000000F /* WatchPhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchPhoneLink.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000010 /* WatchTimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchTimerModel.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000011 /* WatchTimerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchTimerScreen.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000012 /* WatchWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WatchWorkout.swift"; sourceTree = "<group>"; };
+		A7C400000000000000000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		A7C400000000000000000014 /* RandomTimerWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "RandomTimerWatch.entitlements"; sourceTree = "<group>"; };
+		A7C400000000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		A7C400000000000000000016 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		A7C400000000000000000019 /* RandomTimerWatchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RandomTimerWatchUITests.swift"; sourceTree = "<group>"; };
+		A7C40000000000000000001A /* RandomTimerWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RandomTimerWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7C40000000000000000001B /* RandomTimerWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RandomTimerWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -266,6 +333,8 @@
 		1F45D7F5254FAD17E047D6A3 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				A7C40000000000000000001A /* RandomTimerWatch.app */,
+				A7C40000000000000000001B /* RandomTimerWatchUITests.xctest */,
 				5897E50AB48E9FBF061E29B4 /* RandomTimer.app */,
 				25FCEC0B24402A66BBCC142A /* RandomTimerTests.xctest */,
 				BDB556957D054D23B9D4D664 /* RandomTimerUITests.xctest */,
@@ -286,6 +355,7 @@
 		4A083F7CAA823D4930153B06 /* RandomTimerTests */ = {
 			isa = PBXGroup;
 			children = (
+				A7C400000000000000000009 /* WatchTimerSessionTests.swift */,
 				ACTD00112233445566778801 /* ActivationDefaultsTests.swift */,
 				DISTCH00112233445566778801 /* DistributionChannelResolverTests.swift */,
 				PHCFG00112233445566778803 /* PostHogAnalyticsConfigFactoryTests.swift */,
@@ -339,6 +409,7 @@
 		A7465B81D29C7680F842A4F4 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				A7C400000000000000000007 /* WatchSyncService.swift */,
 				A1UPGRADE0011223344556676 /* AppUpgradeTracker.swift */,
 				A1B2C3D400000004DEADBEEF /* AnalyticsService.swift */,
 				PHCFG00112233445566778801 /* PostHogAnalyticsConfigFactory.swift */,
@@ -422,6 +493,9 @@
 		DAE21E1BE339F9330CF1883A /* SharedModels */ = {
 			isa = PBXGroup;
 			children = (
+				A7C400000000000000000001 /* DrillPresets.swift */,
+				A7C400000000000000000002 /* WatchSyncPayload.swift */,
+				A7C400000000000000000003 /* WatchTimerSession.swift */,
 				5328BD9D4D105BCDE8D488F4 /* TimerModels.swift */,
 			);
 			path = SharedModels;
@@ -469,6 +543,8 @@
 		F8289CF182E2C94C3F449A81 = {
 			isa = PBXGroup;
 			children = (
+				A7C400000000000000000017 /* RandomTimerWatch */,
+				A7C400000000000000000018 /* RandomTimerWatchUITests */,
 				AIPCC001122334455667788E0 /* RandomTimer.entitlements */,
 				4A083F7CAA823D4930153B06 /* RandomTimerTests */,
 				E404D625B80F47B498797ECB /* RandomTimerUITests */,
@@ -482,6 +558,33 @@
 				GSIPL00112233445566778801 /* GoogleService-Info.plist */,
 				1F45D7F5254FAD17E047D6A3 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		A7C400000000000000000017 /* RandomTimerWatch */ = {
+			isa = PBXGroup;
+			children = (
+				A7C400000000000000000013 /* Info.plist */,
+				A7C400000000000000000014 /* RandomTimerWatch.entitlements */,
+				A7C400000000000000000015 /* Assets.xcassets */,
+				A7C400000000000000000016 /* PrivacyInfo.xcprivacy */,
+				A7C40000000000000000000B /* RandomTimerWatchApp.swift */,
+				A7C40000000000000000000C /* StartDrillIntent.swift */,
+				A7C40000000000000000000D /* WatchAlerts.swift */,
+				A7C40000000000000000000E /* WatchHomeScreen.swift */,
+				A7C40000000000000000000F /* WatchPhoneLink.swift */,
+				A7C400000000000000000010 /* WatchTimerModel.swift */,
+				A7C400000000000000000011 /* WatchTimerScreen.swift */,
+				A7C400000000000000000012 /* WatchWorkout.swift */,
+			);
+			path = RandomTimerWatch;
+			sourceTree = "<group>";
+		};
+		A7C400000000000000000018 /* RandomTimerWatchUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A7C400000000000000000019 /* RandomTimerWatchUITests.swift */,
+			);
+			path = RandomTimerWatchUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -512,12 +615,14 @@
 					C860582E5E34407E753D7F99 /* Resources */,
 					GSICOPY001122334455667788 /* Copy GoogleService-Info.plist if present */,
 					C1D86135661BEED30B3D6574 /* Embed Foundation Extensions */,
+					A7C400000000000000000037 /* Embed Watch Content */,
 					CRSHEL00112233445566778801 /* Run Crashlytics */,
 				);
 			buildRules = (
 			);
 			dependencies = (
 				B309A62F166A0C885742BA28 /* PBXTargetDependency */,
+				A7C40000000000000000003A /* PBXTargetDependency */,
 			);
 			name = RandomTimer;
 			packageProductDependencies = (
@@ -559,6 +664,38 @@
 			productReference = BDB556957D054D23B9D4D664 /* RandomTimerUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A7C4000000000000000A0001 /* RandomTimerWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C400000000000000000031 /* Build configuration list for PBXNativeTarget "RandomTimerWatch" */;
+			buildPhases = (
+				A7C400000000000000000029 /* Sources */,
+				A7C40000000000000000002C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RandomTimerWatch;
+			productName = RandomTimerWatch;
+			productReference = A7C40000000000000000001A /* RandomTimerWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A7C4000000000000000A0002 /* RandomTimerWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C400000000000000000034 /* Build configuration list for PBXNativeTarget "RandomTimerWatchUITests" */;
+			buildPhases = (
+				A7C40000000000000000002E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A7C400000000000000000036 /* PBXTargetDependency */,
+			);
+			name = RandomTimerWatchUITests;
+			productName = RandomTimerWatchUITests;
+			productReference = A7C40000000000000000001B /* RandomTimerWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -577,6 +714,14 @@
 						ProvisioningStyle = Automatic;
 					};
 					6B67826C44AEC156CD76B7DC = {
+						DevelopmentTeam = 9GMM26JC5X;
+						ProvisioningStyle = Automatic;
+					};
+					A7C4000000000000000A0001 = {
+						DevelopmentTeam = 9GMM26JC5X;
+						ProvisioningStyle = Automatic;
+					};
+					A7C4000000000000000A0002 = {
 						DevelopmentTeam = 9GMM26JC5X;
 						ProvisioningStyle = Automatic;
 					};
@@ -609,6 +754,8 @@
 				068B65121206C32BF6322382 /* RandomTimerTests */,
 				780772D950CC4419ABCBBAB5 /* RandomTimerUITests */,
 				6B67826C44AEC156CD76B7DC /* RandomTimerWidgetExtension */,
+				A7C4000000000000000A0001 /* RandomTimerWatch */,
+				A7C4000000000000000A0002 /* RandomTimerWatchUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -631,6 +778,15 @@
 				1DB82123D1FB23AC92C566D7 /* drum_roll.mp3 in Resources */,
 				4F9999B0FD7F8A78A7A7C9A6 /* siren.mp3 in Resources */,
 				7333136EFF1A48ADABA95895 /* bell.mp3 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40000000000000000002C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40000000000000000002A /* Assets.xcassets in Resources */,
+				A7C40000000000000000002B /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -698,6 +854,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A7C400000000000000000008 /* WatchSyncService.swift in Sources */,
+				A7C400000000000000000004 /* DrillPresets.swift in Sources */,
+				A7C400000000000000000005 /* WatchSyncPayload.swift in Sources */,
+				A7C400000000000000000006 /* WatchTimerSession.swift in Sources */,
 				A1UPGRADE0011223344556679 /* AppUpgradeTracker.swift in Sources */,
 				A1B2C3D400000003DEADBEEF /* AnalyticsService.swift in Sources */,
 				PHCFG00112233445566778802 /* PostHogAnalyticsConfigFactory.swift in Sources */,
@@ -754,6 +914,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A7C40000000000000000000A /* WatchTimerSessionTests.swift in Sources */,
 				ACTD00112233445566778802 /* ActivationDefaultsTests.swift in Sources */,
 				DISTCH00112233445566778802 /* DistributionChannelResolverTests.swift in Sources */,
 				PHCFG00112233445566778804 /* PostHogAnalyticsConfigFactoryTests.swift in Sources */,
@@ -778,6 +939,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C400000000000000000029 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40000000000000000001C /* RandomTimerWatchApp.swift in Sources */,
+				A7C40000000000000000001D /* StartDrillIntent.swift in Sources */,
+				A7C40000000000000000001E /* WatchAlerts.swift in Sources */,
+				A7C40000000000000000001F /* WatchHomeScreen.swift in Sources */,
+				A7C400000000000000000020 /* WatchPhoneLink.swift in Sources */,
+				A7C400000000000000000021 /* WatchTimerModel.swift in Sources */,
+				A7C400000000000000000022 /* WatchTimerScreen.swift in Sources */,
+				A7C400000000000000000023 /* WatchWorkout.swift in Sources */,
+				A7C400000000000000000024 /* DrillPresets.swift in Sources */,
+				A7C400000000000000000025 /* WatchSyncPayload.swift in Sources */,
+				A7C400000000000000000026 /* WatchTimerSession.swift in Sources */,
+				A7C400000000000000000027 /* TimerModels.swift in Sources */,
+				A7C400000000000000000028 /* Colors.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40000000000000000002E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40000000000000000002D /* RandomTimerWatchUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -795,6 +984,16 @@
 			isa = PBXTargetDependency;
 			target = 6B67826C44AEC156CD76B7DC /* RandomTimerWidgetExtension */;
 			targetProxy = A81BED66FA956A6A357D5F6D /* PBXContainerItemProxy */;
+		};
+		A7C400000000000000000036 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7C4000000000000000A0001 /* RandomTimerWatch */;
+			targetProxy = A7C400000000000000000035 /* PBXContainerItemProxy */;
+		};
+		A7C40000000000000000003A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7C4000000000000000A0001 /* RandomTimerWatch */;
+			targetProxy = A7C400000000000000000039 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1078,6 +1277,80 @@
 			};
 			name = Release;
 		};
+		A7C40000000000000000002F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = RandomTimerWatch/RandomTimerWatch.entitlements;
+				CURRENT_PROJECT_VERSION = 452;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = RandomTimerWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3.65;
+				PRODUCT_BUNDLE_IDENTIFIER = com.igorganapolsky.randomtimer.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A7C400000000000000000030 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = RandomTimerWatch/RandomTimerWatch.entitlements;
+				CURRENT_PROJECT_VERSION = 452;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = RandomTimerWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3.65;
+				PRODUCT_BUNDLE_IDENTIFIER = com.igorganapolsky.randomtimer.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		A7C400000000000000000032 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.igorganapolsky.randomtimer.watchuitests;
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = RandomTimerWatch;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A7C400000000000000000033 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.igorganapolsky.randomtimer.watchuitests;
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = RandomTimerWatch;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1125,6 +1398,24 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
+		};
+		A7C400000000000000000031 /* Build configuration list for PBXNativeTarget "RandomTimerWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C40000000000000000002F /* Debug */,
+				A7C400000000000000000030 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C400000000000000000034 /* Build configuration list for PBXNativeTarget "RandomTimerWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C400000000000000000032 /* Debug */,
+				A7C400000000000000000033 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 
