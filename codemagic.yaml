@@ -22,22 +22,45 @@ workflows:
     scripts:
       - name: Preflight release metadata (iOS Layer 1)
         script: |
+          set -euo pipefail
           ./scripts/shell/preflight-release.sh --platform ios --layer 1
-      - name: Build for testing with coverage enabled
+      - name: Build for testing and execute unit tests (single compilation)
         script: |
+          set -euo pipefail
           cd native-ios
+          SIM_UDID="$(python3 -c '
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          for runtime, devices in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for dev in devices:
+                  if dev.get("isAvailable") and "iPhone" in dev.get("name", ""):
+                      print(dev["udid"])
+                      sys.exit(0)
+          sys.exit("No available iPhone simulator found")
+          ')"
           xcodebuild build-for-testing \
             -project RandomTimer.xcodeproj \
             -scheme RandomTimer \
-            -destination "generic/platform=iOS Simulator" \
+            -destination "id=$SIM_UDID" \
+            -only-testing:RandomTimerTests \
             -skip-testing:RandomTimerUITests \
             -enableCodeCoverage YES \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+          xcodebuild test-without-building \
+            -project RandomTimer.xcodeproj \
+            -scheme RandomTimer \
+            -destination "id=$SIM_UDID" \
+            -only-testing:RandomTimerTests \
+            -skip-testing:RandomTimerUITests \
+            -enableCodeCoverage YES \
+            CODE_SIGNING_ALLOWED=NO
 
   ios-release-testflight:
-    name: iOS Signed Archive & TestFlight Upload (Manual / Release)
+    name: iOS Signed Archive & Internal ASC Upload (Signoff-Gated)
     instance_type: mac_mini_m2
     max_build_duration: 25
     triggering:
@@ -51,32 +74,108 @@ workflows:
       app_store_connect: codemagic_asc_key
     environment:
       xcode: latest
+      groups:
+        - ios_release_secrets
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.igorganapolsky.randomtimer
       vars:
         XCODE_PROJECT: "native-ios/RandomTimer.xcodeproj"
         XCODE_SCHEME: "RandomTimer"
+        APP_STORE_APP_ID: "6758355312"
     scripts:
-      - name: Apply Codemagic signing profiles
+      - name: Verify CEO TestFlight signoff commit status before building
         script: |
+          set -euo pipefail
+          COMMIT_SHA="${CM_COMMIT:-$(git rev-parse HEAD)}"
+          python3 - "$COMMIT_SHA" <<'PY'
+          import json, os, sys, urllib.request
+          sha = sys.argv[1]
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/IgorGanapolsky/Random-Timer/commits/{sha}/status",
+              headers={"Accept": "application/vnd.github+json", "User-Agent": "random-timer-codemagic"},
+          )
+          token = os.environ.get("GITHUB_TOKEN", "").strip()
+          if token:
+              req.add_header("Authorization", f"Bearer {token}")
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              payload = json.loads(resp.read().decode("utf-8"))
+          ok = any(
+              s.get("context") == "internal-signoff/testflight" and s.get("state") == "success"
+              for s in payload.get("statuses", [])
+          )
+          if not ok:
+              sys.exit(f"Missing required GitHub commit status 'internal-signoff/testflight=success' on {sha}")
+          print(f"Verified internal-signoff/testflight=success on {sha}")
+          PY
+      - name: Provision Firebase plist and verify PostHog key
+        script: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICE_INFO_PLIST:-}" ]; then
+            echo "ERROR: GOOGLE_SERVICE_INFO_PLIST is required in ios_release_secrets" >&2
+            exit 1
+          fi
+          if [ -z "${POSTHOG_API_KEY:-}" ]; then
+            echo "ERROR: POSTHOG_API_KEY is required in ios_release_secrets" >&2
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > native-ios/RandomTimer/GoogleService-Info.plist
+          test -s native-ios/RandomTimer/GoogleService-Info.plist
+      - name: Allocate fresh iOS build number across app, widget, and watch targets
+        script: |
+          set -euo pipefail
+          LATEST_REMOTE="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID")"
+          python3 - "$LATEST_REMOTE" <<'PY'
+          import pathlib, re, sys
+          raw = sys.argv[1].strip()
+          if not raw.isdigit() or int(raw) <= 0:
+              sys.exit(f"Invalid remote TestFlight build number from ASC: {raw!r}")
+          remote = int(raw)
+          pbx = pathlib.Path("native-ios/RandomTimer.xcodeproj/project.pbxproj")
+          text = pbx.read_text(encoding="utf-8")
+          local_nums = [int(m) for m in re.findall(r"CURRENT_PROJECT_VERSION\s*=\s*(\d+)\s*;", text)]
+          if not local_nums:
+              sys.exit("Could not locate CURRENT_PROJECT_VERSION entries in project.pbxproj")
+          next_build = max(max(local_nums), remote) + 1
+          updated, count = re.subn(
+              r"(CURRENT_PROJECT_VERSION\s*=\s*)\d+(\s*;)",
+              rf"\g<1>{next_build}\g<2>",
+              text,
+          )
+          if count < 4:
+              sys.exit(f"Expected >= 4 CURRENT_PROJECT_VERSION targets (app/widget/watch), updated {count}")
+          pbx.write_text(updated, encoding="utf-8")
+          print(f"Allocated CURRENT_PROJECT_VERSION={next_build} across {count} build configurations (remote={remote})")
+          PY
+      - name: Fetch extension signing profiles and apply to Xcode project
+        script: |
+          set -euo pipefail
+          for ext_id in \
+            com.igorganapolsky.randomtimer.widget \
+            com.igorganapolsky.randomtimer.watchkitapp; do
+            app-store-connect fetch-signing-files "$ext_id" --type IOS_APP_STORE
+          done
+          keychain add-certificates
           xcode-project use-profiles --project "$XCODE_PROJECT"
-      - name: Build signed IPA
+      - name: Build signed IPA with PostHog key injected
         script: |
+          set -euo pipefail
           xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
-            --scheme "$XCODE_SCHEME"
+            --scheme "$XCODE_SCHEME" \
+            --xcargs "POSTHOG_API_KEY=${POSTHOG_API_KEY}"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Upload internal build to App Store Connect only; never auto-submit to external Beta Review or App Review.
+        submit_to_testflight: false
         submit_to_app_store: false
 
   android-release-play:
-    name: Android Signed Release Bundle (Manual / Release)
+    name: Android Signed Release Bundle (Signoff-Gated)
     instance_type: mac_mini_m2
     max_build_duration: 25
     triggering:
@@ -90,13 +189,74 @@ workflows:
       java: 21
       groups:
         - google_play_credentials
+        - android_release_secrets
     scripts:
-      - name: Configure Android SDK local.properties
+      - name: Verify CEO Firebase/internal signoff commit status before building
         script: |
+          set -euo pipefail
+          COMMIT_SHA="${CM_COMMIT:-$(git rev-parse HEAD)}"
+          python3 - "$COMMIT_SHA" <<'PY'
+          import json, os, sys, urllib.request
+          sha = sys.argv[1]
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/IgorGanapolsky/Random-Timer/commits/{sha}/status",
+              headers={"Accept": "application/vnd.github+json", "User-Agent": "random-timer-codemagic"},
+          )
+          token = os.environ.get("GITHUB_TOKEN", "").strip()
+          if token:
+              req.add_header("Authorization", f"Bearer {token}")
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              payload = json.loads(resp.read().decode("utf-8"))
+          ok = any(
+              s.get("context") == "internal-signoff/firebase" and s.get("state") == "success"
+              for s in payload.get("statuses", [])
+          )
+          if not ok:
+              sys.exit(f"Missing required GitHub commit status 'internal-signoff/firebase=success' on {sha}")
+          print(f"Verified internal-signoff/firebase=success on {sha}")
+          PY
+      - name: Provision Android upload keystore, Firebase config, and PostHog key
+        script: |
+          set -euo pipefail
+          for req_var in \
+            GCLOUD_SERVICE_ACCOUNT_CREDENTIALS \
+            ANDROID_KEYSTORE_BASE64 \
+            KEYSTORE_PASSWORD \
+            KEY_ALIAS \
+            KEY_PASSWORD \
+            GOOGLE_SERVICES_JSON \
+            POSTHOG_API_KEY; do
+            if [ -z "${!req_var:-}" ]; then
+              echo "ERROR: $req_var is required in Codemagic release environment groups" >&2
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$GCLOUD_SERVICE_ACCOUNT_CREDENTIALS" > /tmp/play-service-account.json
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release.keystore
+          keytool -list -keystore /tmp/release.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          printf '%s' "$GOOGLE_SERVICES_JSON" > native-android/app/google-services.json
+          test -s native-android/app/google-services.json
           echo "sdk.dir=$ANDROID_SDK_ROOT" > native-android/local.properties
-      - name: Build signed AAB release
+      - name: Allocate remote-aware Android versionCode and build signed AAB
         script: |
-          ./native-android/gradlew -p native-android :app:bundleRelease --no-daemon
+          set -euo pipefail
+          trap 'rm -f /tmp/play-service-account.json /tmp/release.keystore' EXIT
+          python3 -m pip install --quiet \
+            google-api-python-client==2.190.0 \
+            google-auth==2.48.0 \
+            google-auth-httplib2==0.3.0 \
+            google-auth-oauthlib==1.2.4
+          VERSION_CODE="$(python3 scripts/compute_android_release_version_code.py \
+            --service-account-json /tmp/play-service-account.json \
+            --gradle-file native-android/app/build.gradle.kts)"
+          echo "Allocated Android versionCode=$VERSION_CODE"
+          KEYSTORE_PATH=/tmp/release.keystore \
+            KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
+            KEY_ALIAS="$KEY_ALIAS" \
+            KEY_PASSWORD="$KEY_PASSWORD" \
+            POSTHOG_API_KEY="$POSTHOG_API_KEY" \
+            ./native-android/gradlew -p native-android -PciVersionCode="$VERSION_CODE" :app:bundleRelease --no-daemon
     artifacts:
       - native-android/app/build/outputs/**/*.aab
     publishing:
