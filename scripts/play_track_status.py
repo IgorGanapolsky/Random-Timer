@@ -10,6 +10,8 @@ from typing import Any
 
 ANDROID_PACKAGE = "com.iganapolsky.randomtimer"
 RELEASE_FIELDS = ("name", "versionCodes", "status", "userFraction")
+API_ROOT = "https://androidpublisher.googleapis.com/androidpublisher/v3"
+LIFECYCLE_PREFIX = "RELEASE_LIFECYCLE_STATE_"
 
 
 def read_tracks(service: Any, package: str = ANDROID_PACKAGE) -> dict[str, list[dict[str, Any]]]:
@@ -28,7 +30,31 @@ def read_tracks(service: Any, package: str = ANDROID_PACKAGE) -> dict[str, list[
     }
 
 
+def read_lifecycle(session: Any, tracks: list[str], package: str = ANDROID_PACKAGE) -> dict[str, Any]:
+    """Google's review state per release (IN_REVIEW, APPROVED_NOT_PUBLISHED, NOT_APPROVED, PUBLISHED, ...).
+
+    A track release can say "completed" while it is still in review, so this is the state that tells
+    whether users can get it.
+    """
+    states: dict[str, Any] = {}
+    for track in tracks:
+        response = session.get(f"{API_ROOT}/applications/{package}/tracks/{track}/releases", timeout=60)
+        if response.status_code != 200:
+            states[track] = {"error": response.status_code, "detail": response.text[:500]}
+            continue
+        states[track] = [
+            {
+                "name": release.get("releaseName"),
+                "state": release.get("releaseLifecycleState", "").removeprefix(LIFECYCLE_PREFIX),
+                "versionCodes": [a.get("versionCode") for a in release.get("activeArtifacts", [])],
+            }
+            for release in response.json().get("releases", [])
+        ]
+    return states
+
+
 def main() -> int:
+    from google.auth.transport.requests import AuthorizedSession
     from google.oauth2 import service_account
     from googleapiclient.discovery import build
 
@@ -40,7 +66,9 @@ def main() -> int:
         json.loads(key), scopes=["https://www.googleapis.com/auth/androidpublisher"]
     )
     service = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False)
-    print(json.dumps(read_tracks(service), indent=2))
+    tracks = read_tracks(service)
+    lifecycle = read_lifecycle(AuthorizedSession(credentials), list(tracks))
+    print(json.dumps({"tracks": tracks, "lifecycle": lifecycle}, indent=2))
     return 0
 
 

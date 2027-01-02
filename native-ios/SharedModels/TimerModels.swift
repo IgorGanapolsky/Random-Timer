@@ -1,5 +1,8 @@
 import Foundation
+#if os(iOS)
 import ActivityKit
+#endif
+
 // MARK: - Sound Type
 
 public enum SoundType: String, Codable, Sendable, CaseIterable {
@@ -764,6 +767,12 @@ public struct TimerState: Codable, Sendable, Equatable {
     /// Remaining seconds for Live Activity — always 0 to prevent timing leak
     public var liveActivityRemainingSeconds: Int { 0 }
 
+    /// Status for Live Activity. The last 30 and 10 seconds look like any other second:
+    /// their amber and red on the lock screen would give the alarm away.
+    public var liveActivityStatus: TimerStatus {
+        status == .warning || status == .danger ? .running : status
+    }
+
     /// End date for Live Activity — uses maxSeconds instead of actual targetDuration
     /// so observers cannot deduce the random duration from the progress ring
     public var liveActivityEndDate: Date {
@@ -771,6 +780,7 @@ public struct TimerState: Codable, Sendable, Equatable {
     }
 }
 
+#if os(iOS)
 // MARK: - Live Activity Attributes
 
 /// ActivityKit attributes for the timer Live Activity
@@ -810,6 +820,7 @@ public struct TimerActivityAttributes: ActivityAttributes {
         return "\(minFormatted) - \(maxFormatted)"
     }
 }
+#endif
 
 // MARK: - Live Activity Action Signaling
 

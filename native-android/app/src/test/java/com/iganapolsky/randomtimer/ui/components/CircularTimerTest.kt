@@ -2,6 +2,7 @@ package com.iganapolsky.randomtimer.ui.components
 
 import com.google.common.truth.Truth.assertThat
 import com.iganapolsky.randomtimer.domain.model.TimerStatus
+import com.iganapolsky.randomtimer.ui.theme.TimerColors
 import org.junit.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -56,6 +57,43 @@ class CircularTimerTest {
     @Test
     fun `paused status uses higher track alpha for readability`() {
         assertThat(effectiveTrackAlpha(TimerStatus.PAUSED, 0.3f)).isEqualTo(0.45f)
+    }
+
+    // -- Ring by phase (must match iOS CircularTimerView) --
+
+    @Test
+    fun `ring color names the phase`() {
+        assertThat(ringColor(TimerStatus.RUNNING, isResting = false)).isEqualTo(TimerColors.TimerActive)
+        assertThat(ringColor(TimerStatus.RUNNING, isResting = true)).isEqualTo(TimerColors.TimerWarning)
+        assertThat(ringColor(TimerStatus.PAUSED, isResting = false)).isEqualTo(TimerColors.TextSecondary)
+        assertThat(ringColor(TimerStatus.PAUSED, isResting = true)).isEqualTo(TimerColors.TextSecondary)
+        assertThat(ringColor(TimerStatus.ALARM, isResting = false)).isEqualTo(TimerColors.TimerComplete)
+        assertThat(ringColor(TimerStatus.COMPLETE, isResting = false)).isEqualTo(TimerColors.TimerComplete)
+    }
+
+    @Test
+    fun `ring never hints that the alarm is close`() {
+        for (closeToAlarm in listOf(TimerStatus.WARNING, TimerStatus.DANGER)) {
+            assertThat(ringColor(closeToAlarm, isResting = false))
+                .isEqualTo(ringColor(TimerStatus.RUNNING, isResting = false))
+            assertThat(ringAlpha(closeToAlarm, 0.5f)).isEqualTo(ringAlpha(TimerStatus.RUNNING, 0.5f))
+        }
+        assertThat(ringSweep(progress = 0.9f, isResting = false)).isEqualTo(1f)
+    }
+
+    @Test
+    fun `ring empties during a rest`() {
+        assertThat(ringSweep(progress = 0f, isResting = true)).isEqualTo(1f)
+        assertThat(ringSweep(progress = 0.75f, isResting = true)).isEqualTo(0.25f)
+        assertThat(ringSweep(progress = 2f, isResting = true)).isEqualTo(0f)
+    }
+
+    @Test
+    fun `ring stays bright enough to see across a gym`() {
+        assertThat(ringAlpha(TimerStatus.RUNNING, 0.3f)).isWithin(0.001f).of(0.6f)
+        assertThat(ringAlpha(TimerStatus.RUNNING, 0.7f)).isWithin(0.001f).of(1f)
+        assertThat(ringAlpha(TimerStatus.PAUSED, 0.3f)).isWithin(0.001f).of(0.75f)
+        assertThat(ringAlpha(TimerStatus.ALARM, 0.3f)).isEqualTo(1f)
     }
 
     // -- formatDuration tests --

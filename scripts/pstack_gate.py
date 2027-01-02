@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pstack lite gate — vendored principles + poteto-mode + unslop.
+"""pstack lite gate — vendored principles, skills, playbooks and poteto-mode.
 
 Upstream: https://github.com/cursor/plugins/tree/main/pstack
 """
@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-PIN = "0.15.2"
+PIN = "0.15.51"
 
 REQUIRED_PRINCIPLES = (
     "principle-attack-the-premise",
@@ -20,6 +20,7 @@ REQUIRED_PRINCIPLES = (
     "principle-encode-lessons-in-structure",
     "principle-exhaust-the-design-space",
     "principle-experience-first",
+    "principle-explain-the-number",
     "principle-fix-root-causes",
     "principle-foundational-thinking",
     "principle-guard-the-context-window",
@@ -41,6 +42,61 @@ REQUIRED_PRINCIPLES = (
 
 REQUIRED_SKILLS = ("poteto-mode", "unslop")
 SKILL_ROOTS = (".cursor/skills", ".claude/skills")
+
+# Claude Code has no pstack marketplace plugin in cloud sessions, so the
+# situational skills and playbooks are vendored for it. Cursor has /add-plugin.
+CLAUDE_ROOT = ".claude/skills"
+CLAUDE_SKILLS = (
+    "architect",
+    "arena",
+    "automate-me",
+    "benchmark-checklist",
+    "blast-radius",
+    "bro",
+    "correct",
+    "create-verification-skill",
+    "figure-it-out",
+    "how",
+    "in-your-own-words",
+    "interrogate",
+    "ketchup",
+    "maintain-verification-skill",
+    "no-comments",
+    "no-prose",
+    "poteto-help",
+    "recall",
+    "reflect",
+    "reframe",
+    "sharpen",
+    "show-me-your-work",
+    "swarm",
+    "tdd",
+    "teach",
+    "technical-writing",
+    "why",
+)
+PLAYBOOKS = (
+    "authoring-a-skill",
+    "autonomous-run",
+    "babysit",
+    "bug-fix",
+    "eval",
+    "feature",
+    "hillclimb",
+    "investigation",
+    "multi-phase-plan",
+    "opening-a-pr",
+    "pause-safely",
+    "perf-issue",
+    "prototype",
+    "refactoring",
+    "runtime-forensics",
+    "session-pickup",
+    "shipping",
+    "trace-forensics",
+    "visual-parity",
+    "worktree-cleanup",
+)
 
 
 def _skill_ok(root: Path, name: str) -> bool:
@@ -65,6 +121,14 @@ def evaluate(repo: Path) -> dict[str, Any]:
         for m in missing:
             blockers.append(f"missing:{skill_root_rel}/{m}")
 
+    claude = repo / CLAUDE_ROOT
+    blockers += [f"missing:{CLAUDE_ROOT}/{n}" for n in CLAUDE_SKILLS if not _skill_ok(claude, n)]
+    blockers += [
+        f"missing:{CLAUDE_ROOT}/poteto-mode/playbooks/{n}.md"
+        for n in PLAYBOOKS
+        if not (claude / "poteto-mode" / "playbooks" / f"{n}.md").is_file()
+    ]
+
     # Version pin file (under either skill root)
     pin = None
     for skill_root_rel in SKILL_ROOTS:
@@ -85,6 +149,8 @@ def evaluate(repo: Path) -> dict[str, Any]:
         "claim_done_allowed": ready,
         "blockers": blockers,
         "principle_count": len(REQUIRED_PRINCIPLES),
+        "claude_skill_count": len(CLAUDE_SKILLS),
+        "playbook_count": len(PLAYBOOKS),
         "missing_by_root": found,
         "bridges": {
             "stack_ssot": "docs/AGENT_CODING_STACK.md",
@@ -93,8 +159,12 @@ def evaluate(repo: Path) -> dict[str, Any]:
             "pstack": "docs/PSTACK.md",
         },
         "skipped": [
-            "full_marketplace_plugin_skills",
-            "setup-pstack_model_panel_as_ci_dependency",
+            "make-bot-ui",
+            "setup-pstack",
+            "statechart_and_formal_verification",
+            "typescript-best-practices",
+            "ketchup-video",
+            "autopilot_playbooks",
         ],
         "next_step": "use_poteto_mode" if ready else "vendor_missing_principles",
     }

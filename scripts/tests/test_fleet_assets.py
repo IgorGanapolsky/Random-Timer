@@ -163,6 +163,17 @@ class FleetAssetsContractTest(unittest.TestCase):
             payload = json.loads(proc.stdout)
             self.assertTrue(payload["passed"])
 
+    def test_load_asset_json_blocks_path_traversal(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from fleet_assets import load_asset_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            (Path(tmp) / "outside.json").write_text('{"secret": true}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_asset_json(root, "../outside.json")
+
 
 if __name__ == "__main__":
     unittest.main()

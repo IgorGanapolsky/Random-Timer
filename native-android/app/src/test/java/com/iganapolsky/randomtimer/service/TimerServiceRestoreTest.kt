@@ -91,6 +91,17 @@ class TimerServiceRestoreTest {
         assertThat(shadowOf(service).isForegroundStopped).isTrue()
     }
 
+    @Test
+    fun `swiping the app away while it is open leaves the timer behind a notification`() {
+        TimerServiceControllerImpl(app).startTimer(running)
+        service.onStartCommand(shadowOf(app).nextStartedService, 0, 1)
+        assertThat(shadowOf(service).lastForegroundNotification).isNull()
+
+        service.onTaskRemoved(null)
+
+        assertThat(notificationTitle()).isEqualTo("Timer Running")
+    }
+
     private fun restore(state: TimerState) {
         TimerServiceControllerImpl(app).restoreTimer(state)
         val intent: Intent = shadowOf(app).nextStartedService

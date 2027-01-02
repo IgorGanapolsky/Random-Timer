@@ -199,6 +199,8 @@ class TimerForegroundService : Service() {
         // Keep the foreground service running when user swipes app from recents.
         // The timer should continue counting down and trigger the alarm normally.
         // Ensure we have a visible notification so the OS doesn't kill us.
+        // The app can be swiped away before it says that it left the screen.
+        isAppInForeground = false
         _timerState.value?.let { state ->
             updateNotification(state)
         }

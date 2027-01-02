@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-29-r8-could-not-shrink-the-android-bbcb031e",
+  "text": "R8 could not shrink the Android release build because proguard-rules.pro kept all of androidx.compose. PR 2079 removes that rule. The shrunk release build has not been opened on a device yet.",
+  "kind": "status",
+  "topics": [
+    "android",
+    "release"
+  ],
+  "source": "https://github.com/IgorGanapolsky/Random-Timer/pull/2079",
+  "author": "Claude",
+  "learned": "2026-12-29"
+}

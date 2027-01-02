@@ -19,4 +19,10 @@ object ProSoundAccess {
             hasTrialUnlock &&
             newSound in SoundType.PRO &&
             previousSound !in SoundType.PRO
+
+    fun shouldConsumeTrialOnStart(
+        isPro: Boolean,
+        hasTrialUnlock: Boolean,
+        sound: SoundType,
+    ): Boolean = !isPro && hasTrialUnlock && sound in SoundType.PRO
 }

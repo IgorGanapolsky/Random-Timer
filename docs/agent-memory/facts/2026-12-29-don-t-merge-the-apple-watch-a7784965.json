@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-29-don-t-merge-the-apple-watch-a7784965",
+  "text": "Don't merge the Apple Watch app (PR 2083) until Apple has an App ID and profile for com.igorganapolsky.randomtimer.watchkitapp. Signing stops without it, and a merge starts an Xcode Cloud build of develop.",
+  "kind": "status",
+  "topics": [
+    "apple-watch",
+    "merge",
+    "signing"
+  ],
+  "source": "https://github.com/IgorGanapolsky/Random-Timer/pull/2083",
+  "author": "Claude",
+  "learned": "2026-12-29"
+}

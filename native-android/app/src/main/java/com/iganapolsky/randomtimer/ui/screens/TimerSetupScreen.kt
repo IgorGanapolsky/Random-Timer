@@ -24,27 +24,35 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,7 +97,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iganapolsky.randomtimer.analytics.AnalyticsService
-import com.iganapolsky.randomtimer.domain.model.DrillPreset
+import com.iganapolsky.randomtimer.stats.TacticalCoach
 import com.iganapolsky.randomtimer.domain.model.RangeToggleProfiles
 import com.iganapolsky.randomtimer.domain.model.SoundType
 import com.iganapolsky.randomtimer.domain.model.TimeRangeAdjuster
@@ -117,6 +125,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ONBOARDING_PREFS = "onboarding"
 private const val KEY_RANGE_NUDGE_APPLIED = "activation_first_run_range_nudge_applied"
+private const val COACH_PREFS = "tactical_coach"
+private const val KEY_DISMISSED_COACH_TIP = "dismissed_coach_tip_text"
 
 private data class SetupSpacingValues(
     val outerHorizontal: Dp,
@@ -162,17 +172,6 @@ internal fun primaryStartButtonText(hasFirstCompleted: Boolean): String =
         "Start First Drill"
     }
 
-/** Describes the default range, so it is left out once a drill with its own times is picked. */
-internal fun primaryStartButtonCaption(
-    hasFirstCompleted: Boolean,
-    isDrillSelected: Boolean,
-): String? =
-    if (hasFirstCompleted || isDrillSelected) {
-        null
-    } else {
-        "Quick start: the default drill fires in 5-30 seconds."
-    }
-
 internal fun readHasFirstCompleted(context: Context): Boolean =
     context
         .getSharedPreferences(AnalyticsService.PREFS_NAME, Context.MODE_PRIVATE)
@@ -206,6 +205,18 @@ fun TimerSetupScreen(
     var showArsenal by remember { mutableStateOf(true) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
+    var dismissedCoachTipText by remember(context) {
+        mutableStateOf(
+            context
+                .getSharedPreferences(COACH_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_DISMISSED_COACH_TIP, "")
+                .orEmpty(),
+        )
+    }
+    val activeCoachTip =
+        TacticalCoach
+            .tipFor(totalSessions = totalSessions, currentStreak = currentStreak)
+            ?.takeIf { it != dismissedCoachTipText }
     var storedFreeMinSeconds by rememberSaveable { mutableIntStateOf(TimerConfig.DEFAULT.minSeconds) }
     var storedFreeMaxSeconds by rememberSaveable { mutableIntStateOf(TimerConfig.DEFAULT.maxSeconds) }
     var storedExtendedMinSeconds by rememberSaveable { mutableIntStateOf(TimerConfig.DEFAULT.minSeconds) }
@@ -923,6 +934,8 @@ fun TimerSetupScreen(
                                 color = TimerColors.TextPrimary,
                             )
                         },
+                        windowInsets =
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         colors =
                             TopAppBarDefaults.topAppBarColors(
                                 containerColor = TimerColors.BackgroundDark,
@@ -935,23 +948,15 @@ fun TimerSetupScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                                ),
+                            )
                             .padding(horizontal = spacing.outerHorizontal)
-                            .padding(bottom = 16.dp, top = 8.dp)
-                            .navigationBarsPadding(),
+                            .padding(bottom = 16.dp, top = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    primaryStartButtonCaption(
-                        hasFirstCompleted = hasFirstCompleted,
-                        isDrillSelected = DrillPreset.entries.any { it.isSelected(config) },
-                    )?.let { caption ->
-                        Text(
-                            text = caption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.TextMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                    }
                     PrimaryButton(
                         text = primaryStartButtonText(hasFirstCompleted),
                         onClick = onStartTimer,
@@ -967,6 +972,7 @@ fun TimerSetupScreen(
                 }
             },
             containerColor = TimerColors.BackgroundDark,
+            contentWindowInsets = WindowInsets.safeDrawing,
             modifier = Modifier.fillMaxSize(),
         ) { paddingValues ->
             LazyColumn(
@@ -984,26 +990,14 @@ fun TimerSetupScreen(
                         bottom = spacing.listBottom,
                     ),
             ) {
-                // Training Stats (always visible — never hide behind a "first completion" gate)
+                // 0. Momentum & status strip (matches iOS momentumHeaderBar)
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Session #${totalSessions + 1}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TimerColors.TextSecondary,
-                        )
-                        if (currentStreak > 1) {
-                            Text(
-                                text = "\uD83D\uDD25 $currentStreak day streak",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TimerColors.AccentText,
-                            )
-                        }
-                    }
+                    MomentumHeaderBar(
+                        totalSessions = totalSessions,
+                        currentStreak = currentStreak,
+                        isPro = isPro,
+                        onExplorePro = { onUpgradeTap("setup_upgrade_cta") },
+                    )
                 }
 
                 item {
@@ -1025,6 +1019,22 @@ fun TimerSetupScreen(
                         onAdjust = { showCustomRange = true },
                         proBadge = { if (!isPro) ExtendedRangeLock() },
                     )
+                }
+
+                if (activeCoachTip != null) {
+                    item {
+                        TacticalCoachCard(
+                            tip = activeCoachTip,
+                            onDismiss = {
+                                dismissedCoachTipText = activeCoachTip
+                                context
+                                    .getSharedPreferences(COACH_PREFS, Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putString(KEY_DISMISSED_COACH_TIP, activeCoachTip)
+                                    .apply()
+                            },
+                        )
+                    }
                 }
 
                 if (!isPro) {
@@ -1055,6 +1065,166 @@ fun TimerSetupScreen(
                 RepeatLoopCard()
                 SoundArsenalSection()
                 LegalLinks()
+            }
+        }
+    }
+}
+
+internal fun momentumPillText(
+    totalSessions: Int,
+    currentStreak: Int,
+): String =
+    if (totalSessions > 0) {
+        val drillWord = if (totalSessions == 1) "drill" else "drills"
+        "${currentStreak}d streak · $totalSessions $drillWord"
+    } else {
+        "READY · DRILL #1"
+    }
+
+@Composable
+private fun MomentumHeaderBar(
+    totalSessions: Int,
+    currentStreak: Int,
+    isPro: Boolean,
+    onExplorePro: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            modifier = Modifier.testTag("training_momentum_pill"),
+            shape = CircleShape,
+            color = TimerColors.GlassBackground,
+            border = BorderStroke(1.dp, TimerColors.GlassBorder),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (totalSessions > 0) Icons.Filled.LocalFireDepartment else Icons.Outlined.Timer,
+                    contentDescription = null,
+                    tint = if (totalSessions > 0) TimerColors.AccentText else TimerColors.TimerActive,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = momentumPillText(totalSessions = totalSessions, currentStreak = currentStreak),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (totalSessions > 0) FontWeight.SemiBold else FontWeight.Bold,
+                    color = if (totalSessions > 0) TimerColors.TextPrimary else TimerColors.TextSecondary,
+                )
+            }
+        }
+
+        if (isPro) {
+            Surface(
+                modifier = Modifier.testTag("pro_all_access_badge"),
+                shape = CircleShape,
+                color = TimerColors.AccentPrimary.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, TimerColors.AccentPrimary.copy(alpha = 0.45f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Verified,
+                        contentDescription = null,
+                        tint = TimerColors.AccentText,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "PRO ALL ACCESS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TimerColors.AccentText,
+                    )
+                }
+            }
+        } else {
+            Surface(
+                onClick = onExplorePro,
+                modifier =
+                    Modifier
+                        .testTag("header_pro_pill")
+                        .semantics { contentDescription = "Explore Pro features" },
+                shape = CircleShape,
+                color = TimerColors.AccentPrimary.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, TimerColors.AccentPrimary.copy(alpha = 0.35f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null,
+                        tint = TimerColors.AccentText,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "PRO",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TimerColors.AccentText,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TacticalCoachCard(
+    tip: String,
+    onDismiss: () -> Unit,
+) {
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().testTag("tactical_coach_card"),
+        padding = 14.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AutoAwesome,
+                contentDescription = null,
+                tint = TimerColors.AccentText,
+                modifier = Modifier.padding(top = 2.dp).size(18.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "TACTICAL COACH",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TimerColors.AccentText,
+                )
+                Text(
+                    text = tip,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TimerColors.TextPrimary,
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Dismiss tactical coach tip",
+                    tint = TimerColors.TextMuted,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }

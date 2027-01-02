@@ -1,23 +1,30 @@
-# pstack (lite) on Random Timer
+# pstack on Random Timer
 
-Upstream: https://github.com/cursor/plugins/tree/main/pstack (v0.15.2, MIT, Lauren Tan / poteto)
+Source: https://github.com/backnotprop/pstack, a mirror of https://github.com/cursor/plugins/tree/main/pstack (v0.15.51, MIT, Lauren Tan / poteto)
 
 > If you want to go fast, go deep first. Write less, higher-quality code. Fearless parallelism only after agents can prove work.
 
-## High-ROI adopted
+## What is installed
 
-1. **23 principles** as steerable skills under `.cursor/skills/principle-*` and `.claude/skills/principle-*`
-2. **`poteto-mode`** — rigor entrypoint that routes into OpenGSD / Spec Kit / Superpowers / BMAD-lite / Compound
-3. **`unslop`** — prose hygiene for agent/CEO-facing text
-4. **Encode lessons in structure** → already pairs with Compound lite (`docs/solutions/`) and our gates
-5. **Never block on the human** → aligns with CTO autonomy mandate
-6. **Prove it works** → aligns with `docs/OPERATIONAL_RELIABILITY.md` and verification-before-completion
+| Part | Claude Code (`.claude/skills/`) | Cursor (`.cursor/skills/`) |
+|------|------|------|
+| 24 `principle-*` skills and `unslop` | yes | yes |
+| `poteto-mode`, Random Timer's own version | yes | yes |
+| 20 playbooks in `poteto-mode/playbooks/` | yes | use `/add-plugin pstack` |
+| 27 other skills (`blast-radius`, `interrogate`, `how`, `why`, `tdd`, ...) | yes | use `/add-plugin pstack` |
 
-## Explicitly skipped (use `/add-plugin pstack` for full set)
+Start with `poteto-mode`. It picks the playbook and says which Random Timer rules win over pstack's. The other skills stay out of Claude's skill list until something reads them. The model for each subagent role is in `.claude/rules/pstack-models.md`.
 
-- Full 40+ situational skills (arena, swarm, make-bot-ui, typescript-best-practices, overnight automations, …)
-- Cursor marketplace model panel from `/setup-pstack` as a hard CI dependency
-- Duplicating Superpowers TDD/worktree skills under new names
+## Left out
+
+- `make-bot-ui`, the autopilot playbooks and the `watch-pr` tool: they need Cursor automations, one agent per PR, or GitHub calls that cloud sessions refuse.
+- `statechart` and the two formal verification skills: 5 MB of TLA+ tooling. Add them if a timer state bug needs a proof.
+- `typescript-best-practices` and `ketchup-video`: not a TypeScript app, and no video step.
+- `setup-pstack`: replaced by `.claude/rules/pstack-models.md`.
+
+## Update
+
+Review the upstream diff, change `COMMIT` in `scripts/sync_pstack.py` and `PIN` in `scripts/pstack_gate.py`, then run `python3 scripts/sync_pstack.py` and the gate.
 
 ## Principle index (steer by name)
 
@@ -34,7 +41,7 @@ Upstream: https://github.com/cursor/plugins/tree/main/pstack (v0.15.2, MIT, Laur
 
 ### Verification
 
-- Prove It Works · Fix Root Causes · Sequence Work into Verifiable Units · Test Behavior, Not Implementation
+- Prove It Works · Fix Root Causes · Sequence Work into Verifiable Units · Test Behavior, Not Implementation · Explain the Number
 
 ### Delegation / meta
 
@@ -49,7 +56,7 @@ Upstream: https://github.com/cursor/plugins/tree/main/pstack (v0.15.2, MIT, Laur
 | Feature SDD | Spec Kit + BMAD-lite |
 | Process skills | Superpowers |
 | Learning capture | Compound lite |
-| **Rigor / principles** | **pstack lite (this doc)** |
+| **Rigor / principles** | **pstack (this doc)** |
 
 ## Gate
 
@@ -59,7 +66,7 @@ python3 scripts/pstack_gate.py --json
 
 ## Optional host plugin
 
-In Cursor Agent chat: `/add-plugin pstack` then `/setup-pstack`. Repo-vendored principles still apply when the marketplace plugin is absent.
+In Cursor Agent chat: `/add-plugin pstack` then `/setup-pstack`. Vendored principles still apply when the marketplace plugin is absent.
 
 ## Attribution
 

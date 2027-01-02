@@ -204,6 +204,18 @@ class TestMemoryManager(unittest.TestCase):
         cells = self.mgr.load_cells()
         self.assertLess(cells[0]["salience"], original)
 
+    def test_decay_does_not_count_the_same_days_twice(self):
+        self.mgr.ingest({"feedback": "negative", "context": "old error crash debug", "id": "1"})
+        cells = self.mgr.load_cells()
+        from datetime import datetime, timezone, timedelta
+        cells[0]["last_seen"] = (datetime.now(tz=timezone.utc) - timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.mgr.save_cells(cells)
+        self.mgr.decay(half_life_days=14.0)
+        once = self.mgr.load_cells()[0]["salience"]
+        for _ in range(5):
+            self.mgr.decay(half_life_days=14.0)
+        self.assertAlmostEqual(self.mgr.load_cells()[0]["salience"], once, places=3)
+
     def test_decay_prunes_very_old(self):
         self.mgr.ingest({"feedback": "negative", "context": "ancient error debug crash", "id": "1"})
         cells = self.mgr.load_cells()

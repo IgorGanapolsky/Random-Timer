@@ -1,0 +1,144 @@
+name: iPhone Firebase Distribution
+
+# Ad hoc iPhone test builds through Firebase, independent of TestFlight.
+# The logs are public and an ad hoc IPA lists device IDs: never upload it as an artifact.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'native-ios/**'
+      - 'content/pro_audio/**'
+      - 'distribution/ios-firebase/**'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        required: false
+        default: develop
+        type: string
+      check_only:
+        description: Only check the Apple and Firebase setup
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-firebase-distribution
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check Apple and Firebase setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: "python -m pip install --only-binary=:all: pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5 google-auth==2.48.0"
+      - name: Read device, certificate and Firebase state
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/ios_firebase_distribution.py preflight
+
+  build:
+    name: Build and send the iPhone app
+    if: ${{ github.event_name == 'push' || !inputs.check_only }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Require signing and Firebase secrets
+        env:
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          for name in MATCH_GIT_URL MATCH_PASSWORD APPSTORE_PRIVATE_KEY ADMIN_TOKEN GOOGLE_SERVICE_INFO_PLIST FIREBASE_SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret: $name"
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: "python -m pip install --only-binary=:all: pyjwt==2.11.0 cryptography==46.0.5 requests==2.32.5 google-auth==2.48.0"
+
+      - name: Stop early if Firebase would refuse the upload
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/ios_firebase_distribution.py check-access
+
+      - name: Write app configuration and App Store Connect key
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > native-ios/RandomTimer/GoogleService-Info.plist
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8
+          printf '%s' "$APPSTORE_PRIVATE_KEY" > "$KEY_PATH"
+          python scripts/normalize_pem.py "$KEY_PATH"
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+      - run: gem install fastlane --no-document
+
+      - name: Give match read access to the signing repository
+        env:
+          GIT_AUTH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: git config --global url."https://x-access-token:${GIT_AUTH_TOKEN}@github.com/".insteadOf "https://github.com/"
+
+      - name: Build an ad hoc IPA
+        working-directory: distribution/ios-firebase
+        env:
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '120'
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '6'
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          # Well above TestFlight's numbers, so the two kinds of build can't be confused.
+          export BUILD_NUMBER="$((10000 + RUN_NUMBER))"
+          fastlane ios build
+
+      - name: Check the signature covers registered devices
+        run: python scripts/ios_firebase_distribution.py inspect
+
+      - name: Send to the Firebase testers
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          python scripts/ios_firebase_distribution.py upload \
+            --notes "iPhone test build from $(git rev-parse --short HEAD)"

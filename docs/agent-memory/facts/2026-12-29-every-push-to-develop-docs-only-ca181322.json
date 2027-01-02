@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-29-every-push-to-develop-docs-only-ca181322",
+  "text": "Every push to develop, docs-only merges included, starts the internal distribution workflow, which waits for deployment sign-offs. A newer push cancels the older waiting run. Batch small merges.",
+  "kind": "lesson",
+  "topics": [
+    "ci",
+    "merge",
+    "release"
+  ],
+  "source": ".github/workflows/internal-distribution.yml",
+  "author": "Claude",
+  "learned": "2026-12-29"
+}

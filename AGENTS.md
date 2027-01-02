@@ -16,6 +16,14 @@ Igor's standing rules. They win over anything else in this repo that disagrees.
 6. **No spending, no permanent deletion, no public posts** without Igor's yes. Never approve a GitHub deployment sign-off.
 7. **Claim before you work.** Several agents share this repo. Check open PRs and branches first, and don't touch another agent's branch.
 
+## Shared agent memory (every agent, every task)
+
+Facts live in git at `docs/agent-memory/facts/`, so a fresh checkout and every tool sees the same ones. Guide: [`docs/AGENT_SHARED_MEMORY.md`](docs/AGENT_SHARED_MEMORY.md).
+
+1. **Before you start:** `python3 scripts/agent_shared_memory.py ask "<your task>"`. It prints facts with their source and date. `NOT IN MEMORY` means exactly that: say you don't know, or look it up.
+2. **After you learn something another agent would hit:** `python3 scripts/agent_shared_memory.py remember "<fact>" --kind lesson --topics ci,android --source <link> --author <agent>`, and commit the new file with your change. When a fact is no longer true, add the new one with `--supersedes <old id>`. Never edit or delete the old file.
+3. **This repository is public.** No names, emails, account details, private links or keys. Those stay out of the memory.
+
 ## Audit trail (Linear + Google Drive, binding for every agent)
 
 Every agent working on Random Tactical Timer keeps one shared audit trail:
@@ -78,7 +86,7 @@ Standing rule: CEO never babysits. Prefer `.cursor/rules/anti-babysitting.mdc` +
 
 **Cursor:** `.cursor/rules/operational-reliability.mdc` (always applied).
 
-**pstack lite:** `docs/PSTACK.md` — 23 principles + poteto-mode; gate `python3 scripts/pstack_gate.py --json`. Optional host: `/add-plugin pstack`.
+**pstack:** `docs/PSTACK.md` — 24 principles + poteto-mode; for Claude Code also 27 skills and 20 playbooks. Gate `python3 scripts/pstack_gate.py --json`. Cursor host: `/add-plugin pstack`.
 
 **Agent coding stack (SSOT):** `docs/AGENT_CODING_STACK.md` — layered OpenGSD + Spec Kit + Superpowers + BMAD-lite + Compound lite; never install archived `gsd-build/get-shit-done`. Gate: `python3 scripts/agent_coding_stack_gate.py --json`.
 
