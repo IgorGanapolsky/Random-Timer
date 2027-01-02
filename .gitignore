@@ -128,6 +128,8 @@ apple_status.json
 # Agent/Codex configurations
 .agents/*
 !.agents/environment.json
+!.agents/skills/
+!.agents/skills/**
 .codex/
 .cursor/*
 !.cursor/hooks.json
