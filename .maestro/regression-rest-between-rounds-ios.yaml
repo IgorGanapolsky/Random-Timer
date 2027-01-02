@@ -6,7 +6,7 @@ appId: com.igorganapolsky.randomtimer
 - extendedWaitUntil:
     visible: "PICK A DRILL"
     timeout: 60000
-- tapOn: "Reaction preset, 5s - 10s"
+- tapOn: "Reaction preset, 5s - 15s"
 - assertVisible: "The alarm is your signal to move. It repeats at random."
 - tapOn: "Settings"
 - scrollUntilVisible:

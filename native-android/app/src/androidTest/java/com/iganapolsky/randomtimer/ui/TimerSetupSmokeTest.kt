@@ -51,7 +51,7 @@ class TimerSetupSmokeTest {
 
         composeRule.waitUntil(timeoutMillis = DeviceTestSupport.SETUP_READY_TIMEOUT_MS) {
             composeRule
-                .onAllNodesWithContentDescription("Random window from 2m 30s to 3m 30s")
+                .onAllNodesWithContentDescription("Random window from 2m to 3m")
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
