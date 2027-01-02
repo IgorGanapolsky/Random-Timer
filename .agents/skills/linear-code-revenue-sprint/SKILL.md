@@ -12,5 +12,5 @@ description: Revenue-first engineering workflow for Linear Code (Cloud and Local
 3. **Verify against real tests before opening a PR:**
    - Python / workflow / parity changes: `uv run pytest scripts/tests/ -q`
    - Android changes: `cd native-android && ./gradlew testDebugUnitTest --no-daemon -PenableFirebasePlugins=false`
-   - iOS changes: `xcodebuild test -project native-ios/RandomTimer.xcodeproj -scheme RandomTimer ...`
+   - iOS changes: `bash scripts/shell/ios_verify.sh`
 4. **PR hygiene:** Target `develop`, include `AGENT-<n>` in the PR title, follow root `REVIEW.md`, never commit secrets or `[skip ci]`, and post exact SHA + test counts back to Linear.
