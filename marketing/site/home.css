@@ -2,10 +2,17 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 .bar, main, footer { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-.bar { display: flex; justify-content: space-between; align-items: center; min-height: 64px; }
+.bar { display: flex; justify-content: space-between; align-items: center; min-height: 64px; gap: 16px; }
+.nav-links { display: flex; gap: 20px; align-items: center; }
 a { color: var(--link); }
 .bar a, footer a { display: inline-block; padding: 10px 0; }
 .brand { color: var(--text); font-weight: 700; text-decoration: none; }
+.eyebrow { color: var(--link); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; margin: 0 0 6px; text-transform: uppercase; }
+.watch-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.button-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+.button-ghost:hover { background: rgba(255, 255, 255, 0.06); }
+.video-frame { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #000; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
+.video-frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 section { margin: 0 0 64px; }
 h1 { font-size: clamp(2.1rem, 5.5vw, 3.4rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 20px; text-wrap: balance; }
 h2 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 14px; }

@@ -21,6 +21,28 @@
 
 ---
 
+## 35-Second Explainer Demo (iPhone, Apple Watch & Android)
+
+<p align="center">
+  <a href="https://igorganapolsky.github.io/Random-Timer/#watch" title="Watch full 1080p explainer with sound and captions">
+    <img src="screenshots/explainer-preview.gif" width="720" alt="Random Tactical Timer 35-second product explainer preview" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://igorganapolsky.github.io/Random-Timer/#watch"><strong>▶ Watch Full Explainer with Sound &amp; Captions</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://igorganapolsky.github.io/Random-Timer/#try">Try Live in Browser</a>
+  &nbsp;·&nbsp;
+  <a href="https://apps.apple.com/us/app/random-tactical-timer/id6758355312">Free on App Store</a>
+  &nbsp;·&nbsp;
+  <a href="https://play.google.com/store/apps/details?id=com.iganapolsky.randomtimer">Free on Google Play</a>
+</p>
+
+*Reproducible `$0` video pipeline (`scripts/build_viral_videos.py`), YouTube/TikTok/Reels launch copy (`marketing/video/CAMPAIGN_LAUNCH_PACK.md`), and budget-guarded Apify viral-hook intelligence (`scripts/apify_viral_intel.py`).*
+
+---
+
 ## Screenshots = store assets
 
 Images below are **not** a second set of mocks — they are the **same files** shipped in Fastlane metadata (en-US).
