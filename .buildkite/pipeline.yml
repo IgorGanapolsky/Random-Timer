@@ -64,7 +64,19 @@ steps:
         -project native-ios/RandomTimer.xcodeproj \
         -scheme RandomTimer \
         -destination "generic/platform=iOS Simulator" \
+        -derivedDataPath "$${HOME}/.buildkite-agent/derived-data/RandomTimer-Sim" \
         -enableCodeCoverage YES \
         -quiet \
         CODE_SIGNING_ALLOWED=NO \
         'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+
+  - label: ":iphone: Fast Incremental USB Push to Paired iPhone"
+    key: "ios-usb-install-iphone"
+    branches: "develop"
+    agents:
+      queue: "mac-local"
+      os: "macos"
+      arch: "arm64"
+    command: |
+      set -euo pipefail
+      ./scripts/shell/install-ios-usb.sh

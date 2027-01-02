@@ -52,7 +52,10 @@ class BuildkiteCodemagicContractTests(unittest.TestCase):
         self.assertTrue(BUILDKITE_PATH.is_file(), ".buildkite/pipeline.yml must exist")
         data = yaml.safe_load(BUILDKITE_PATH.read_text(encoding="utf-8"))
         exec_steps = list(iter_buildkite_executable_steps(data.get("steps") or []))
-        self.assertGreaterEqual(len(exec_steps), 3)
+        self.assertGreaterEqual(len(exec_steps), 4)
+        keys = {step.get("key") for step in exec_steps}
+        self.assertIn("ios-usb-install-iphone", keys)
+        self.assertTrue((REPO_ROOT / "scripts" / "shell" / "install-ios-usb.sh").is_file())
         for step in exec_steps:
             agents = step.get("agents") or {}
             self.assertEqual(agents.get("queue"), "mac-local", step.get("label"))
