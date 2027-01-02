@@ -76,11 +76,9 @@ def utc_now() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _sanitize_req_id(req_id: Any) -> Optional[Any]:
-    if req_id is None or isinstance(req_id, int):
-        return req_id
-    if isinstance(req_id, str) and len(req_id) <= 64 and re.fullmatch(r"[A-Za-z0-9._:-]+", req_id):
-        return req_id
+def _sanitize_req_id(req_id: Any) -> Optional[int]:
+    if isinstance(req_id, int) and not isinstance(req_id, bool):
+        return int(req_id)
     return None
 
 

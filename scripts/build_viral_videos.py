@@ -1094,16 +1094,34 @@ def required_audio_files(mode: str) -> List[str]:
     return files
 
 
-def generate_missing_narration(audio_dir: Path, filenames: List[str]) -> List[str]:
+def _resolve_safe_build_dir(candidate: Path, repo_root: Path) -> Path:
+    """Restrict generated audio/video outputs to repo build/ or system temp directory."""
+    resolved = candidate.resolve()
+    allowed_roots = ((repo_root / "build").resolve(), Path(tempfile.gettempdir()).resolve())
+    for root in allowed_roots:
+        try:
+            resolved.relative_to(root)
+            return resolved
+        except ValueError:
+            continue
+    raise ValueError(f"Audio/output directory must live under build/ or temp dir: {candidate}")
+
+
+def generate_missing_narration(audio_dir: Path, filenames: List[str], repo_root: Path = REPO_ROOT) -> List[str]:
     """Generate deterministic local fallback narration WAVs via macOS `say` or silent ffmpeg tone bed."""
-    audio_dir.mkdir(parents=True, exist_ok=True)
+    safe_dir = _resolve_safe_build_dir(audio_dir, repo_root)
+    safe_dir.mkdir(parents=True, exist_ok=True)
     generated: List[str] = []
     say_bin = shutil.which("say")
     for fname in filenames:
-        target = audio_dir / fname
+        if fname not in NARRATION_SCRIPTS:
+            raise ValueError(f"Unknown narration filename: {fname}")
+        target = (safe_dir / fname).resolve()
+        if target.parent != safe_dir:
+            raise ValueError(f"Invalid narration path: {fname}")
         if target.is_file():
             continue
-        text = NARRATION_SCRIPTS.get(fname, "Random Tactical Timer.")
+        text = NARRATION_SCRIPTS[fname]
         if say_bin:
             aiff = target.with_suffix(".aiff")
             subprocess.run([say_bin, "-r", "185", "-o", str(aiff), text], check=True)
