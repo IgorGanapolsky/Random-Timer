@@ -3,10 +3,10 @@ import UIKit
 
 func reviewPromptMilestone(for completionCount: Int) -> Int? {
     switch completionCount {
-    case ..<2:
+    case ..<4:
         return nil
-    case 2..<10:
-        return 2
+    case 4..<10:
+        return 4
     case 10..<25:
         return 10
     default:

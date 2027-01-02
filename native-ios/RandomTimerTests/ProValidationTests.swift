@@ -213,9 +213,10 @@ final class TimerConfigProClampingTests: XCTestCase {
     }
 
     func testReviewPromptMilestonesAdvancePredictably() {
-        XCTAssertNil(reviewPromptMilestone(for: 1))
-        XCTAssertEqual(reviewPromptMilestone(for: 2), 2)
-        XCTAssertEqual(reviewPromptMilestone(for: 9), 2)
+        XCTAssertNil(reviewPromptMilestone(for: 2))
+        XCTAssertNil(reviewPromptMilestone(for: 3))
+        XCTAssertEqual(reviewPromptMilestone(for: 4), 4)
+        XCTAssertEqual(reviewPromptMilestone(for: 9), 4)
         XCTAssertEqual(reviewPromptMilestone(for: 10), 10)
         XCTAssertEqual(reviewPromptMilestone(for: 24), 10)
         XCTAssertEqual(reviewPromptMilestone(for: 25), 25)
@@ -224,11 +225,11 @@ final class TimerConfigProClampingTests: XCTestCase {
 
     func testReviewMilestoneDoesNotCollideWithQualifiedTrainingPaywall() {
         let paywallSession = QualifiedTrainingPaywallPolicy.sessionThreshold
-        XCTAssertNotEqual(reviewPromptMilestone(for: paywallSession), paywallSession)
+        XCTAssertNil(reviewPromptMilestone(for: paywallSession))
         XCTAssertFalse(
             isEligibleForReviewPrompt(
                 completionCount: paywallSession,
-                lastPromptMilestone: 2,
+                lastPromptMilestone: 0,
                 lastReviewTimestamp: 0,
                 now: 86_400,
                 minDaysBetweenRequests: 30
@@ -239,8 +240,8 @@ final class TimerConfigProClampingTests: XCTestCase {
     func testReviewPromptRequiresNewMilestone() {
         XCTAssertFalse(
             isEligibleForReviewPrompt(
-                completionCount: 4,
-                lastPromptMilestone: 2,
+                completionCount: 5,
+                lastPromptMilestone: 4,
                 lastReviewTimestamp: 0,
                 now: 86_400,
                 minDaysBetweenRequests: 30
@@ -253,7 +254,7 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertFalse(
             isEligibleForReviewPrompt(
                 completionCount: 10,
-                lastPromptMilestone: 2,
+                lastPromptMilestone: 4,
                 lastReviewTimestamp: now - (10 * 86_400),
                 now: now,
                 minDaysBetweenRequests: 30
@@ -266,7 +267,7 @@ final class TimerConfigProClampingTests: XCTestCase {
         XCTAssertTrue(
             isEligibleForReviewPrompt(
                 completionCount: 10,
-                lastPromptMilestone: 2,
+                lastPromptMilestone: 4,
                 lastReviewTimestamp: now - (31 * 86_400),
                 now: now,
                 minDaysBetweenRequests: 30
