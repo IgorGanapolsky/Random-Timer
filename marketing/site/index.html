@@ -35,12 +35,29 @@
     "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "Random Tactical Timer — Train Reaction, Not Rhythm",
+    "description": "See how Random Tactical Timer hides the countdown and fires an unpredictable alarm or Pro voice callout inside your chosen window on iPhone, Apple Watch, and Android.",
+    "thumbnailUrl": "https://igorganapolsky.github.io/Random-Timer/assets/explainer-poster.jpg",
+    "uploadDate": "2027-01-02T17:45:00Z",
+    "duration": "PT35S",
+    "contentUrl": "https://igorganapolsky.github.io/Random-Timer/assets/explainer-16x9.mp4",
+    "embedUrl": "https://igorganapolsky.github.io/Random-Timer/#watch"
+  }
+  </script>
 <!-- analytics:start --><!-- analytics:end -->
 </head>
 <body>
   <header class="bar">
     <a class="brand" href="./">Random Tactical Timer</a>
-    <a href="#get">Get the app</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#watch">Watch demo</a>
+      <a href="#try">Try live</a>
+      <a href="#get">Get the app</a>
+    </nav>
   </header>
   <main>
     <section class="hero">
@@ -56,6 +73,32 @@
       <div class="phones">
         <img src="assets/app-setup.webp" width="560" height="1213" alt="Setup screen with a 5 to 30 second range and ready-made drills" />
         <img src="assets/app-running.webp" width="560" height="1213" alt="Running timer that shows the range and says: You don't know when it will go off" />
+      </div>
+    </section>
+
+    <section class="panel watch" id="watch" aria-labelledby="watch-title">
+      <div class="watch-head">
+        <div>
+          <p class="eyebrow">35-SECOND PRODUCT DEMO</p>
+          <h2 id="watch-title">Hear the random cue in action</h2>
+          <p class="note">Real iPhone, Apple Watch, and Android screens with authentic in-app buzzer and Pro voice callouts.</p>
+        </div>
+        <a class="button button-ghost" href="#try">Or try live below</a>
+      </div>
+      <div class="video-frame">
+        <video
+          id="explainer-video"
+          controls
+          playsinline
+          preload="metadata"
+          poster="assets/explainer-poster.jpg"
+          width="1280"
+          height="720"
+        >
+          <source src="assets/explainer-16x9.mp4" type="video/mp4" />
+          <track kind="captions" src="assets/explainer.vtt" srclang="en" label="English" default />
+          Your browser does not support HTML5 video. <a href="assets/explainer-16x9.mp4">Download the explainer video (MP4)</a>.
+        </video>
       </div>
     </section>
 
