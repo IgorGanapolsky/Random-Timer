@@ -43,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
@@ -1106,7 +1105,7 @@ private fun MomentumHeaderBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = if (totalSessions > 0) Icons.Filled.LocalFireDepartment else Icons.Filled.Bolt,
+                    imageVector = if (totalSessions > 0) Icons.Filled.LocalFireDepartment else Icons.Outlined.Timer,
                     contentDescription = null,
                     tint = if (totalSessions > 0) TimerColors.AccentText else TimerColors.TimerActive,
                     modifier = Modifier.size(14.dp),

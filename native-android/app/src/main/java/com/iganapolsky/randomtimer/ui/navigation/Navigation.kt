@@ -109,6 +109,13 @@ fun RandomTimerNavHost(
         lifetimePrice = viewModel.proManager.getFormattedPrice(ProManager.BASE_PRODUCT_ID)
         annualPriceInfo = viewModel.proManager.getCachedPlanPriceInfo(ProManager.ELITE_PRODUCT_ID)
         monthlyPriceInfo = viewModel.proManager.getCachedPlanPriceInfo(ProManager.MONTHLY_PRODUCT_ID)
+        paywallTrialEligibilityByProductId =
+            mapOf(
+                ProManager.MONTHLY_PRODUCT_ID to
+                    viewModel.proManager.hasFreeTrialOffer(ProManager.MONTHLY_PRODUCT_ID),
+                ProManager.ELITE_PRODUCT_ID to
+                    viewModel.proManager.hasFreeTrialOffer(ProManager.ELITE_PRODUCT_ID),
+            )
     }
 
     fun presentPaywallForFeature(feature: String) {
@@ -119,13 +126,6 @@ fun RandomTimerNavHost(
             paywallBillingCatalogProbed = true
             paywallBillingReady = viewModel.proManager.isBillingClientReady()
             paywallEntryPoint = paywallEntryPointForFeature(feature)
-            paywallTrialEligibilityByProductId =
-                mapOf(
-                    ProManager.MONTHLY_PRODUCT_ID to
-                        viewModel.proManager.hasFreeTrialOffer(ProManager.MONTHLY_PRODUCT_ID),
-                    ProManager.ELITE_PRODUCT_ID to
-                        viewModel.proManager.hasFreeTrialOffer(ProManager.ELITE_PRODUCT_ID),
-                )
             paywallDefaultToAnnual =
                 suspendCoroutine { cont ->
                     viewModel.resolvePaywallDefaultAnnualExperiment { enabled ->
