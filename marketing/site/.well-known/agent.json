@@ -1,6 +1,6 @@
 {
   "name": "Random Tactical Timer Agent",
-  "description": "Official A2A v1.0 interoperable agent for Random Tactical Timer (iOS, Apple Watch & Android): recommends unpredictable combat/HIIT reaction drills, serves verified funnel & IAP readiness telemetry, produces viral video briefs, and exposes Data Agent Kit BigQuery revenue models. Static GitHub Pages hosts this discovery card; live JSON-RPC executes on the self-hosted daemon (scripts/a2a_agent_server.py).",
+  "description": "Official A2A v1.0 interoperable agent for Random Tactical Timer (iOS, Apple Watch, and Android): recommends unpredictable combat/HIIT reaction drills, serves verified funnel and IAP readiness telemetry, produces viral video briefs, and exposes Data Agent Kit BigQuery revenue models. Static GitHub Pages hosts this discovery card; live JSON-RPC executes on the self-hosted daemon (scripts/a2a_agent_server.py).",
   "version": "1.3.65",
   "provider": {
     "organization": "Igor Ganapolsky",

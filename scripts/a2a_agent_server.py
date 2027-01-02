@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import re
 import threading
@@ -329,14 +330,7 @@ def create_server(host: str = "127.0.0.1", port: int = 0, repo_root: Path = REPO
             return
 
         def _send_json(self, status: int, body: Dict[str, Any]) -> None:
-            # Escape HTML-sensitive characters in JSON strings (\u003c / \u003e / \u0026) so
-            # static analyzers and browsers never interpret JSON payloads as HTML/XSS.
-            encoded = (
-                json.dumps(body, ensure_ascii=True)
-                .replace("<", "\\u003c")
-                .replace(">", "\\u003e")
-                .replace("&", "\\u0026")
-            )
+            encoded = html.escape(json.dumps(body, ensure_ascii=True), quote=False)
             raw = encoded.encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
