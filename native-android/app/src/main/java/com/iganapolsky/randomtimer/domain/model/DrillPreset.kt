@@ -23,11 +23,11 @@ enum class DrillPreset(
     val maxSeconds: Int,
     val kind: DrillKind,
 ) {
-    REACTION("Reaction", minSeconds = 5, maxSeconds = 10, DrillKind.SIGNALS),
-    SHADOWBOXING("Shadowboxing", minSeconds = 5, maxSeconds = 15, DrillKind.SIGNALS),
-    GRAPPLING("Grappling", minSeconds = 15, maxSeconds = 40, DrillKind.SIGNALS),
-    BOXING("Boxing", minSeconds = 150, maxSeconds = 210, DrillKind.ROUNDS),
-    MMA("MMA", minSeconds = 240, maxSeconds = 300, DrillKind.ROUNDS),
+    REACTION("Reaction", minSeconds = 5, maxSeconds = 15, DrillKind.SIGNALS),
+    SHADOWBOXING("Shadowboxing", minSeconds = 10, maxSeconds = 30, DrillKind.SIGNALS),
+    GRAPPLING("Grappling", minSeconds = 15, maxSeconds = 45, DrillKind.SIGNALS),
+    BOXING("Boxing", minSeconds = 120, maxSeconds = 180, DrillKind.ROUNDS),
+    MMA("MMA", minSeconds = 180, maxSeconds = 300, DrillKind.ROUNDS),
     ;
 
     fun isSelected(config: TimerConfig): Boolean =

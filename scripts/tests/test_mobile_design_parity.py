@@ -100,8 +100,6 @@ def test_home_has_the_same_sections() -> None:
 
     for label in (
         "PICK A DRILL",
-        "Custom",
-        "Fine-tune",
         "Timer Range",
         "Adjust range",
         "Train like a Pro",
@@ -112,6 +110,10 @@ def test_home_has_the_same_sections() -> None:
     ):
         assert f'"{label}"' in ios, label
         assert f'"{label}"' in android, label
+
+    for removed_label in ("Fine-tune", "READY · DRILL #1"):
+        assert f'"{removed_label}"' not in ios, removed_label
+        assert f'"{removed_label}"' not in android, removed_label
 
 
 def test_timer_screen_offers_the_same_buttons() -> None:

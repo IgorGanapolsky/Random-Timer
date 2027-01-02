@@ -4,7 +4,7 @@ appId: com.igorganapolsky.randomtimer
 - launchApp:
     clearState: true
 - tapOn:
-    id: "open_custom_range"
+    id: "adjust_range"
 - extendedWaitUntil:
     visible: "Timer Range"
     timeout: 10000

@@ -53,13 +53,12 @@ import com.iganapolsky.randomtimer.domain.model.TimerConfig
 import com.iganapolsky.randomtimer.ui.theme.TimerColors
 import kotlinx.coroutines.launch
 
-/** Row of one-tap drills, plus a chip that opens the custom range. */
+/** Row of one-tap drills. */
 @Composable
 fun DrillPresetSection(
     config: TimerConfig,
     formatSeconds: (Int) -> String,
     onPresetTap: (DrillPreset) -> Unit,
-    onCustomTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -84,13 +83,6 @@ fun DrillPresetSection(
                     modifier = Modifier.testTag("preset_${preset.name.lowercase()}"),
                 )
             }
-            DrillChip(
-                title = "Custom",
-                detail = "Fine-tune",
-                selected = false,
-                onClick = onCustomTap,
-                modifier = Modifier.testTag("open_custom_range"),
-            )
         }
         DrillPreset.entries.firstOrNull { it.isSelected(config) }?.let { preset ->
             Text(

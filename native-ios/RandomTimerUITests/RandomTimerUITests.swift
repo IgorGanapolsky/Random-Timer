@@ -53,9 +53,9 @@ final class RandomTimerUITests: XCTestCase {
         settingsButton.tap()
     }
 
-    /// Opens the Custom range sheet (range only, 1.3.62+).
+    /// Opens the Custom range sheet via the Timer Range card's "Adjust range" button.
     private func openCustomRangeSheet(_ app: XCUIApplication) {
-        let customButton = app.buttons["open_custom_range"]
+        let customButton = app.buttons["adjust_range"]
         XCTAssertTrue(customButton.waitForExistence(timeout: 3.0))
         customButton.tap()
     }

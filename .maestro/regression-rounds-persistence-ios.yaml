@@ -4,11 +4,11 @@ appId: com.igorganapolsky.randomtimer
 - launchApp:
     clearState: true
 - assertVisible: "Random window from 5s to 30s"
-- tapOn: "Boxing preset, 2m 30s - 3m 30s"
-- assertVisible: "Random window from 2m 30s to 3m 30s"
+- tapOn: "Boxing preset, 2m - 3m"
+- assertVisible: "Random window from 2m to 3m"
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Random window from 2m 30s to 3m 30s"
+    visible: "Random window from 2m to 3m"
     timeout: 10000
 - stopApp
