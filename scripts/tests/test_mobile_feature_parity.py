@@ -97,6 +97,20 @@ def test_paywall_single_offer_parity():
     assert "Unlock Lifetime" in ios_paywall
 
 
+def test_plan_cards_distinguish_lifetime_from_a_subscription():
+    ios = _read(IOS_PAYWALL)
+    android = _read(ANDROID_PAYWALL)
+    for screen in (ios, android):
+        assert '"No renewal"' in screen
+        assert '"best value"' not in screen.lower()
+        assert "Instant unlock · Cancel anytime" not in screen
+    # StoreKit may have no products yet when the paywall opens in the simulator.
+    assert ios.index('Text("CHOOSE A PLAN")') < ios.index('Text(Self.featureTitle)')
+    assert 'Button("Retry loading plans")' in ios
+    assert 'if hasPurchasablePaywallPlan(.annual,' in ios
+    assert 'role = Role.RadioButton' in android
+
+
 def test_paywall_purchase_cta_reemits_current_plan_selection_before_purchase():
     android_paywall = _read(ANDROID_PAYWALL)
     ios_paywall = _read(IOS_PAYWALL)
