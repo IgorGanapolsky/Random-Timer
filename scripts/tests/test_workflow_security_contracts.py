@@ -245,6 +245,12 @@ def test_native_release_post_tag_bump_opens_pr_not_direct_push_to_develop() -> N
     assert "pull-requests: write" in bump_block
 
 
+def test_android_e2e_regression_uses_three_dot_merge_base_diff() -> None:
+    contents = _read(".github/workflows/android-e2e-regression.yml")
+    assert 'git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA"' in contents
+    assert 'git diff --name-only --no-renames "$BASE_SHA" "$HEAD_SHA"' not in contents
+
+
 def test_every_workflow_is_valid_yaml_with_jobs() -> None:
     for path in sorted((REPO_ROOT / ".github/workflows").glob("*.yml")):
         assert yaml.safe_load(path.read_text(encoding="utf-8")).get("jobs"), path.name

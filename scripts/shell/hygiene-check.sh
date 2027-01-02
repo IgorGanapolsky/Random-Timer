@@ -23,6 +23,7 @@ ALLOWED_ROOT_MD=(
   "AGENTS.md"
   "BUGBOT.md"
   "GEMINI.md"
+  "REVIEW.md"
   "CONTRIBUTING.md"
   "CODE_OF_CONDUCT.md"
   "SECURITY.md"
