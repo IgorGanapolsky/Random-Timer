@@ -27,11 +27,11 @@ struct TimerPreset: Identifiable, Equatable {
     let kind: DrillKind
 
     static let defaults: [TimerPreset] = [
-        TimerPreset(id: "reaction", name: "Reaction", minSeconds: 5, maxSeconds: 10, kind: .signals),
-        TimerPreset(id: "shadowboxing", name: "Shadowboxing", minSeconds: 5, maxSeconds: 15, kind: .signals),
-        TimerPreset(id: "grappling", name: "Grappling", minSeconds: 15, maxSeconds: 40, kind: .signals),
-        TimerPreset(id: "boxing", name: "Boxing", minSeconds: 150, maxSeconds: 210, kind: .rounds),
-        TimerPreset(id: "mma", name: "MMA", minSeconds: 240, maxSeconds: 300, kind: .rounds),
+        TimerPreset(id: "reaction", name: "Reaction", minSeconds: 5, maxSeconds: 15, kind: .signals),
+        TimerPreset(id: "shadowboxing", name: "Shadowboxing", minSeconds: 10, maxSeconds: 30, kind: .signals),
+        TimerPreset(id: "grappling", name: "Grappling", minSeconds: 15, maxSeconds: 45, kind: .signals),
+        TimerPreset(id: "boxing", name: "Boxing", minSeconds: 120, maxSeconds: 180, kind: .rounds),
+        TimerPreset(id: "mma", name: "MMA", minSeconds: 180, maxSeconds: 300, kind: .rounds),
     ]
 
     /// One line on how the drill works with the current settings.

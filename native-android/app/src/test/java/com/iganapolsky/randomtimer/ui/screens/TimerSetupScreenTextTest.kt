@@ -67,9 +67,11 @@ class TimerSetupScreenTextTest {
     }
 
     @Test
-    fun momentumPillShowsReadyPromptBeforeFirstDrillAndStreakAfter() {
+    fun momentumPillIsHiddenBeforeFirstDrillAndShowsStreakAfter() {
         assertThat(momentumPillText(totalSessions = 0, currentStreak = 0))
-            .isEqualTo("READY · DRILL #1")
+            .isNull()
+        assertThat(momentumPillText(totalSessions = 1, currentStreak = 0))
+            .isEqualTo("1 drill")
         assertThat(momentumPillText(totalSessions = 1, currentStreak = 1))
             .isEqualTo("1d streak · 1 drill")
         assertThat(momentumPillText(totalSessions = 5, currentStreak = 3))
