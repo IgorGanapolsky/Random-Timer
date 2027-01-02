@@ -1,11 +1,26 @@
-# Buildkite CI pipeline for Random Tactical Timer
-# Strictly pinned to Igor's self-hosted Apple Silicon Mac agent (queue: mac-local, $0 spend).
-# GitHub Actions remains the required branch-protection control plane; Buildkite provides
-# fast (~1-3 min) parallel native Apple Silicon verification for iOS, Android, and Python.
+# Self-hosted Apple Silicon Buildkite pipeline for Random Tactical Timer ($0 spend).
+# Hard guardrail: EVERY step targets queue=mac-local (Igor's self-hosted Apple Silicon Mac).
+# Never enable Buildkite-hosted macOS runners ($30/mo+ overage trap).
+# GitHub Actions remains the required branch-protection control plane per REVIEW.md.
 
 steps:
-  - label: ":python: Python Parity, Hygiene & Release Preflight"
-    key: "python-hygiene-preflight"
+  - label: ":shield: Repo Hygiene, Parity & Security Contracts"
+    key: "python-contracts"
+    agents:
+      queue: "mac-local"
+      os: "macos"
+      arch: "arm64"
+    command: |
+      set -euo pipefail
+      python3 -m pytest \
+        scripts/tests/test_ci_buildkite_codemagic_contracts.py \
+        scripts/tests/test_mobile_design_parity.py \
+        scripts/tests/test_mobile_feature_parity.py \
+        scripts/tests/test_repo_hygiene_contracts.py \
+        scripts/tests/test_workflow_security_contracts.py -q
+
+  - label: ":rocket: Release Preflight (Layer 1 — iOS & Android)"
+    key: "release-preflight"
     agents:
       queue: "mac-local"
       os: "macos"
@@ -13,22 +28,9 @@ steps:
     command: |
       set -euo pipefail
       ./scripts/shell/preflight-release.sh --platform both --layer 1
-      if command -v uv >/dev/null 2>&1; then
-        uv run pytest scripts/tests/test_mobile_design_parity.py \
-          scripts/tests/test_mobile_feature_parity.py \
-          scripts/tests/test_repo_hygiene_contracts.py \
-          scripts/tests/test_workflow_security_contracts.py \
-          scripts/tests/test_buildkite_codemagic_ci.py -q
-      else
-        python3 -m pytest scripts/tests/test_mobile_design_parity.py \
-          scripts/tests/test_mobile_feature_parity.py \
-          scripts/tests/test_repo_hygiene_contracts.py \
-          scripts/tests/test_workflow_security_contracts.py \
-          scripts/tests/test_buildkite_codemagic_ci.py -q
-      fi
 
-  - label: ":android: Android Kotlin Compile & Unit Tests"
-    key: "android-unit-tests"
+  - label: ":android: Android Kotlin Unit Tests (Apple Silicon)"
+    key: "android-unit"
     agents:
       queue: "mac-local"
       os: "macos"
@@ -47,17 +49,16 @@ steps:
       done
       export ANDROID_HOME="$${ANDROID_HOME:-$$HOME/Library/Android/sdk}"
       export ANDROID_SDK_ROOT="$$ANDROID_HOME"
-      ./native-android/gradlew -p native-android :app:compileDebugUnitTestKotlin :app:testDebugUnitTest \
-        --tests "com.iganapolsky.randomtimer.review.StoreReviewManagerGateTest" \
-        --tests "com.iganapolsky.randomtimer.monetization.QualifiedTrainingPaywallPolicyTest" \
-        --no-daemon
+      ./native-android/gradlew -p native-android :app:testDebugUnitTest --no-daemon
 
   - label: ":apple: iOS Swift Build-for-Testing (Apple Silicon)"
-    key: "ios-build-for-testing"
+    key: "ios-build"
     agents:
       queue: "mac-local"
       os: "macos"
       arch: "arm64"
+    env:
+      DEVELOPER_DIR: "/Applications/Xcode.app/Contents/Developer"
     command: |
       set -euo pipefail
       xcodebuild build-for-testing \
@@ -67,4 +68,4 @@ steps:
         -enableCodeCoverage YES \
         -quiet \
         CODE_SIGNING_ALLOWED=NO \
-        'OTHER_SWIFT_FLAGS=$(inherited) -D RT_SKIP_FIREBASE_FOR_CI'
+        "OTHER_SWIFT_FLAGS=\$(inherited) -D RT_SKIP_FIREBASE_FOR_CI"
