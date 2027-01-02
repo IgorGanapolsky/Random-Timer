@@ -1,3 +1,6 @@
+require_relative "adhoc_helpers"
+require "shellwords"
+
 default_platform(:ios)
 
 platform :ios do
@@ -193,18 +196,6 @@ platform :ios do
       retry
     end
     
-    # Also upload to Firebase App Distribution
-    if (ENV["FIREBASE_IOS_APP_ID"] || ENV["FIREBASE_APP_ID"]) && ENV["FIREBASE_TOKEN"]
-      firebase_app_id = ENV["FIREBASE_IOS_APP_ID"] || ENV["FIREBASE_APP_ID"]
-      firebase_app_distribution(
-        app: firebase_app_id,
-        firebase_cli_token: ENV["FIREBASE_TOKEN"],
-        release_notes: "Automated build from GitHub Actions",
-        groups: "internal-testers"
-      )
-    else
-      UI.important("Firebase App Distribution not configured - skipping")
-    end
   end
 
   desc "Build signed IPA only (no upload). Used by Apple-ID fallback workflow; upload handled by xcrun altool."
@@ -480,7 +471,7 @@ platform :ios do
     end
   end
 
-  desc "Deploy a new version to TestFlight and Firebase App Distribution"
+  desc "Deploy a new version to TestFlight"
   lane :deploy do
     # Setup for CI
     setup_ci if ENV["CI"]
@@ -488,7 +479,6 @@ platform :ios do
     # Build and upload to TestFlight using the same logic as beta lane
     beta
 
-    # The Firebase upload is already handled in the beta lane
   end
 
   desc "Nuke revoked Apple Distribution cert and regenerate via match (ASC JWT, non-interactive)"
@@ -531,4 +521,133 @@ platform :ios do
       api_key: api_key
     )
   end
+
+  def adhoc_api_key
+    %w[APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID MATCH_GIT_URL MATCH_PASSWORD ADHOC_ASC_KEY_PATH].each do |name|
+      UI.user_error!("#{name} required") if ENV[name].to_s.empty?
+    end
+    app_store_connect_api_key(
+      key_id: ENV["APPSTORE_KEY_ID"],
+      issuer_id: ENV["APPSTORE_ISSUER_ID"],
+      key_filepath: ENV["ADHOC_ASC_KEY_PATH"]
+    )
+  end
+
+  desc "Build an Ad Hoc IPA and upload it only to Firebase App Distribution"
+  lane :firebase_adhoc do |options|
+    IOSAdHoc.helper("prepare-firebase")
+    IOSAdHoc.helper("mask-devices")
+    targets = IOSAdHoc.targets
+    bundles = targets.map { |t| t[:bundle] }
+    api_key = adhoc_api_key
+
+    setup_ci if ENV["CI"] == "true"
+    begin
+      match(
+        type: "adhoc",
+        platform: "ios",
+        app_identifier: bundles,
+        readonly: true,
+        force: false,
+        api_key: api_key
+      )
+    rescue => e
+      raise if e.is_a?(SystemExit)
+      UI.user_error!("Could not load Ad Hoc profiles. Run the iOS Ad Hoc Provisioning workflow first. (#{e.class})")
+    end
+
+    profiles, paths = IOSAdHoc.profiles(targets)
+    IOSAdHoc.helper("verify-profiles", input: JSON.generate(paths))
+    team_id = ENV["APPLE_TEAM_ID"]
+
+    targets.each do |target|
+      update_code_signing_settings(
+        path: IOSAdHoc::PROJECT,
+        use_automatic_signing: false,
+        targets: [target[:name]],
+        build_configurations: ["Release"],
+        team_id: team_id,
+        code_sign_identity: "Apple Distribution",
+        profile_name: profiles.fetch(target[:bundle])
+      )
+    end
+
+    current = IOSAdHoc.current_build_number(targets)
+    build_number = current + 1
+    requested = (options[:build_number] || ENV["IOS_ADHOC_BUILD_NUMBER"]).to_s.strip
+    if !requested.empty?
+      UI.user_error!("build_number must be a positive integer") unless requested.match?(/\A[1-9][0-9]*\z/)
+      build_number = requested.to_i
+    else
+      marketing_version = get_version_number(xcodeproj: IOSAdHoc::PROJECT, target: targets.find { |t| t[:bundle] == "com.igorganapolsky.randomtimer" }[:name])
+      begin
+        latest = latest_testflight_build_number(
+          api_key: api_key,
+          app_identifier: "com.igorganapolsky.randomtimer",
+          version: marketing_version,
+          initial_build_number: current
+        ).to_i
+        build_number = [build_number, latest + 1].max
+      rescue => e
+        UI.important("Could not read the latest App Store Connect build number; using #{build_number} (#{e.class})")
+      end
+    end
+    IOSAdHoc.set_build_number(targets, build_number)
+    UI.message("Using Ad Hoc build number #{build_number}")
+
+    Dir.mktmpdir("randomtimer-adhoc-") do |directory|
+      xcargs = []
+      posthog = ENV["POSTHOG_API_KEY"].to_s
+      xcargs << "POSTHOG_API_KEY=#{Shellwords.escape(posthog)}" unless posthog.empty?
+      build_opts = {
+        project: IOSAdHoc::PROJECT,
+        scheme: "RandomTimer",
+        configuration: "Release",
+        export_method: "ad-hoc",
+        output_directory: directory,
+        output_name: "RandomTimer-adhoc.ipa",
+        export_options: {
+          method: "ad-hoc",
+          signingStyle: "manual",
+          signingCertificate: "Apple Distribution",
+          teamID: team_id,
+          provisioningProfiles: profiles
+        }
+      }
+      build_opts[:xcargs] = xcargs.join(" ") unless xcargs.empty?
+      build_app(**build_opts)
+
+      ipa = File.join(directory, "RandomTimer-adhoc.ipa")
+      IOSAdHoc.helper("upload", ipa, *bundles)
+    end
+  end
+
+  desc "Register Ad Hoc test devices and create or refresh only Ad Hoc provisioning profiles"
+  lane :provision_adhoc do
+    IOSAdHoc.helper("mask-devices")
+    targets = IOSAdHoc.targets
+    bundles = targets.map { |t| t[:bundle] }
+    api_key = adhoc_api_key
+
+    # Verify the existing certificate, register devices, and check bundle identifiers.
+    IOSAdHoc.helper("register-devices", *bundles)
+
+    setup_ci if ENV["CI"] == "true"
+    match(
+      type: "adhoc",
+      platform: "ios",
+      app_identifier: bundles,
+      readonly: false,
+      force: ENV["IOS_ADHOC_REFRESH_PROFILES"].to_s == "true",
+      force_for_new_devices: true,
+      force_for_new_certificates: false,
+      renew_expired_certs: false,
+      api_key: api_key
+    )
+
+    _, paths = IOSAdHoc.profiles(targets)
+    IOSAdHoc.helper("verify-profiles", "--require-devices", input: JSON.generate(paths))
+    UI.success("Ad Hoc profiles are ready for #{bundles.length} target(s).")
+  end
+
 end
